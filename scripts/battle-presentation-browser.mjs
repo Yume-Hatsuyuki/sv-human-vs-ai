@@ -118,6 +118,18 @@ try{
  assert.equal(await page.evaluate(()=>document.querySelector(".reference-board").__sameRoot),true,"no whole-board DOM replacement");
  await page.screenshot({path:"qa-artifacts/after-collision.png"});
  await page.locator('[data-id="end"]').click();
+ await page.locator('[data-id="menu"]').click();
+ await page.locator('dialog [data-id="battle-settings"]').click();
+ await page.locator('#voice-volume').waitFor();
+ await page.locator('#voice-volume').evaluate(el=>{el.value="37";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem("nova:turn-clock")||"null")?.id?.includes('"16"'));
+ assert.equal(await page.locator('dialog[open] h2').textContent(),"对局设置","settings survive opponent sync");
+ assert.equal(await page.locator('#voice-volume').inputValue(),"37");
+ await page.locator('dialog [data-id="presentation-diagnostics"]').click();
+ assert.equal(await page.locator('dialog[open] h2').textContent(),"演出诊断");
+ assert.ok(await page.locator("#presentation-skip").count(),"settings do not skip queued animation");
+ await page.locator('dialog [data-id="battle-settings"]').click();
+ await page.locator('dialog [data-id="close"]').first().click();
  await page.locator('[data-id="history"]').click();
  await page.locator('dialog[data-history-view="list"]').waitFor();
  await page.locator("#history-content .history-event").first().waitFor();

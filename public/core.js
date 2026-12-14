@@ -834,6 +834,16 @@ export function statusPresentation(c={},catalogue=[],zone="board",hiddenLabels=[
  return {stats,rows,badges:ordered.slice(0,limit),overflow:Math.max(0,ordered.length-limit)};
 }
 
+// Passive UI does not depend on a legal action's sequence.
+export function battlePanelExpires(scope,previous,next){
+ if(!previous||!next||previous.gameId!==next.gameId)return true;
+ if(scope==="action")return String(previous.seq)!==String(next.seq)||!next.isYourTurn||next.status==="finished";
+ if(scope==="game")return next.status==="finished";
+ return false;
+}
+export function passiveBattleCommand(cmd){
+ return ["menu","battle-settings","presentation-diagnostics","voice-preview","battle-motion","refresh","state-info","history","history-tab","history-side","history-card","hand-info","close","resign","match-intro-show","match-intro-close"].includes(cmd);
+}
 export function commandParts(id){
  return typeof id==="string"&&id.trim()?id.split(":"):null;
 }

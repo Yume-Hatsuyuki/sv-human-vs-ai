@@ -1,4 +1,4 @@
-import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, discardSelectionPayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, alternateModes, alternateModeKind, alternateModeLabel, resolveAlternateMode, alternatePlayPlan, alternatePreviewPlan, alternateFormCard, abilityConditions, relatedCards, classIcon, catalogueKind, leaderResourcePlan, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, discardSelectionPayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, battlePanelExpires, passiveBattleCommand, matchupProfile, shouldShowMatchIntro, abilityText, alternateModes, alternateModeKind, alternateModeLabel, resolveAlternateMode, alternatePlayPlan, alternatePreviewPlan, alternateFormCard, abilityConditions, relatedCards, classIcon, catalogueKind, leaderResourcePlan, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -69,19 +69,25 @@ const error = (e) => {
   clearTimeout(msgTimer);
   msgTimer = setTimeout(() => (n.textContent = ""), 6000);
 };
+let panelRevision=0;
+function panelTicket(){return {revision:panelRevision,epoch};}
+function panelTicketValid(t){return t.revision===panelRevision&&t.epoch===epoch;}
 function close() {
+  panelRevision++;
+  delete modal.dataset.panelScope;
   choiceContext=null;confirmContext=null;resignContext=null;
   historyRequest++;delete modal.dataset.historyView;
   document.body.append($("#notice"));
   modal.close();
   modal.classList.remove("deck-dialog");
 }
-modal.addEventListener("cancel", close);
-function panel(title, html, wideDeck=false) {
+modal.addEventListener("cancel",e=>{e.preventDefault();close();});
+function panel(title, html, wideDeck=false,scope="passive") {
   cancelHandDrag();close();
   modal.innerHTML =
     btn("close", "×", "close") + "<h2>" + title + "</h2>" + html;
   modal.classList.toggle("deck-dialog",wideDeck);
+  modal.dataset.panelScope=scope;
   modal.showModal();
 }
 function home(autoSync=true) {
@@ -1515,6 +1521,7 @@ function detail(id, c, ops = []) {
  ${c?.costModifier ? "费用修正 " + c.costModifier : ""}
  </div></div>${ops.some(a=>["Attack","AttackLeader"].includes(a.moveKind)) ? btn("aim:"+ops[0].index,"选择攻击目标","primary") : ""}${ops.map((a) => btn("act:" + actions.indexOf(a), verbs[a.moveKind] + (a.target != null ? " → " + (+a.target + 1) + " 号 " + esc(cards[a.targetCardId]?.[0] || a.targetCardName) : ""), "primary")).join(" ")}`,
   );
+  if(ops.length)modal.dataset.panelScope="action";
 }
 function resignWatchMatches(){
  return !!resignWatch&&resignWatch.stamp===epoch&&resignWatch.gameId===game?.gameId&&resignWatch.agentIndex===agent?.agentIndex&&!demo&&!replay&&game?.status!=="finished";
@@ -1706,7 +1713,8 @@ function accept(data, submittedAt=null, confirmed=null) {
   if(game?.gameId!==data.gameId){announced.clear();clearEvolutionToast();}
   if(game?.gameId!==data.gameId||String(game?.seq)!==String(data.seq)||!data.isYourTurn||data.status==='finished')pendingChoice=null;
   const sameGame=previous?.gameId===data.gameId;
-  const readOnlyHistory=sameGame&&modal.open&&["list","detail"].includes(modal.dataset.historyView);
+  const keepPanel=modal.open&&!battlePanelExpires(modal.dataset.panelScope,previous,data);
+  const readOnlyHistory=keepPanel&&["list","detail"].includes(modal.dataset.historyView);
   if(!sameGame)overflowArchive=[];
   const overflow=overflowDrawEvidence(previous,data);
   if(overflow.length)overflowArchive=[...overflow,...overflowArchive].slice(0,80);
@@ -1714,8 +1722,8 @@ function accept(data, submittedAt=null, confirmed=null) {
     selection.clear();
     attackSource = null;
     focusCard = null;
-    if(!readOnlyHistory)close();
   }
+  if(modal.open&&!keepPanel)close();
   game = data;
   if(readOnlyHistory&&modal.dataset.historyView==="list")void history(true);
   if(previous?.gameId!==data.gameId){cancelPresentation(false);resetCardVoices();}
@@ -1749,7 +1757,7 @@ async function send(a, choices = []) {
     return;
   }
   const path = "games/" + game.gameId + "/";
-  const submittedAt=Date.now();
+  const submittedAt=Date.now(),ticket=panelTicket(),id=game.gameId;
   try {
     const data = await api(
       path + "action",
@@ -1757,7 +1765,8 @@ async function send(a, choices = []) {
       "POST",
       true,
     );
-    close();
+    if(ticket.epoch!==epoch||game?.gameId!==id)return;
+    if(panelTicketValid(ticket)&&modal.open&&modal.dataset.panelScope==="action")close();
     accept(data,submittedAt,a);
   } catch (e) {
     poll(path + "state", 500);
@@ -1838,18 +1847,22 @@ async function lookupReplayOwners(g,data){
 function stopReplay(){clearTimeout(replayTimer);replayPlaying=false;}
 async function listReplays() {
   panel("真实对局演示","<p>正在读取 Arena 近期已结束对局…</p>");
+  const ticket=panelTicket();
   try{
     const list=await publicReplayApi("games?status=finished");
+    if(!panelTicketValid(ticket))return;
     replayList=list.filter(x=>x.status==="finished"&&Number(x.actionCount)>0).sort((a,b)=>Number(b.actionCount)-Number(a.actionCount));
     panel("真实对局演示",'<p>选择一场已结束的真实对局。默认后手视角，无需 API 密钥。</p><div class="replay-list">'+replayList.map((g,i)=>'<div>'+btn("replay-open:"+i,esc(g.firstAgentName)+" VS "+esc(g.secondAgentName),"primary")+'<small>'+esc(g.turnCount)+' 回合 · '+esc(g.actionCount)+' 步</small></div>').join("")+'</div>'+(replayList.length?"":"<p>暂时没有已结束对局。</p>")+btn("replay-list","刷新列表")+btn("demo","本地调试棋盘"));
   }catch(e){
+    if(!panelTicketValid(ticket))return;
     panel("真实对局演示",'<p>'+esc(e.message)+'</p><p>未加载到真实对局，不会用模拟数据冒充。</p>'+btn("replay-list","重试")+btn("demo","本地调试棋盘"));
   }
 }
 async function openReplay(i) {
   const g=replayList[Number(i)];
   if(!g||!/^[-a-f0-9]{36}$/i.test(g.gameId))throw Error("无效的对局 ID");
-  const data=await publicReplayApi("games/"+g.gameId+"/spectate");
+  const ticket=panelTicket(),data=await publicReplayApi("games/"+g.gameId+"/spectate");
+  if(!panelTicketValid(ticket))return;
   if(!Array.isArray(data.replayFrames)||!data.replayFrames.length)throw Error("该对局没有完整重播，请选择其他对局");
   data.replayFrames.forEach((_,n)=>replayState(data,n,1));
   clearTimeout(timer);epoch++;waiting=false;stopReplay();
@@ -2076,6 +2089,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("input",e=>{if(e.target.id==="voice-volume")voicePlayer.setVolume(Number(e.target.value)/100);});
 function confirmBattle(title,html,action=null){
  panel(title,html+'<div class="choice-footer">'+btn("close","取消")+btn("confirm-battle",action?"确认操作":"结束回合","primary")+'</div>');
+ modal.dataset.panelScope="action";
  confirmContext={action,gameId:game.gameId,seq:game.seq,state:game};
 }
 function clearTurnNotice(){
@@ -2114,6 +2128,7 @@ function choicePanel(a,forceRaw=false){
     options+'<div id="choice-selected" class="choice-selected" aria-live="polite">尚未选择</div>'+
     (mode?.combinations||sequence?'<input id="choices" type="hidden">':'<details '+(!mode&&(choices.length||forceRaw)?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>')+
     '<div class="choice-footer">'+(sequence?btn("stage-raw","兼容选择"):"")+btn("choice-clear","清空选择")+btn("submit:"+v,"确认操作","primary")+'</div>');
+  modal.dataset.panelScope="action";
   choiceContext={action:a,seq:game.seq,gameId:game.gameId,mode,sequence,selectedModes:[],selectedStages:[]};
   displayChoiceSelection();
 }
@@ -2270,15 +2285,16 @@ function moveHandDrag(e){
  }else main.querySelector(".row.board")?.classList.toggle("hand-drop-active",dropZoneAt(e.clientX,e.clientY));
 }
 async function runCommand(id){
- if(busy)return;
- if(presentationActive&&!(["history","history-tab","history-side","history-card","hand-info","close"].includes(commandParts(id)?.[0])&&(modal.dataset.historyView||["history","history-tab"].includes(commandParts(id)?.[0])))){
-   // Only an explicit skip (or leaving the board) cancels the animation.
-   // Clicks on stale cards are ignored, not reinterpreted or used to skip.
-   if(id!=="presentation-skip"&&id!=="menu"&&id!=="home")return;
+ const cmd=commandParts(id)?.[0],passive=passiveBattleCommand(cmd);
+ if(busy&&cmd!=="close")return;
+ if(presentationActive&&!passive){
+   // Stale actions remain locked; menus and read-only inspection never skip.
+   if(id!=="presentation-skip"&&id!=="home")return;
    cancelPresentation(true);
    if(id==="presentation-skip")return;
  }
  if(id==="presentation-skip")return;
+ if(passive){try{await click(id);}catch(err){error(err);}return;}
  busy=true;document.body.classList.add("busy");
  try{await click(id);}catch(err){error(err);}finally{busy=false;document.body.classList.remove("busy");}
 }
@@ -2329,12 +2345,14 @@ async function click(id) {
       return toggleLauncherMotion();
     case "close":
       return close();
-    case "profile":
-      if(key)await refreshAccount();
-      return profile();
-    case "deck":
-      if(key)await refreshAccount();
-      return deck();
+    case "profile": {
+      const ticket=panelTicket();if(key)await refreshAccount();
+      if(panelTicketValid(ticket))return profile();return;
+    }
+    case "deck": {
+      const ticket=panelTicket();if(key)await refreshAccount();
+      if(panelTicketValid(ticket))return deck();return;
+    }
     case "deck-clipboard":
       return importDeckClipboard();
     case "replay-list":
@@ -2457,13 +2475,15 @@ async function click(id) {
       await sync(agent?.agentIndex);
       return profile();
     }
-    case "match":
-      if(key)await refreshAccount();
+    case "match": {
+      const ticket=panelTicket();if(key)await refreshAccount();
+      if(!panelTicketValid(ticket))return;
       if (!agent) return profile();
       return panel(
         "匹配对局",
         `<p>${esc(agent.name)} · ${agent.rating} 分</p>${agent.ownerName?'<p class="account-owner">用户：'+esc(agent.ownerName)+'</p>':""}<p>使用此身份已绑定的卡组。优先恢复现有对局，否则进入公开匹配。轮到你后 5 分钟未提交有效操作将判负。</p>${btn("join", "确认进入", "primary")} ${btn("profile", "切换身份")}`,
       );
+    }
     case "join": {
       const data = await api("join-game", {}, "POST", true);
       close();
@@ -2513,16 +2533,20 @@ async function click(id) {
       const enemy=(matchMeta.gameId===game.gameId?matchMeta.name:null)||opponentMeta.name||opponent||"";
       const href=arenaResignUrl(enemy,agent.name);
       panel("确认弃权",'<div class="resign-confirm"><p>确定放弃这场对局吗？</p><p>将打开 Arena 官网个人页，请在对应对局右侧点击「投降 / 降参 / Resign」。</p><p class="resign-note">代理：'+esc(agent.name||"当前代理")+'<br>对手：'+esc(enemy||"未知")+'<br>完成后返回本页，战况会自动同步。</p><div class="choice-footer">'+btn("menu","取消")+'<a class="resign-official-link danger" data-resign-link href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">前往官网弃权</a></div></div>');
+      modal.dataset.panelScope="game";
       resignContext={gameId:game.gameId,agentIndex:agent.agentIndex,stamp:epoch};
       return;
     }
-    case "battle-motion":
-      save("battle-motion",!motionEnabled());
-      motionEnabled();
+    case "battle-motion": {
+      const enabled=!motionEnabled();save("battle-motion",enabled);motionEnabled();
+      if(!enabled)cancelPresentation(true);
       document.getElementById("battle-fx-layer")?.remove();
-      close();return;
+      const button=modal.querySelector('[data-id="battle-motion"]');
+      if(button)button.textContent=enabled?"关闭战斗动画":"开启战斗动画";
+      return;
+    }
     case "refresh":
-      close();
+      if(!game||demo||replay)return;
       return poll("games/" + game.gameId + "/state", 0);
     case "drag-attack": {
       if(!game||replay||modal.open||pendingChoice||!game.isYourTurn||game.status==="finished"||String(game.phase).startsWith("mulligan"))return;
@@ -2537,7 +2561,7 @@ async function click(id) {
       const route=dragPlayRoute(ops,demo&&!fixture);
       if(route==="cancel")return;
       if(route==="choose"){
-        return panel("选择使用方式",'<p>'+esc(cards[idOf(me.hand[Number(v)])]?.[0]||"卡牌")+'</p>'+ops.map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join(""));
+        return panel("选择使用方式",'<p>'+esc(cards[idOf(me.hand[Number(v)])]?.[0]||"卡牌")+'</p>'+ops.map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join(""),false,"action");
       }
       if(route==="send"&&!(setting("fuse-confirm")&&valid("hand",Number(v)).some(a=>a.moveKind==="Fuse")))return send(ops[0]);
       return click("act:"+actions.indexOf(ops[0]));
@@ -2577,7 +2601,8 @@ async function click(id) {
     }
     case "card-cache":return cardCachePanel();
     case "card-cache-clear": {
-      const result=await cardCacheMessage("card-art-clear");
+      const ticket=panelTicket(),result=await cardCacheMessage("card-art-clear");
+      if(!panelTicketValid(ticket))return;
       if(!result.ok)throw Error("卡图缓存不可用，未能清理。");
       return cardCachePanel("已清理卡图缓存。");
     }
@@ -2706,7 +2731,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const b = e.target.closest?.("button[data-id]");
-  if (!b || !commandParts(b.dataset.id) || busy) return;
+  if (!b || !commandParts(b.dataset.id) || busy&&b.dataset.id!=="close") return;
   await runCommand(b.dataset.id);
 });
 function initCardCache(){
@@ -2732,7 +2757,9 @@ function cardCacheMessage(type){
  });
 }
 async function cardCachePanel(message=""){
- const data=await cardCacheMessage("card-art-stats");
+ panel("卡图缓存","<p>正在读取缓存状态…</p>");
+ const ticket=panelTicket(),data=await cardCacheMessage("card-art-stats");
+ if(!panelTicketValid(ticket))return;
  panel("卡图缓存",'<p>按需保存官方卡牌图片，刷新或重新打开客户端时优先读取本地缓存。</p><p role="status">'+esc(message|| (data.ok?"已缓存 "+data.count+" / "+data.limit+" 张卡图":"持久缓存尚未就绪或浏览器不支持；仍使用普通浏览器缓存。"))+'</p><small>达到上限时自动淘汰较早写入的图片。清理只影响卡图，不会删除密钥、卡组或战绩。</small><p>'+(data.ok?btn("card-cache-clear","清理卡图缓存"):"")+' '+btn("close","关闭","primary")+'</p>');
 }
 initCardCache();

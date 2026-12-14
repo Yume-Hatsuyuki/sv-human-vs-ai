@@ -805,3 +805,18 @@ test("alternate cost preview follows affordability even with no legal move",asyn
  const amulet=["结晶测试",7,4,4,"","base",null,"",null,{alternateModes:[crystallize]}];
  assert.deepEqual(alternatePreviewPlan(amulet,hand,[],1),{mode:crystallize,legal:false});
 });
+
+test("modal lifetimes distinguish passive panels, action indexes and game confirmations",async()=>{
+ const {battlePanelExpires,passiveBattleCommand}=await import("./public/core.js");
+ const before={gameId:"g",seq:1,isYourTurn:true,status:"playing"},next={...before,seq:2,isYourTurn:false};
+ for(const scope of [undefined,"passive"])assert.equal(battlePanelExpires(scope,before,next),false);
+ assert.equal(battlePanelExpires("action",before,next),true);
+ assert.equal(battlePanelExpires("action",before,{...before,isYourTurn:false}),true);
+ assert.equal(battlePanelExpires("game",before,next),false);
+ assert.equal(battlePanelExpires("game",next,{...next,status:"finished"}),true);
+ assert.equal(battlePanelExpires("passive",next,{...next,status:"finished"}),false);
+ assert.equal(battlePanelExpires("passive",before,{...next,gameId:"other"}),true);
+ assert.equal(battlePanelExpires("action",before,{...before,seq:"1"}),false);
+ for(const cmd of ["menu","battle-settings","presentation-diagnostics","history","close","state-info","hand-info","resign"])assert.ok(passiveBattleCommand(cmd));
+ for(const cmd of ["card","act","end","submit","confirm-battle","drag-play","drag-attack"])assert.equal(passiveBattleCommand(cmd),false);
+});
