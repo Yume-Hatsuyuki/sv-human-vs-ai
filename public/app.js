@@ -281,7 +281,20 @@ function refreshAfterGame(data){
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&!busy&&$(".launcher")&&key)void refreshAccount();
 });
-let artworkIndex=null,artworkPolicy={enabled:false};
+let artworkIndex=null,artworkPolicy={enabled:false},artworkLoading=null;
+function loadArtworkMetadata(){
+ if(cardRenderMode()!=="layered")return Promise.resolve();
+ if(!artworkLoading)artworkLoading=(async()=>{
+   const response=await fetch("./artwork-policy.json");
+   if(!response.ok)return;
+   const policy=await response.json();
+   if(policy?.enabled!==true||typeof policy.permissionNote!=="string"||!policy.permissionNote.trim())return;
+   const index=await fetch("./artworks.json");
+   if(!index.ok)return;
+   artworkIndex=await index.json();artworkPolicy=policy;
+ })().catch(()=>{});
+ return artworkLoading;
+}
 function cardRenderMode(){return read("card-render-mode")==="layered"?"layered":"legacy";}
 function tile(id, action, extra = "", evo = false, cls = "", context=null) {
   const [name, , , , , normal, up] = cards[id] || [],
@@ -1460,7 +1473,7 @@ function practiceAction(a) {
 let confirmContext=null, turnNoticeKey=null, turnNoticeTimer=null;
 function setting(k){return read("battle-setting:"+k)!==false;}
 function settingsPanel(){
- panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div>'+btn("close","完成","primary"));
+ panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div>'+btn("card-render-mode",cardRenderMode()==="layered"?"切换原版卡面":"分层卡面预览")+btn("close","完成","primary"));
 }
 document.addEventListener("change",e=>{
  const k=e.target.dataset?.battleSetting;
@@ -1894,7 +1907,7 @@ async function click(id) {
       const [me]=sides();
       return send({actionType:"mulligan"},[...selection].filter(i=>Number.isInteger(i)&&i>=0&&i<me.hand.length).sort((a,b)=>a-b));
     }
-    case "card-render-mode":save("card-render-mode",cardRenderMode()==="layered"?"legacy":"layered");close();if(game)render();else home(false);return;
+    case "card-render-mode":save("card-render-mode",cardRenderMode()==="layered"?"legacy":"layered");await loadArtworkMetadata();close();if(game)render();else home(false);return;
     case "card-cache":return cardCachePanel();
     case "card-cache-clear": {
       const result=await cardCacheMessage("card-art-clear");
@@ -2007,10 +2020,7 @@ document.addEventListener("error",event=>{
 },true);
 initCardCache();
 home();
-Promise.all([fetch("./artworks.json").then(r=>{if(!r.ok)throw Error("art index");return r.json();}),fetch("./artwork-policy.json").then(r=>r.json())]).then(([idx,policy])=>{
- artworkIndex=idx;artworkPolicy=policy;
- if(game&&cardRenderMode()==="layered")render();
-}).catch(()=>{});
+void loadArtworkMetadata();
 fetch("./cards.json")
   .then((r) => r.json())
   .then((d) => {
