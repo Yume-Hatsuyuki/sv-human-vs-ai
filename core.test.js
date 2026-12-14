@@ -634,8 +634,14 @@ test("attack prohibition is not confused with false strings or empty-field Rush"
 
 test("official resign navigation targets the opponent row without any credentials",async()=>{
  const {arenaResignUrl}=await import("./public/core.js");
- assert.equal(arenaResignUrl("tori_royal_13","梦初雪"),"https://sv-ai-arena.dev/my#:~:text=vs%20tori_royal_13%20%C2%B7,%E6%8A%95%E9%99%8D");
- assert.equal(arenaResignUrl("WB-Lab-Rabbit-v0",""),"https://sv-ai-arena.dev/my#:~:text=vs%20WB%2DLab%2DRabbit%2Dv0%20%C2%B7,%E6%8A%95%E9%99%8D");
+ assert.equal(arenaResignUrl("tori_royal_13","梦初雪"),"https://sv-ai-arena.dev/my#:~:text=vs%20tori_royal_13%20%C2%B7");
+ assert.equal(arenaResignUrl("WB-Lab-Rabbit-v0",""),"https://sv-ai-arena.dev/my#:~:text=vs%20WB%2DLab%2DRabbit%2Dv0%20%C2%B7");
  assert.equal(arenaResignUrl("","梦初雪"),"https://sv-ai-arena.dev/my#:~:text="+encodeURIComponent("梦初雪"));
  assert.equal(arenaResignUrl(null,null),"https://sv-ai-arena.dev/my");
+});
+
+test("resign text fragment matches the invariant link in each supported locale",async()=>{
+ const {arenaResignUrl}=await import("./public/core.js");
+ const needle=decodeURIComponent(arenaResignUrl("tori_royal_13","").split("text=")[1]);
+ for(const row of ["vs tori_royal_13 · 上午2:26:37 投降","vs tori_royal_13 · 2:26:37 降参","vs tori_royal_13 · 2:26:37 AM Resign"])assert.ok(row.includes(needle));
 });

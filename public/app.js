@@ -2391,7 +2391,7 @@ async function click(id) {
       if(!game?.gameId||demo||replay||game.status==="finished"||!agent)return;
       const enemy=(matchMeta.gameId===game.gameId?matchMeta.name:null)||opponentMeta.name||opponent||"";
       const href=arenaResignUrl(enemy,agent.name);
-      panel("确认弃权",'<div class="resign-confirm"><p>确定放弃这场对局吗？</p><p>将打开 Arena 官网个人页，请在对应对局右侧点击「投降」。</p><p class="resign-note">代理：'+esc(agent.name||"当前代理")+'<br>对手：'+esc(enemy||"未知")+'<br>完成后返回本页，战况会自动同步。</p><div class="choice-footer">'+btn("menu","取消")+'<a class="resign-official-link danger" data-resign-link href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">前往官网弃权</a></div></div>');
+      panel("确认弃权",'<div class="resign-confirm"><p>确定放弃这场对局吗？</p><p>将打开 Arena 官网个人页，请在对应对局右侧点击「投降 / 降参 / Resign」。</p><p class="resign-note">代理：'+esc(agent.name||"当前代理")+'<br>对手：'+esc(enemy||"未知")+'<br>完成后返回本页，战况会自动同步。</p><div class="choice-footer">'+btn("menu","取消")+'<a class="resign-official-link danger" data-resign-link href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">前往官网弃权</a></div></div>');
       resignContext={gameId:game.gameId,agentIndex:agent.agentIndex,stamp:epoch};
       return;
     }

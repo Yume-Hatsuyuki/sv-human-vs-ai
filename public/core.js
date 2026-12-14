@@ -30,7 +30,8 @@ export function arenaResignUrl(opponentName,agentName){
  const encode=text=>encodeURIComponent(text).replace(/-/g,"%2D");
  const enemy=String(opponentName??"").trim();
  const own=String(agentName??"").trim();
- if(enemy)return base+"#:~:text="+encode("vs "+enemy+" ·")+","+encode("投降");
+ // The match link is identical across Japanese, English and Chinese locales.
+ if(enemy)return base+"#:~:text="+encode("vs "+enemy+" ·");
  if(own)return base+"#:~:text="+encode(own);
  return base;
 }
