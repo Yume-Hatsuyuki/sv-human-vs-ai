@@ -105,11 +105,16 @@ try{
    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
    await page.waitForFunction(n=>document.querySelectorAll(".row.hand .tile").length===n,count-1);
    await cdp.detach();
-   await page.locator('.reference-board [data-id="menu"]').click();
-   await page.locator('dialog[open] [data-id="demo"]').click();
+   // Hand DOM can settle before the last animation unlocks input.
+   await page.locator("#presentation-skip").waitFor({state:"detached"});
+   await page.locator(".reference-board.presentation-locked").waitFor({state:"detached"});
+   console.log(width+"x"+height+" native touch: passed");
   }
-  if(width<=900&&height>width){
-   await page.locator('.reference-board .top-left [data-id="fixture-panel"]').click();
+  if(portrait){
+   // The current practice hand still has enough cards for the nine-card fixture.
+   await page.locator('.reference-board [data-id="menu"]').click();
+   await page.locator('dialog[open] [data-id="fixture-panel"]').click();
+   await page.locator('dialog[open] #fixture-json').waitFor();
    const state=JSON.parse(await page.locator("#fixture-json").inputValue());
    state.gameId="portrait-fixture";state.seq=1;state.legalActions=[{actionType:"end_turn"}];
    const me=state.battle.second;
@@ -137,7 +142,7 @@ try{
   await page.locator('.reference-board [data-id="menu"]').click();
   await page.locator('dialog[open] [data-id="home"]').click();
   await page.locator('main [data-id="replay-list"]').click();
-  await page.locator('[data-id="replay-open:0"]').click();
+  await page.locator('dialog[open] [data-id="replay-open:0"]').click();
   await page.locator("#opponent-turn-log .history-strip").first().waitFor();
   assert.equal(await page.locator("#opponent-turn-log .history-strip").count(),31);
   assert.equal(await page.locator(".row.enemy .battlefield-symbol-drain").count(),1);

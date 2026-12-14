@@ -2289,7 +2289,10 @@ async function runCommand(id){
  if(busy&&cmd!=="close")return;
  if(presentationActive&&!passive){
    // Stale actions remain locked; menus and read-only inspection never skip.
-   if(id!=="presentation-skip"&&id!=="home")return;
+   // Explicit navigation from the menu may leave playback. It is not a
+   // stale board action, and must not silently leave the menu stranded.
+   const navigate=modal.open&&modal.dataset.panelScope==="passive"&&["demo","replay-list","fixture-panel"].includes(cmd);
+   if(id!=="presentation-skip"&&id!=="home"&&!navigate)return;
    cancelPresentation(true);
    if(id==="presentation-skip")return;
  }
