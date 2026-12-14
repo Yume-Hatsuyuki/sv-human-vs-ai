@@ -426,7 +426,8 @@ function fxCard(c,index){
  const atk=fxNumber(c.attack),max=fxNumber(c.maxDefense),dmg=fxNumber(c.damage);
  return {id:String(id),key:JSON.stringify([String(id),c.card?.form??"base",c.type??""]),index,
   atk,hp:max!=null&&dmg!=null?max-dmg:null,countdown:fxNumber(c.countdown),
-  evolution:c.isSuperEvolved?2:c.isEvolved?1:0,keywords:c.keywords??null};
+  evolution:c.isSuperEvolved?2:c.isEvolved?1:0,keywords:c.keywords??null,
+  effects:cardEffects(c,"board").filter(e=>e.tone!=="neutral"&&e.tone!=="evo"&&!/^吟唱 |^叠加数 |^阶段 |^临时攻击 /.test(e.label)).map(e=>e.label)};
 }
 export function battleVisualSnapshot(state){
  if(!state?.battle||!state.battle.first||!state.battle.second||String(state.phase).startsWith("mulligan"))return null;
@@ -470,8 +471,9 @@ export function battleVisualDiff(before,after){
      if(atk||hp)changes.push({...base,kind:"stats",atk,hp});
      if(u.countdown!=null&&v.countdown!=null&&u.countdown!==v.countdown)
        changes.push({...base,kind:"countdown",delta:v.countdown-u.countdown});
-     if(u.keywords!=null&&v.keywords!=null&&String(u.keywords)!==String(v.keywords))
-       changes.push({...base,kind:"keywords"});
+     const gained=(v.effects||[]).filter(label=>!(u.effects||[]).includes(label));
+     const lost=(u.effects||[]).filter(label=>!(v.effects||[]).includes(label));
+     if(gained.length||lost.length)changes.push({...base,kind:"effects",gained,lost});
    }
  }
  for(const [oldList,newList,zone,kind] of [[before.hand,after.hand,"hand","handNew"],[before.enemy.publicHand,after.enemy.publicHand,"enemy","publicHandNew"]]){
@@ -556,4 +558,33 @@ export function opponentActionCues(logs,from,to,seat,cards){
    out.push({seq:Number(l.seq),label:k,id:v.ids[0]??null,text:v.text,enemy:true});
  }
  return out;
+}
+
+
+// Printed base card comparison, not attribution to a buff source.
+export function visualCardStats(c={},catalogue=[],zone="board"){
+ const num=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
+ const baseAtk=num(catalogue[2]),baseHp=num(catalogue[3]),baseCost=num(catalogue[1]);
+ const hand=zone==="hand",normalForm=!c.card?.form||c.card.form==="base";
+ const comparable=normalForm&&baseAtk!=null&&baseHp>0&&(hand||c.type==="follower");
+ const attack=hand?(comparable?baseAtk+(num(c.atkMod)||0):null):c.type==="follower"?num(c.attack):null;
+ const max=hand?(comparable?baseHp+(num(c.defMod)||0):null):c.type==="follower"?num(c.maxDefense):null;
+ const damage=hand?0:num(c.damage);
+ const hp=max!=null&&damage!=null?max-damage:null;
+ const cost=hand?(num(c.cost)??(baseCost!=null&&normalForm?Math.max(0,baseCost+(num(c.costModifier)||0)+(num(c.tempCostDelta)||0)):null)):null;
+ const atkDelta=comparable&&attack!=null?attack-baseAtk:null;
+ const hpDelta=comparable&&max!=null?max-baseHp:null;
+ const costDelta=normalForm&&cost!=null&&baseCost!=null?cost-baseCost:null;
+ const tone=d=>d==null||d===0?"":d>0?"stat-up":"stat-down";
+ return {attack,hp,max,damage,cost,baseAtk,baseHp,baseCost,atkDelta,hpDelta,costDelta,atkTone:tone(atkDelta),hpTone:damage>0?"stat-damaged":tone(hpDelta),costTone:tone(costDelta==null?null:-costDelta)};
+}
+const statusOrder={danger:0,guard:1,swift:2,evo:3,buff:4,neutral:5};
+const statusShort={"能力丧失":"失能","谢幕曲丧失":"失幕","离场时消失":"离场消失","受到的伤害上限为3":"限伤3","免疫能力破坏":"免能力毁","对手能力只能指定自身为目标":"指定目标","己方回合结束时消失":"回合末消失","对手回合结束时破坏":"回合末破坏","已标记破坏":"待破坏"};
+export function statusPresentation(c={},catalogue=[],zone="board"){
+ const stats=visualCardStats(c,catalogue,zone);
+ const effects=cardEffects(c,zone).slice().sort((a,b)=>(statusOrder[a.tone]??6)-(statusOrder[b.tone]??6));
+ const rows=effects.map(e=>({...e,source:e.tone==="evo"?"self":e.detail.startsWith("后续赋予")||/^谢幕曲：|^临时|回合结束时/.test(e.detail)?"unknown":null}));
+ const badges=effects.filter(e=>e.tone!=="neutral"&&e.tone!=="evo"&&!/^吟唱 |^叠加数 |^身材修正 |^费用修正 |^临时费用 /.test(e.label))
+   .map(e=>({...e,short:statusShort[e.label]||(e.label.length<=5?e.label:e.label.startsWith("谢幕曲：")?"追加谢幕":e.label.startsWith("临时攻击")?"临时攻击":e.label.startsWith("关键词：")?"未知词条":"附加能力")}));
+ return {stats,rows,badges:badges.slice(0,3),overflow:Math.max(0,badges.length-3)};
 }

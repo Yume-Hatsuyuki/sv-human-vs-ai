@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -324,4 +324,27 @@ test("opponent action cues only use public logs in the requested sequence range"
  const cues=opponentActionCues([{...l,seq:1},{...l,seat:1},l,l,{...l,seq:5}],2,4,1,cards);
  assert.deepEqual(cues,[{seq:3,label:"使用卡牌",id:"1",text:"猫咪走绳师 使用",enemy:true}]);
  assert.deepEqual(opponentActionCues(null,2,4,1,cards),[]);
+});
+
+test("visual status compares printed stats, separates damage, and does not invent a buff source",()=>{
+ const c={card:{cardId:1,form:"base"},type:"follower",attack:5,maxDefense:3,damage:0,isEvolved:true,keywords:4|8|16};
+ const printed=["骑士",0,1,1];
+ const p=statusPresentation(c,printed,"board");
+ assert.equal(p.stats.atkDelta,4);assert.equal(p.stats.hpDelta,2);
+ assert.equal(p.stats.atkTone,"stat-up");assert.equal(p.stats.hpTone,"stat-up");
+ assert.equal(p.rows.find(x=>x.label==="已进化").source,"self");
+ assert.equal(p.rows.find(x=>x.label==="毁灭").source,null);
+ assert.equal(p.badges.length,3);assert.equal(p.overflow,0);
+ assert.equal(visualCardStats({...c,damage:1},printed).hpTone,"stat-damaged");
+ assert.equal(visualCardStats({...c,card:{cardId:1,form:"amulet"}},printed).atkDelta,null);
+ const h=statusPresentation({card:{cardId:1},atkMod:2,defMod:1,costModifier:-1,kwMod:8},["测试",4,2,2],"hand");
+ assert.equal(h.stats.cost,3);assert.equal(h.stats.attack,4);assert.equal(h.stats.hp,3);
+ assert.equal(h.rows.find(x=>x.label==="毁灭").source,"unknown");
+ assert.equal(visualCardStats({card:{cardId:1},type:"follower",attack:5,maxDefense:3,damage:0},[]).atkDelta,null);
+ assert.equal(statusPresentation({countdown:3,keywords:0},[]).badges.length,0);
+});
+test("state differences expose gained and lost effects without assigning a source",()=>{
+ const make=keywords=>battleVisualSnapshot({gameId:"effects",yourSeat:0,isYourTurn:true,phase:"playing",battle:{first:{board:[{card:{cardId:1},type:"follower",attack:1,maxDefense:1,damage:0,keywords}]},second:{board:[]}}});
+ const d=battleVisualDiff(make(1),make(8|16)).find(x=>x.kind==="effects");
+ assert.deepEqual(d.gained,["毁灭","虹吸"]);assert.deepEqual(d.lost,["守护"]);
 });

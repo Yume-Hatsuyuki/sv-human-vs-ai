@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -576,6 +576,7 @@ function describeVisual(e){
  case "evolve":return side+" · "+name+(e.level===2?" 超进化":" 进化");
  case "stats":return side+" · "+name+" "+[e.atk?"攻击 "+fxSigned(e.atk):"",e.hp?"生命 "+fxSigned(e.hp):""].filter(Boolean).join(" / ");
  case "countdown":return side+" · "+name+" 吟唱 "+fxSigned(e.delta);
+ case "effects":return side+" · "+name+" "+[e.gained?.length?"获得："+e.gained.join("、"):"",e.lost?.length?"失去："+e.lost.join("、"):""].filter(Boolean).join("；");
  case "keywords":return side+" · "+name+" 关键词变化";
  case "handNew":return "我方手牌新增 · "+name+" ×"+(e.count||1);
  case "publicHandNew":return "对手公开手牌新增 · "+name+" ×"+(e.count||1);
@@ -724,7 +725,11 @@ function playBattleVisuals(changes,rects,confirmed){
      const tone=e.hp<0||(!e.hp&&e.atk<0)?"hit":"heal";
      fxPulse(node,tone,hitDelay);fxImpact(r,tone,hitDelay);fxText(r,text,tone,hitDelay+(changes.some(x=>x.kind==="evolve"&&x.zone===e.zone&&x.index===e.index)?350:0));
    }else if(e.kind==="countdown")fxText(r,"吟唱 "+fxSigned(e.delta),"neutral");
-   else if(e.kind==="keywords")fxPulse(node,"neutral");
+   else if(e.kind==="effects"){
+     const gained=e.gained||[],lost=e.lost||[];
+     fxPulse(node,gained.length?"heal":"neutral",hitDelay+250);
+     fxText(r,(gained.length?"获得 "+gained.slice(0,2).join("、"):"失去 "+lost.slice(0,2).join("、"))+(gained.length>2||lost.length>2?" …":""),gained.length?"heal":"neutral",hitDelay+450+(changes.some(x=>x.kind==="stats"&&x.zone===e.zone&&x.index===e.index)?650:0));
+   }else if(e.kind==="keywords")fxPulse(node,"neutral");
  }
 }
 function render(confirmed=null) {
@@ -763,10 +768,10 @@ function render(confirmed=null) {
   function row(list, z) {
     const tiles=list.map((c,i)=>{
       const ops=valid(z,i), signal=readiness(z,c,ops,ownTurn,other.board);
-      const status=c.type==="follower" ? '<b class="attack-stat">'+esc(c.attack)+'</b><b class="defense-stat">'+esc(c.maxDefense-c.damage)+'</b>' : c.countdown!=null ? '<b>吟唱 '+esc(c.countdown)+'</b>' : c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"";
-      const cost=cards[idOf(c)]?.[1];
-      const delta=replay&&c.cost!=null&&cost!=null?Number(c.cost)-Number(cost):Number(c.costModifier||0)+Number(c.tempCostDelta||0);
-      const handCost=z==="hand" && cost!=null && delta!==0 ? '<b class="cost-stat '+(delta<0?'reduced':'increased')+'">'+Math.max(0,Number(cost)+delta)+'</b>' : "";
+      const presentation=statusPresentation(c,cards[idOf(c)],z),v=presentation.stats;
+      const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
+      const status=c.type==="follower"||z==="hand"&&(v.atkDelta||v.hpDelta)?stat("attack-stat",v.attack,v.atkTone)+stat("defense-stat",v.hp,v.hpTone):c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"";
+      const handCost=z==="hand"&&v.costDelta!=null&&v.costDelta!==0?stat("cost-stat "+(v.costDelta<0?"reduced":"increased"),v.cost,v.costTone):"";
       const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
       const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
         z==="hand"&&mull&&selection.has(i)?"selected":"",
@@ -774,11 +779,8 @@ function render(confirmed=null) {
         z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
       const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
         (c.isSuperEvolved?'<em>超</em>':c.isEvolved?'<em>进</em>':"");
-      const effects=cardEffects(c,z).filter(x=>x.tone!=="evo");
-      // Prioritize dangerous/targeting effects; keep the artwork and stat badges clear.
-      const ordered=effects.slice().sort((a,b)=>({danger:0,guard:1,swift:2,buff:3,neutral:4}[a.tone]??5)-({danger:0,guard:1,swift:2,buff:3,neutral:4}[b.tone]??5));
-      const visible=ordered.filter(x=>x.label.length<=4&&x.tone!=="neutral"), summary=ordered.map(x=>x.detail).join(" · ");
-      const badges=ordered.length?'<span class="card-effects" title="'+esc(summary)+'">'+visible.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(ordered.length>visible.length?'<span class="effect-icon effect-neutral">更多</span>':"")+'</span>':"";
+      const summary=presentation.rows.map(x=>x.detail).join(" · ");
+      const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
       const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
       return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
@@ -826,14 +828,25 @@ function showInspector(zone,index,pin=false) {
   if(!c)return;
   if(pin)focusCard={zone,index};
   const id=idOf(c), [name,cost,atk,hp,text,,,evo]=cards[id]||[], ops=valid(zone,index);
-  const active=cardEffects(c,zone);
+  const presentation=statusPresentation(c,cards[id],zone),v=presentation.stats;
+  const statToken=(label,value,tone)=>value==null?"":'<span class="inspector-stat '+tone+'"><small>'+label+'</small><b>'+esc(value)+'</b></span>';
+  const signed=n=>n>0?"+"+n:String(n);
+  const total=v.atkDelta!=null&&v.hpDelta!=null&&(v.atkDelta||v.hpDelta)?'<div class="effect-total"><small>相对原始卡牌（含进化）</small><strong class="'+(v.atkDelta>=0&&v.hpDelta>=0?"stat-up":"")+'">'+esc(signed(v.atkDelta))+' / '+esc(signed(v.hpDelta))+'</strong></div>':"";
+  const headArt=cards[id]?.[(c.isEvolved||c.isSuperEvolved)?6:5]||cards[id]?.[5];
+  const affectedArt=headArt?'<img class="inspector-art" alt="" src="https://shadowverse-wb.com/uploads/card_image/chs/card/'+esc(headArt)+'.png">':"";
+  const effectRows=presentation.rows.map(x=>{
+    const known=x.source==="self",hash=known?(cards[id]?.[6]||cards[id]?.[5]):null;
+    return '<div class="status-banner status-'+x.tone+'">'+(hash?'<img alt="" src="https://shadowverse-wb.com/uploads/card_image/chs/card/'+esc(hash)+'.png">':"")+'<div class="status-banner-copy"><strong>'+esc(x.detail)+'</strong>'+(x.source==="unknown"?'<small>来源未提供</small>':known?'<small>自身进化状态</small>':"")+'</div></div>';
+  }).join("");
   const attack=ops.find(a=>["Attack","AttackLeader"].includes(a.moveKind));
   const buttons=(attack?btn("aim:"+attack.index,"选择攻击目标","primary"):"")+ops.filter(a=>!["Attack","AttackLeader"].includes(a.moveKind)).map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join("");
-  const delta=replay&&c.cost!=null&&cost!=null?Number(c.cost)-Number(cost):Number(c.costModifier||0)+Number(c.tempCostDelta||0);
-  node.innerHTML='<div class="inspector-name">'+esc(name||c.name||ops[0]?.cardName||id)+'</div><div class="inspector-meta">费用 '+esc(c.cost??(cost==null?"—":Math.max(0,Number(cost)+delta)))+(c.type==="follower"?'　'+esc(c.attack)+' / '+esc(c.maxDefense-c.damage)+'（上限 '+esc(c.maxDefense)+'）':atk||hp?'　'+esc(Number(atk)+Number(c.atkMod||0))+' / '+esc(Number(hp)+Number(c.defMod||0)):"")+(formName(c.card)?" · "+esc(formName(c.card)):"")+'</div>'+
+  node.innerHTML='<div class="inspector-identity">'+affectedArt+'<div class="inspector-name">'+esc(name||c.name||ops[0]?.cardName||id)+'</div><div class="inspector-stats">'+
+    statToken("费用",zone==="hand"?v.cost:cost,v.costTone)+statToken("攻击",v.attack,v.atkTone)+statToken("生命",v.hp,v.hpTone)+'</div>'+
+    (v.max!=null&&v.damage>0?'<small class="inspector-damage">生命上限 '+esc(v.max)+' · 已受伤 '+esc(v.damage)+'</small>':"")+
+    (formName(c.card)?'<small class="inspector-form">'+esc(formName(c.card))+'</small>':"")+'</div>'+
     '<div class="inspector-text">'+esc(((c.isEvolved||c.isSuperEvolved)&&evo)||text||"暂无卡牌描述")+'</div>'+
     (pin?'<div class="inspector-actions">'+buttons+btn("unpin","取消选中","link")+'</div>':"");
-  if(effects)effects.innerHTML=(active.length?'<div class="active-effects">'+active.map(x=>'<div class="active-effect"><span class="effect-full effect-'+x.tone+'">'+esc(x.detail)+'</span></div>').join("")+'</div>':'<p class="no-effects">未记录其他生效状态</p>')+
+  if(effects)effects.innerHTML=total+(effectRows?'<div class="status-list">'+effectRows+'</div>':total?"":'<p class="no-effects">未记录其他生效状态</p>')+
     (ops.length?'<div class="available-ops">可用操作：'+esc([...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"))+'</div>':"")+
     (replay?'<small class="effect-note">重播仅展示官方公开字段</small>':"");
 }
