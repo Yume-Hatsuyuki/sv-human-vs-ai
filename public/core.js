@@ -70,3 +70,41 @@ export function extraPpStatus(player, ownTurn) {
   if (used) return {available:false,label:early?"后期可再次使用":"已使用"};
   return {available:!!ownTurn,label:ownTurn?"可用 · 自动消耗":"等待己方回合"};
 }
+
+ 
+const plainFixture = v => v!==null && typeof v==="object" && !Array.isArray(v);
+function mergeFixture(base, patch) {
+  if(!plainFixture(patch))return JSON.parse(JSON.stringify(patch));
+  const out=plainFixture(base)?JSON.parse(JSON.stringify(base)):{};
+  for(const [key,value] of Object.entries(patch)){
+    if(["__proto__","constructor","prototype"].includes(key))continue;
+    out[key]=plainFixture(value)?mergeFixture(out[key],value):JSON.parse(JSON.stringify(value));
+  }
+  return out;
+}
+export function loadFixture(input, baseline) {
+  const entries=Array.isArray(input)?input:Array.isArray(input?.frames)?input.frames:[input];
+  if(!entries.length||entries.length>200)throw Error("需要 1–200 帧局面");
+  let state=baseline;
+  return entries.map((entry,i)=>{
+    if(!plainFixture(entry))throw Error("第 "+(i+1)+" 帧不是 JSON 对象");
+    const patch=entry.state??entry;
+    if(!plainFixture(patch))throw Error("无效的 state");
+    state=mergeFixture(state,patch);
+    if(![0,1].includes(Number(state.yourSeat))||typeof state.isYourTurn!=="boolean"||typeof state.phase!=="string"||!["playing","finished"].includes(state.status)||!Array.isArray(state.legalActions))throw Error("缺少或错误的 Arena 局面字段");
+    for(const p of [state.battle?.first,state.battle?.second]){
+      if(!plainFixture(p)||!Array.isArray(p.board)||p.board.length>5||!p.board.every(c=>plainFixture(c)&&c.card?.cardId!=null)||(p.hand!=null&&(!Array.isArray(p.hand)||p.hand.length>9||!p.hand.every(c=>plainFixture(c)&&c.card?.cardId!=null))))throw Error("战场 / 手牌结构无效");
+    }
+    const action=entry.state?entry.action:null;
+    if(action!=null&&(!plainFixture(action)||!["move","end_turn","mulligan"].includes(action.actionType)))throw Error("无效的帧 action");
+    return {state,action:action||null};
+  });
+}
+export function fixtureActionMatches(expected,actual,choices=[]) {
+  if(!expected||expected.actionType!==actual.actionType)return false;
+  for(const key of ["moveKind","index","target","cardId","targetCardId"]){
+    if(expected[key]!=null&&String(expected[key])!==String(actual[key]))return false;
+  }
+  const wanted=expected.returnIndices??expected.choices;
+  return wanted==null||Array.isArray(wanted)&&wanted.length===choices.length&&wanted.every((v,i)=>String(v)===String(choices[i]));
+}

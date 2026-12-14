@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -27,7 +27,7 @@ let key = read("key") || "",
   busy = false,
   selection = new Set(),
   actions = [],
-  demo = false, historyTab = "logs", historySide = 0, demoLogs = [], attackSource = null, announced = new Set(), resultDismissed = false, focusCard = null;
+  demo = false, historyTab = "logs", historySide = 0, demoLogs = [], attackSource = null, announced = new Set(), resultDismissed = false, focusCard = null, fixture = null, fixtureIndex = 0;
 const error = (e) => {
   const n = $("#notice");
   (modal.open ? modal : document.body).append(n);
@@ -131,6 +131,7 @@ function home() {
   epoch++;
   game = null;
   waiting = demo = false;
+  fixture = null;
   attackSource = null;
   announced.clear();
   resultDismissed = false;
@@ -339,7 +340,7 @@ function render() {
   const extra=extraPpStatus(me,ownTurn);
   function pp(p,own) {
     const max=Number(p.maxPp)||0, now=Number(p.pp)||0;
-    return '<div class="pp-box"><small>'+(own?"我方":"对手")+' PP</small><div class="pp-value">'+esc(now)+(own&&extra.available?'<em class="bonus"> +1</em>':'')+'<small> / '+esc(max)+'</small></div><div class="pp-beads">'+Array.from({length:10},(_,i)=>'<span class="'+(i<now?'lit':i===now&&own&&extra.available?'extra':i<max?'empty':'locked')+'"></span>').join("")+'</div></div>';
+    return '<div class="pp-box"><small>'+(own?"我方":"对手")+' PP</small><div class="pp-value">'+esc(now)+'<small> / '+esc(max)+'</small></div><div class="pp-beads">'+Array.from({length:10},(_,i)=>'<span class="'+(i<now?'lit':i<max?'empty':'locked')+'"></span>').join("")+'</div></div>';
   }
   const notices=[];
   for(const [kind,label] of [["Evolve","进化解禁"],["SuperEvolve","超进化解禁"]]) {
@@ -347,14 +348,14 @@ function render() {
   }
   const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+btn("dismiss-result","查看战场")+btn(demo?"demo":"home",demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
-    '<div class="top-left">'+btn("menu","☰ 菜单","menu")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
+    '<div class="top-left">'+btn("menu","☰ 菜单","menu")+(demo?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
     '<section class="effect-panel"><div class="inspector-heading">效果提示</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
-    '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(demo?"演练 · ":"")+turnText+'　'+prompt+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
+    '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+prompt+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
     (attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
-    (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>能量点 +1</strong><small>'+esc(extra.label)+'</small></div>':"")+'</div></aside>'+
+    (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外 PP +1</strong><small>'+esc(extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
     stats(me,agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
     (notices.length?'<div class="unlock-toast" role="status">'+esc(notices.join("　·　"))+'</div>':"")+resultHtml+'</section>';
   if(focusCard)showInspector(focusCard.zone,focusCard.index,true);
@@ -486,6 +487,12 @@ async function send(a, choices = []) {
   attackSource = null;
   focusCard = null;
   if (demo) {
+    if(fixture){
+      const expected=fixture[fixtureIndex].action;
+      if(!expected||fixtureIndex+1>=fixture.length||!fixtureActionMatches(expected,a,choices))
+        throw Error("此操作没有配置后续局面，请使用上一帧 / 下一帧，或在 JSON 中指定 action。");
+      return showFixtureFrame(fixtureIndex+1);
+    }
     practiceAction(a);
     return;
   }
@@ -504,8 +511,33 @@ async function send(a, choices = []) {
     throw e;
   }
 }
+function fixturePanel() {
+  const example={frames:[{state:{},action:{actionType:"end_turn"}},{state:{battle:{second:{pp:7,maxPp:7,turnCount:7}}}}]};
+  panel("JSON 局面调试",'<p>仅本地运行，不向 Arena 发送操作。可导入单个 state、局部字段覆盖，或连续 frames。数组完整替换。配置 action 后点击相应操作即可跳至下一帧。</p><label>JSON 文件<input type="file" id="fixture-file" accept=".json,application/json"></label><textarea id="fixture-json" rows="14" spellcheck="false">'+esc(JSON.stringify(game,null,2))+'</textarea>'+btn("fixture-load","载入局面","primary")+'<details><summary>连续局面格式示例</summary><pre>'+esc(JSON.stringify(example,null,2))+'</pre></details>');
+}
+function showFixtureFrame(index) {
+  if(!demo||!fixture)return;
+  clearTimeout(timer); epoch++; waiting=false;
+  fixtureIndex=index;
+  game=JSON.parse(JSON.stringify(fixture[index].state));
+  selection.clear(); attackSource=null; focusCard=null; resultDismissed=false;
+  close(); render();
+}
+document.addEventListener("change",async e=>{
+  if(e.target.id!=="fixture-file"||!e.target.files?.length||!demo)return;
+  try{
+    const file=e.target.files[0];
+    if(file.size>5*1024*1024)throw Error("JSON 不可超过 5 MB");
+    const input=$("#fixture-json");
+    if(input)input.value=await file.text();
+  }catch(err){error(err);}
+});
 function practice() {
+  clearTimeout(timer);
+  epoch++;
+  waiting=false;
   demo = true;
+  fixture = null;
   opponent = "欧斯前辈";
   demoLogs = [];
   announced.clear();
@@ -646,6 +678,19 @@ async function click(id) {
     case "demo":
       close();
       return practice();
+    case "fixture-panel":
+      if(demo)return fixturePanel(); return;
+    case "fixture-load": {
+      if(!demo)return;
+      const raw=JSON.parse($("#fixture-json").value);
+      fixture=loadFixture(raw,game); fixtureIndex=0;
+      announced.clear(); demoLogs=[];
+      return showFixtureFrame(0);
+    }
+    case "fixture-prev":
+      if(fixture)return showFixtureFrame(Math.max(0,fixtureIndex-1)); return;
+    case "fixture-next":
+      if(fixture)return showFixtureFrame(Math.min(fixture.length-1,fixtureIndex+1)); return;
     case "connect": {
       const temp = $("#key").value.trim(),
         remember = $("#remember").checked;
@@ -763,7 +808,7 @@ async function click(id) {
     case "menu":
       return panel(
         "对局菜单",
-        `<p>${demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${btn("home", "返回大厅")} ${demo ? btn("demo", "重新演练") : btn("refresh", "同步状态")}`,
+        `<p>${demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${btn("home", "返回大厅")} ${demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
       );
     case "refresh":
       close();
@@ -799,7 +844,7 @@ async function click(id) {
     case "act": {
       const a = actions[v];
       if(!a)return;
-      if (demo || ["Attack", "AttackLeader"].includes(a.moveKind) || (["Evolve","SuperEvolve"].includes(a.moveKind) && !a.choices?.length))
+      if ((demo && (!fixture || !a.choices?.length)) || ["Attack", "AttackLeader"].includes(a.moveKind) || (["Evolve","SuperEvolve"].includes(a.moveKind) && !a.choices?.length))
         return send(a);
       panel(
         verbs[a.moveKind],

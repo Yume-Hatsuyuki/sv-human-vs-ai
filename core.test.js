@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -80,4 +80,16 @@ test("extra PP is automatic and limited to the current stage",()=>{
   assert.equal(extraPpStatus({isSecond:true,turnCount:6,extraPpEarlyUsed:true},true).available,true);
   assert.equal(extraPpStatus({isSecond:true,turnCount:6,extraPpSpentThisTurn:true},true).available,false);
   assert.equal(extraPpStatus({isSecond:true,turnCount:6},false).available,false);
+});
+
+test("fixture patches retain base fields, replace arrays and match actions",()=>{
+  const base={yourSeat:1,isYourTurn:true,phase:"playing",status:"playing",legalActions:[],battle:{first:{board:[],life:20},second:{board:[],hand:[],pp:6}}};
+  const frames=loadFixture({frames:[{state:{battle:{second:{pp:3}}},action:{actionType:"end_turn"}},{state:{battle:{first:{life:8}}}}]},base);
+  assert.equal(frames[0].state.battle.second.pp,3);
+  assert.equal(frames[1].state.battle.second.pp,3);
+  assert.equal(frames[1].state.battle.first.life,8);
+  assert.equal(base.battle.second.pp,6);
+  assert.equal(fixtureActionMatches(frames[0].action,{actionType:"end_turn"}),true);
+  assert.equal(fixtureActionMatches({actionType:"move",moveKind:"Play",index:1},{actionType:"move",moveKind:"Play",index:0}),false);
+  assert.throws(()=>loadFixture({battle:{first:{board:[{}]}}},base));
 });
