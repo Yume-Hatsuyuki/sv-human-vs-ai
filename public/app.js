@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -20,6 +20,7 @@ let key = read("key") || "",
   draft = read("deck") || [],
   game,
   opponent, opponentOwner="", opponentLookup=null, replayOwners={},
+  matchMeta={}, opponentMeta={}, introTimer=null, introGame=null,
   waiting = false,
   epoch = 0,
   timer,
@@ -50,6 +51,7 @@ function panel(title, html) {
   modal.showModal();
 }
 function home(autoSync=true) {
+  clearMatchIntro();matchMeta={};opponentMeta={};
   resetBattleVisuals();
   clearEvolutionToast();
   pendingChoice=null;
@@ -799,16 +801,17 @@ function render(confirmed=null) {
   const notices=collectEvolutionNotices(evo,ownTurn&&!replay);
   const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+settlementLifeHtml()+(!demo&&!replay?'<p id="settlement-status" aria-live="polite">'+esc(settlement?.gameId===game.gameId?settlement.label:"正在同步评分与战绩…")+'</p>':"")+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
-    '<div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
+    '<aside class="battle-left-rail"><div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div>'+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
-    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
+    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+counters(me,true)+'</aside>'+
+    '<div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
     (!demo&&!replay&&!done?'<div id="turn-clock" class="turn-clock" role="timer" aria-label="行动超时倒计时"><small>行动剩余 · 估算</small><strong>--:--</strong><span class="clock-track"><span></span></span><small class="clock-hint"></small></div>':"")+
     (pendingChoice?'<div class="choice-controls"><small>'+esc(pendingChoice.name)+' · 选择目标</small>'+btn("cancel-choice","取消选择")+btn("choice-advanced","兼容选择")+"</div>":attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
     (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外能量点 +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
-    stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
+    stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+row(me.hand||[],"hand")+
     resultHtml+'</section>';
   if(done||replay)clearEvolutionToast();
   else if(notices.length)showEvolutionToast(notices);
@@ -853,7 +856,7 @@ function showInspector(zone,index,pin=false) {
 document.addEventListener("pointerover",e=>{
   if(focusCard||busy||modal.open)return;
   const b=e.target.closest?.('[data-id^="card:"]');
-  if(b){const [,z,i]=b.dataset.id.split(":");showInspector(z,+i);}
+  if(b){const parts=commandParts(b.dataset.id);if(parts){const [,z,i]=parts;showInspector(z,+i);}}
 });
 function stateInfo(){
  const [me,other]=sides();
@@ -959,6 +962,35 @@ function poll(path, delay = 2300) {
     }
   }, delay);
 }
+
+function clearMatchIntro(){
+ clearTimeout(introTimer);introTimer=null;introGame=null;
+ document.getElementById("match-intro")?.remove();
+}
+function paintMatchIntro(){
+ const el=document.getElementById("match-intro");
+ if(!el||!game||introGame!==game.gameId)return;
+ const seat=Number(game.yourSeat),own=matchupProfile(agent||{},seat);
+ const enemy=matchupProfile({...opponentMeta,name:matchMeta.name||opponentMeta.name||opponent,
+   rating:matchMeta.rating??opponentMeta.rating,isProvisional:matchMeta.isProvisional??opponentMeta.isProvisional},1-seat);
+ const profile=(p,side)=>'<div class="match-profile match-'+side+'"><small>'+ (side==="own"?"我方":"对手")+' · '+esc(p.seat)+'</small><strong>'+esc(p.name)+'</strong><span class="match-owner">'+esc(p.ownerName)+'</span><span class="match-class">职业 · '+esc(p.deckClass)+'</span><b class="match-rating">'+esc(p.rating??"—")+(p.rating==null?"":" 分")+(p.provisional===true?" ?":"")+'</b>'+(p.provisional===true?'<small>暂定评分</small>':"")+'</div>';
+ el.querySelector(".match-intro-content").innerHTML=profile(own,"own")+'<div class="match-versus">VS</div>'+profile(enemy,"enemy");
+}
+function showMatchIntro(state,manual=false){
+ if(!state?.gameId||demo||replay||state.status==="finished")return;
+ if(!manual){
+   let seen;try{seen=sessionStorage.getItem("nova:intro-game");}catch{}
+   if(!shouldShowMatchIntro(state,seen)||introGame===state.gameId)return;
+   try{sessionStorage.setItem("nova:intro-game",state.gameId);}catch{}
+ }
+ clearMatchIntro();introGame=state.gameId;
+ const el=document.createElement("section");
+ el.id="match-intro";el.className="match-intro"+(motionEnabled()?" match-intro-motion":"");
+ el.setAttribute("aria-label","对局双方信息");
+ el.innerHTML='<div class="match-intro-title">MATCH START <small>对局双方</small></div><div class="match-intro-content"></div><div class="match-intro-footer"><small>对局计时正常进行</small>'+btn("match-intro-close","跳过 / 关闭","match-skip")+'</div>';
+ document.body.append(el);paintMatchIntro();
+ introTimer=setTimeout(clearMatchIntro,manual?7000:4200);
+}
 function joined(data) {
   waiting = !data.gameId;
   if (waiting) {
@@ -971,7 +1003,8 @@ function joined(data) {
     poll(path, 4000);
   } else {
     opponent = data.opponentName;
-    opponentOwner="";opponentLookup=null;
+    clearMatchIntro();matchMeta={gameId:data.gameId,name:data.opponentName,rating:data.opponentRating,isProvisional:data.opponentProvisional};
+    opponentMeta={};opponentOwner="";opponentLookup=null;
     main.innerHTML =
       '<section class="hero">正在载入对局… ' +
       btn("home", "返回大厅") +
@@ -1042,7 +1075,10 @@ function accept(data, submittedAt=null, confirmed=null) {
   game = data;
   prepareTurnClock(data,submittedAt);
   render(confirmed);
-  if(!demo&&!replay){void lookupOpponent(data);if(data.status!=="finished")fetchOpponentCues(previous,data,confirmed);}
+  if(!demo&&!replay){
+    if(data.status==="finished")clearMatchIntro();else showMatchIntro(data);
+    void lookupOpponent(data);if(data.status!=="finished")fetchOpponentCues(previous,data,confirmed);
+  }
   if(game.status==="finished")refreshAfterGame(game);
   if (!game.isYourTurn && game.status !== "finished")
     poll("games/" + game.gameId + "/state");
@@ -1093,7 +1129,7 @@ async function lookupOpponent(state){
  const id=state.gameId,seat=1-Number(state.yourSeat),ownId=agent.id,stamp=epoch;
  const finished=state.status==="finished";
  const token=id+":"+seat+":"+finished;
- if(opponentLookup===token||opponentOwner)return;
+ if(opponentLookup===token)return;
  opponentLookup=token;
  const live=()=>epoch===stamp&&game?.gameId===id&&!demo&&!replay&&agent?.id===ownId;
  try{
@@ -1111,8 +1147,11 @@ async function lookupOpponent(state){
    if(!target||!live())return;
    const info=await publicReplayApi("agents/"+target+"/games?pageSize=1");
    if(!live())return;
-   const name=publicOwnerName(target,info);
-   if(name){opponentOwner=name;paintLeaderOwner(false,name);}
+   const publicAgent=info?.agent;
+   if(String(publicAgent?.agentId||"").toLowerCase()!==String(target).toLowerCase())return;
+   opponentMeta={name:publicAgent.name,ownerName:publicOwnerName(target,info),deckClass:publicAgent.deckClass,rating:publicAgent.rating,isProvisional:publicAgent.isProvisional};
+   if(opponentMeta.ownerName){opponentOwner=opponentMeta.ownerName;paintLeaderOwner(false,opponentOwner);}
+   paintMatchIntro();
  }catch{/* Missing public metadata is not a battle error. */}
 }
 async function lookupReplayOwners(g,data){
@@ -1146,7 +1185,7 @@ async function openReplay(i) {
   if(!Array.isArray(data.replayFrames)||!data.replayFrames.length)throw Error("该对局没有完整重播，请选择其他对局");
   data.replayFrames.forEach((_,n)=>replayState(data,n,1));
   clearTimeout(timer);epoch++;waiting=false;stopReplay();
-  stopTurnClock();clearEvolutionToast();resetBattleVisuals();
+  stopTurnClock();clearEvolutionToast();clearMatchIntro();resetBattleVisuals();
   demo=true;fixture=null;replay=data;replaySeat=1;announced.clear();historyTab="logs";historySide=0;
   replayOwners={};
   close();showReplayFrame(0);
@@ -1203,7 +1242,7 @@ document.addEventListener("change",async e=>{
   }catch(err){error(err);}
 });
 function practice() {
-  resetBattleVisuals();
+  clearMatchIntro();resetBattleVisuals();
   clearEvolutionToast();
   pendingChoice=null;
   stopTurnClock();
@@ -1354,7 +1393,12 @@ function choicePanel(a){
     btn("submit:"+v,"确认操作","primary"));
 }
 async function click(id) {
-  const [cmd, v, n] = id.split(":");
+  const parts=commandParts(id);
+  if(!parts)return;
+  const [cmd, v, n] = parts;
+  if(cmd==="match-intro-close"){clearMatchIntro();return;}
+  if(cmd==="match-intro-show"){close();showMatchIntro(game,true);return;}
+  if(document.getElementById("match-intro")&&["card","redraw","act","aim","end","menu","history","home"].includes(cmd))clearMatchIntro();
   switch (cmd) {
     case "home":
       return home();
@@ -1530,7 +1574,7 @@ async function click(id) {
       if(replay)stopReplay();
       return panel(
         "对局菜单",
-        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${btn("battle-motion",read("battle-motion")===false?"开启战斗动画":"关闭战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
+        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${!demo&&!replay?btn("match-intro-show","双方信息"):""} ${btn("battle-motion",read("battle-motion")===false?"开启战斗动画":"关闭战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
       );
     case "battle-motion":
       save("battle-motion",read("battle-motion")===false);
@@ -1611,8 +1655,8 @@ async function click(id) {
   }
 }
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest("button");
-  if (!b || busy) return;
+  const b = e.target.closest?.("button[data-id]");
+  if (!b || !commandParts(b.dataset.id) || busy) return;
   busy = true;
   document.body.classList.add("busy");
   try {

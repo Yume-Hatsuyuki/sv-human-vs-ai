@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -347,4 +347,18 @@ test("state differences expose gained and lost effects without assigning a sourc
  const make=keywords=>battleVisualSnapshot({gameId:"effects",yourSeat:0,isYourTurn:true,phase:"playing",battle:{first:{board:[{card:{cardId:1},type:"follower",attack:1,maxDefense:1,damage:0,keywords}]},second:{board:[]}}});
  const d=battleVisualDiff(make(1),make(8|16)).find(x=>x.kind==="effects");
  assert.deepEqual(d.gained,["毁灭","虹吸"]);assert.deepEqual(d.lost,["守护"]);
+});
+
+test("non-command buttons are ignored rather than splitting undefined",()=>{
+ assert.equal(commandParts(undefined),null);assert.equal(commandParts(""),null);
+ assert.deepEqual(commandParts("card:hand:2"),["card","hand","2"]);
+});
+test("match intro preserves rating and unknown fields; only auto-shows for a new mulligan",()=>{
+ const p=matchupProfile({name:"梦魇",deckClass:"Nightmare",rating:1622,isProvisional:true},1);
+ assert.equal(p.deckClass,"夜魔");assert.equal(p.rating,1622);assert.equal(p.seat,"后手");
+ assert.equal(matchupProfile({},0).rating,null);assert.equal(matchupProfile({},0).deckClass,"未取得");
+ const g={gameId:"g",phase:"mulligan_first",status:"playing"};
+ assert.equal(shouldShowMatchIntro(g,null),true);assert.equal(shouldShowMatchIntro(g,"g"),false);
+ assert.equal(shouldShowMatchIntro({...g,phase:"playing"},null),false);
+ assert.equal(shouldShowMatchIntro({...g,status:"finished"},null),false);
 });

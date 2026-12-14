@@ -588,3 +588,20 @@ export function statusPresentation(c={},catalogue=[],zone="board"){
    .map(e=>({...e,short:statusShort[e.label]||(e.label.length<=5?e.label:e.label.startsWith("谢幕曲：")?"追加谢幕":e.label.startsWith("临时攻击")?"临时攻击":e.label.startsWith("关键词：")?"未知词条":"附加能力")}));
  return {stats,rows,badges:badges.slice(0,3),overflow:Math.max(0,badges.length-3)};
 }
+
+export function commandParts(id){
+ return typeof id==="string"&&id.trim()?id.split(":"):null;
+}
+const introClasses={forestcraft:"精灵",forest:"精灵",elf:"精灵",swordcraft:"皇家护卫",sword:"皇家护卫",royal:"皇家护卫",runecraft:"巫师",rune:"巫师",witch:"巫师",dragoncraft:"龙族",dragon:"龙族",nightmare:"夜魔",nightmarecraft:"夜魔",havencraft:"主教",haven:"主教",bishop:"主教",portalcraft:"复仇者",portal:"复仇者",nemesis:"复仇者"};
+export function matchupProfile(meta={},seat, fallback={}){
+ const str=v=>typeof v==="string"?v.trim():"";
+ const rating=meta.rating??fallback.rating;
+ const rawClass=str(meta.deckClass)||str(fallback.deckClass);
+ return {name:str(meta.name)||str(fallback.name)||"未知代理",ownerName:str(meta.ownerName)||str(fallback.ownerName)||"未取得",
+  deckClass:introClasses[rawClass.toLowerCase()]||rawClass||"未取得",
+  rating:rating!=null&&rating!==""&&Number.isFinite(Number(rating))?Number(rating):null,
+  provisional:meta.isProvisional??fallback.isProvisional??null,seat:seat===0?"先手":seat===1?"后手":"未确认"};
+}
+export function shouldShowMatchIntro(state,seen){
+ return Boolean(state?.gameId&&state.status!=="finished"&&String(state.phase).startsWith("mulligan")&&state.gameId!==seen);
+}
