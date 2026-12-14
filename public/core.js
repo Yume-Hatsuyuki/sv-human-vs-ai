@@ -957,6 +957,16 @@ export function catalogueKind(id,card=[]){
  if(kind!=="follower"&&(Number(card[2])!==0||Number(card[3])!==0))return null;
  return kind;
 }
+// Class-specific persistent resources. Do not show unrelated counters or
+// aggregate per-card spellboosts into a misleading player-wide value.
+export function leaderResourcePlan(player={},metadata={}){
+ const ids=Array.isArray(player.initialDeck)?player.initialDeck.map(c=>c?.card?.cardId??c?.cardId):[];
+ const cls=resolveDeckClass({deckCardIds:ids},player,metadata);
+ const spec=cls==="elf"?["combo","连击"]:cls==="royal"?["rally","协作"]:null;
+ if(!spec)return null;
+ const value=resourceNumber(player[spec[0]]);
+ return {key:spec[0],label:spec[1],value:value!=null&&Number.isSafeInteger(value)&&value>=0?value:null};
+}
 export function resourceNumber(v){
  return v==null||v===""||typeof v==="boolean"||!Number.isFinite(Number(v))?null:Number(v);
 }

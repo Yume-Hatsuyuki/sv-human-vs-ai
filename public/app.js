@@ -1,4 +1,4 @@
-import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, leaderResourcePlan, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -479,6 +479,14 @@ function sides(state=game) {
 }
 function valid(zone, i) {
   return zone==="hand"&&game?equivalentHandActions(actions,sides()[0].hand,i):cardActions(actions, zone, i);
+}
+function leaderSideHtml(p,own){
+ const resource=leaderResourcePlan(p,!demo&&!replay?(own?agent:opponentMeta):{});
+ return '<div class="leader-side-resources">'+(resource?'<div class="leader-resource resource-'+resource.key+'" data-resource="'+resource.key+'" aria-label="'+esc(resource.label)+'"><small>'+esc(resource.label)+'</small><b>'+esc(resource.value??"—")+'</b></div>':"")+crestBar(p)+'</div>';
+}
+function paintLeaderResources(p,own){
+ const node=main.querySelector((own?".own-leader":".enemy-leader")+" .leader-side-resources");
+ if(node)reconcileBattleNode(node,htmlNode(leaderSideHtml(p,own)));
 }
 function crestBar(p) {
   return '<div class="crests">' + (p.crests || []).map(c => {
@@ -984,6 +992,7 @@ function stageBoard(state,final=false){
  }
  for(const [zone,p] of [["board",me],["enemy",other]]){
   const life=fxLeader(zone);if(life&&p.life!=null)life.textContent=String(p.life);
+  paintLeaderResources(p,zone==="board");
   const prefix=zone==="board"?".own-control":".enemy-control";
   const pp=main.querySelector(prefix+" .pp-value");
   if(pp&&p.pp!=null&&p.maxPp!=null){pp.firstChild.nodeValue=String(p.pp);const small=pp.querySelector("small");if(small)small.textContent=" / "+p.maxPp;}
@@ -1275,7 +1284,7 @@ function render(confirmed=null,settled=false) {
     const leader='<div class="leader-identity">'+(!demo&&!replay&&resolveDeckClass(own?agent:opponentMeta)?officialClassHtml(resolveDeckClass(own?agent:opponentMeta)):"")+'<div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
-      '<span class="evo-points">'+point("ep",resource.ep,p.ep)+point("sep",resource.sep,p.sep)+'</span>'+crestBar(p)+'</div>';
+      '<span class="evo-points">'+point("ep",resource.ep,p.ep)+point("sep",resource.sep,p.sep)+'</span>'+leaderSideHtml(p,own)+'</div>';
   }
   function counters(p,own) {
     return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b>'+(p.banishedCount!=null?'　消失 <b>'+esc(p.banishedCount)+'</b>':"")+'</span><span class="hand-capacity '+(handCapacity(p.handCount).tone?'hand-'+handCapacity(p.handCount).tone:'')+'">手牌 <b>'+esc(p.handCount)+'/9</b>　牌库 <b class="deck-count">'+esc(p.deckCount)+'</b>'+(handCapacity(p.handCount).tone?'<strong class="hand-cap-label">'+(handCapacity(p.handCount).tone==="full"?"手牌已满 · 注意爆牌":"仅剩 1 个空位")+'</strong>':"")+'</span></div>';
@@ -1749,6 +1758,7 @@ function publicReplayApi(path) {
 function paintLeaderClass(own,value){
  const icon=classIcon(value),el=main.querySelector((own?".own-leader":".enemy-leader")+" .leader-identity");
  if(!el||!icon||demo||replay)return;
+ if(game?.battle)paintLeaderResources(sides(presentationActive&&presentationScene?.battle?presentationScene:game)[own?0:1],own);
  const old=el.querySelector(".official-class-icon");
  if(old?.getAttribute("src")?.endsWith("/class_"+icon+".svg"))return;
  if(old)old.remove();el.insertAdjacentHTML("afterbegin",officialClassHtml(icon));

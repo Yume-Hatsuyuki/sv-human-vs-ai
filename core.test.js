@@ -747,3 +747,13 @@ test("full-hand draw identifies only own deck-difference candidates, not opponen
  const changed={...after,battle:{...after.battle,first:{...after.battle.first,hand:[...hand.slice(0,8),card(99)]}}};
  assert.deepEqual(overflowDrawEvidence(before,changed),[]);
 });
+
+test("leader resources are class-specific, preserve zero and never aggregate spellboost",async()=>{
+ const {leaderResourcePlan}=await import("./public/core.js");
+ assert.deepEqual(leaderResourcePlan({initialDeck:[{cardId:11011110},{cardId:10001110}],combo:0,rally:4}),{key:"combo",label:"连击",value:0});
+ assert.deepEqual(leaderResourcePlan({initialDeck:[{cardId:11021110}],combo:2,rally:15}),{key:"rally",label:"协作",value:15});
+ assert.equal(leaderResourcePlan({initialDeck:[{cardId:11031110}],hand:[{boosts:5}],combo:2,rally:4}),null);
+ assert.equal(leaderResourcePlan({combo:3,rally:4}),null);
+ assert.deepEqual(leaderResourcePlan({combo:null},{deckClass:"forestcraft"}),{key:"combo",label:"连击",value:null});
+ assert.deepEqual(leaderResourcePlan({rally:7},{deckClass:"swordcraft"}),{key:"rally",label:"协作",value:7});
+});

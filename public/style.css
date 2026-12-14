@@ -1417,3 +1417,24 @@ dialog.deck-dialog[open] {
 .choice-stage{margin:12px 0;border:1px solid #597b8b66;border-radius:7px;padding:10px}.choice-stage>strong{color:#f7d79a}.stage-targets{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:7px;margin-top:8px}.stage-target{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;margin:0;font-size:12px;overflow-wrap:anywhere}.stage-target img{width:100%;max-width:86px;height:auto;aspect-ratio:530/687;object-fit:contain}.stage-target.mode-selected{border-color:#f7d79a;background:#51472c}.stage-target:disabled:not(.mode-selected){opacity:.4}.stage-target:disabled{cursor:default}
 
 .overflow-notice{margin-top:6px;border:1px solid #c4806470;border-radius:6px;background:#40242f;padding:6px;max-height:160px;overflow:auto}.overflow-notice>small{color:#ffbeaa;display:block}.overflow-card{display:flex;align-items:center;gap:6px;width:100%;font-size:12px;padding:3px;margin:2px 0;text-align:left}.overflow-card img{width:32px;aspect-ratio:530/687;object-fit:contain}.overflow-notice>[data-id="history-tab:overflow"]{font-size:11px;padding:4px 6px}
+
+/* The reserved area beside each leader hosts class resources and crests.
+   Keep the leader itself centered on desktop and preserve the attack target. */
+.reference-board .leader-side-resources{position:absolute;left:calc(100% + clamp(5px,.65vw,12px));top:0;width:clamp(54px,42%,170px);height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;min-width:0;z-index:2;pointer-events:none;text-align:left}
+.reference-board .leader-side-resources .crests{position:static;inset:auto;width:100%;max-width:100%;min-height:0;max-height:100%;overflow:auto;flex:0 1 auto;pointer-events:auto;scrollbar-width:thin}
+.reference-board .leader-side-resources .crests:empty{display:none}
+.reference-board .leader-side-resources .crest{max-width:100%;box-sizing:border-box}
+.reference-board .leader-resource{display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;max-width:140px;padding:clamp(4px,.6vh,8px) clamp(7px,.7vw,12px);border:1px solid #819da0;border-radius:7px;background:linear-gradient(145deg,#31484a,#26383c);color:#e6f4e9;line-height:1}
+.reference-board .leader-resource small{font-size:clamp(10px,1vw,16px);white-space:nowrap;color:inherit}
+.reference-board .leader-resource b{font-size:clamp(18px,2vw,32px);font-variant-numeric:tabular-nums}
+.reference-board .resource-combo{border-color:#77a788;background:linear-gradient(145deg,#325947,#253c35)}
+.reference-board .resource-rally{border-color:#b6a36e;background:linear-gradient(145deg,#5a5038,#38362e);color:#f9e6b6}
+@media(max-width:760px) and (orientation:portrait){
+ .reference-board>.own-leader:has(.leader-resource){width:66%;justify-self:start;margin-left:3%}
+ .reference-top:has(.leader-resource){grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,.8fr)}
+ .reference-board .leader-side-resources{left:calc(100% + 3px);width:clamp(38px,45%,65px);gap:2px}
+ .reference-board .leader-resource{flex-direction:column;justify-content:center;gap:2px;padding:3px}
+ .reference-board .leader-resource small{font-size:9px}
+ .reference-board .leader-resource b{font-size:16px}
+ .reference-board .leader-side-resources .crests{display:none}
+}

@@ -8,8 +8,8 @@ const hash="6a62a510ae2f4d45a956b01d49df5856";
 const cards={10751110:["骑士",2,2,3,"",hash],10752110:["妖精",1,2,1,"",hash],10753110:["第二随从",3,3,3,"",hash]};
 const unit=(cardId,attack,maxDefense,damage=0)=>({card:{cardId},type:"follower",attack,maxDefense,damage});
 const p=(board,life=20,extra={})=>({board,life,maxLife:20,pp:5,maxPp:5,ep:2,sep:2,turnCount:6,hand:[],handCount:0,deckCount:30,graveyardCount:0,publicHand:[],crests:[],destroyedFollowers:[],...extra});
-const own=(life=20,damage=0)=>p([unit(10751110,2,3,damage)],life);
-const enemy=(board=[],extra={})=>p(board,20,{isSecond:true,...extra});
+const own=(life=20,damage=0)=>p([unit(10751110,2,3,damage)],life,{rally:5,initialDeck:[{cardId:11021110}]});
+const enemy=(board=[],extra={})=>p(board,20,{isSecond:true,combo:board.length,initialDeck:[{cardId:11011110}],...extra});
 const act={actionType:"move",moveKind:"Attack",index:0,target:0,cardId:10751110,targetCardId:10752110};
 const end={actionType:"end_turn"};
 const s=(seq,first,second,isYourTurn,legalActions=[])=>({gameId,seq,yourSeat:0,phase:"playing",status:"playing",isYourTurn,legalActions,battle:{first,second,totalTurns:12}});
@@ -88,6 +88,8 @@ try{
  await page.locator('[data-id="join"]').click();
  const field=page.locator(".reference-field"),enemyTile=page.locator('[data-id="card:enemy:0"]'),ownTile=page.locator('[data-id="card:board:0"]');
  await enemyTile.waitFor();
+ assert.equal(await page.locator('.own-leader [data-resource="rally"] b').textContent(),"5");
+ assert.equal(await page.locator('.enemy-leader [data-resource="combo"] b').textContent(),"1");
  assert.equal(await page.locator('.public-hand-list [data-id="hand-info:10752110"] b').textContent(),"×2");
  assert.equal(await page.locator(".opponent-cards > span").count(),5);
  await page.evaluate(()=>{
@@ -129,6 +131,7 @@ try{
  await page.waitForFunction(()=>document.querySelector(".own-leader .life")?.textContent==="17");
  await page.locator("#presentation-skip").waitFor({state:"detached"});
  assert.equal(await page.locator(".row.enemy .tile").count(),2);
+ assert.equal(await page.locator('.enemy-leader [data-resource="combo"] b').textContent(),"2");
  const enemyPositions=await page.locator(".row.enemy .tile").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.id,x:n.getBoundingClientRect().x})));
  assert.deepEqual(enemyPositions.map(n=>n.id),["card:enemy:1","card:enemy:0"]);
  assert.ok(enemyPositions[0].x<enemyPositions[1].x);
