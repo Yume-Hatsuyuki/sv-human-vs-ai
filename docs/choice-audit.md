@@ -8,3 +8,5 @@ Runtime: multi-mode combinations already implemented for unconditional lists mat
 Follow-up: filtered spell-only discard, summon-before-discard and explicit 2/3-hand discard support. For multi-discard, distinct candidate cardinalities N vs C(N,K) select sequential shrinking candidates vs packed combinations respectively; ambiguous equal sizes remain manual. Both encodings are inferred until real request capture. User screenshot alone does not identify a card or confirm ordering.
 
 Real capture, rulesVersion 10, seq 49, card 10844120: 9 hand entries, source at index 8, 8 remaining cards, discard count 2, choices 0..6. This fits N-K+1 first candidates in an ascending suffix traversal. Added explicitly labeled inferred path with raw fallback; second-stage ordering and singleton omission still require a successful request/response capture. Regression reproduces the actual hand including duplicate card IDs.
+
+UI follow-up: simultaneous discard displays one selectable hand grid, keyed by original hand index. Same-name copies are independent. The ascending suffix wire path sorts the completed set, not user click order. No API encoding confirmation yet.

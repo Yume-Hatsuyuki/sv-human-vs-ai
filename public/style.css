@@ -1438,3 +1438,5 @@ dialog.deck-dialog[open] {
  .reference-board .leader-resource b{font-size:16px}
  .reference-board .leader-side-resources .crests{display:none}
 }
+
+.discard-targets{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}.discard-targets .stage-target small{font-size:11px;color:#b9ceda}.discard-targets .stage-target.mode-selected small{color:#ffe4ac}

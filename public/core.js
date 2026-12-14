@@ -357,6 +357,15 @@ export function choiceStageView(stages,selected){
    return {...stage,targets,auto,chosen,active};
  });
 }
+// Simultaneous discards are selected by physical hand index, not card ID.
+// Sort only the final complete set when the inferred wire format is ascending.
+export function discardSelectionPayload(plan,selected){
+ if(!plan?.discardSet||!Array.isArray(selected)||selected.length!==plan.stages.length||new Set(selected).size!==selected.length)return null;
+ const targets=plan.stages[0].targets;
+ if(!selected.every(i=>Number.isInteger(i)&&targets.some(t=>t.index===i)))return null;
+ const sorted=plan.encoding==="ascending-suffix"||plan.combinations?[...selected].sort((a,b)=>a-b):selected;
+ return choiceStagePayload(plan.stages,sorted,plan.combinations);
+}
 export function choiceStagePayload(stages,selected,combinations=null){
  if(!Array.isArray(stages)||!Array.isArray(selected))return null;
  const view=choiceStageView(stages,selected);
@@ -418,7 +427,7 @@ export function sequentialChoicePlan(action,card,me,other,catalogue={}){
    const sequential=choices.length===handTargets.length,packed=combinations?.length===choices.length;
    const ascending=choices.length===handTargets.length-count+1;
    if([sequential,packed,ascending].filter(Boolean).length!==1)return null;
-   return {stages:Array.from({length:count},(_,i)=>({zone:"hand",label:"选择第 "+(i+1)+" 张要舍弃的手牌",targets:handTargets,distinct:true,...(ascending?{ascending:true}:{})})),...(packed?{combinations}:{}),...(ascending?{encoding:"ascending-suffix"}:{}),inferred:true};
+   return {stages:Array.from({length:count},(_,i)=>({zone:"hand",label:"选择第 "+(i+1)+" 张要舍弃的手牌",targets:handTargets,distinct:true,...(ascending?{ascending:true}:{})})),...(packed?{combinations}:{}),...(ascending?{encoding:"ascending-suffix"}:{}),discardSet:true,inferred:true};
  }
  if(count!==1)return null;
  // An exact two-stage discard/destroy spell (e.g. 赤流).

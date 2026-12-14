@@ -757,3 +757,19 @@ test("leader resources are class-specific, preserve zero and never aggregate spe
  assert.deepEqual(leaderResourcePlan({combo:null},{deckClass:"forestcraft"}),{key:"combo",label:"连击",value:null});
  assert.deepEqual(leaderResourcePlan({rally:7},{deckClass:"swordcraft"}),{key:"rally",label:"协作",value:7});
 });
+
+test("simultaneous discard allows same card ID in different slots and reverse click order",async()=>{
+ const {sequentialChoicePlan,discardSelectionPayload}=await import("./public/core.js");
+ const ids=[10943110,10642310,10642310,10504110,11043310,10844120];
+ const me={hand:ids.map(cardId=>({card:{cardId}}))};
+ const card=["双子",8,6,6,"【入场曲】选择自己的2张手牌，舍弃这些手牌。对对手的战场上的所有随从和对手的主战者造成4点伤害。"];
+ const a={actionType:"move",moveKind:"Play",index:5,cardId:10844120,choices:[0,1,2,3]};
+ const plan=sequentialChoicePlan(a,card,me,{board:[]});
+ assert.equal(plan.discardSet,true);
+ assert.deepEqual(discardSelectionPayload(plan,[2,1]),[1,0]);
+ assert.deepEqual(discardSelectionPayload(plan,[1,2]),[1,0]);
+ assert.deepEqual(discardSelectionPayload(plan,[4,3]),[3]);
+ assert.equal(discardSelectionPayload(plan,[2,2]),null);
+ assert.equal(discardSelectionPayload(plan,[1]),null);
+ assert.equal(discardSelectionPayload(plan,[1,5]),null);
+});
