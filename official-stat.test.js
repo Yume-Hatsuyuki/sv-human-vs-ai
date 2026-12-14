@@ -35,3 +35,17 @@ test("SVG emits only changed areas with scoped gradients, multi-digit fitting",(
  assert.match(s,/lengthAdjust="spacingAndGlyphs"/);
  assert.doesNotMatch(s,/official-stat-health/);
 });
+
+test("single stat glyphs use larger fixed-width proportions and thinner strokes",()=>{
+ for(const [kind,size,width,y] of [["cost",91,50,125],["attack",87,49,652],["health",87,49,650]]){
+   const s=officialStatMarkup([{kind,value:4,overlay:true}],"test");
+   assert.ok(s.includes('y="'+y+'" font-size="'+size+'" textLength="'+width+'"'));
+   assert.match(s,/stroke-width="2\.5"/);
+ }
+});
+test("multi-digit stats retain their previous safe fit and baseline",()=>{
+ for(const [kind,width,y] of [["cost",66,118],["attack",49,644],["health",65,642]]){
+   const s=officialStatMarkup([{kind,value:12,overlay:true}],"test");
+   assert.ok(s.includes('y="'+y+'" font-size="65" textLength="'+width+'"'));
+ }
+});
