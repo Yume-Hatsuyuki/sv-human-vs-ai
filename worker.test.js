@@ -1,0 +1,52 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.js";
+const origin = "https://yume-hatsuyuki.github.io";
+const path = "/api/agent/user-key";
+function call(method, url = path, headers = {}, body) {
+  return worker.fetch(
+    new Request("https://relay.example" + url, {
+      method,
+      headers: { Origin: origin, ...headers },
+      body,
+    }),
+  );
+}
+test("CORS preflight only accepts permitted routes and origin", async () => {
+  const res = await call("OPTIONS", path, {
+    "Access-Control-Request-Method": "GET",
+  });
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), origin);
+  assert.equal(
+    (await call("GET", path, { Origin: "https://example.org" })).status,
+    403,
+  );
+  assert.equal((await call("DELETE", path)).status, 404);
+  assert.equal((await call("GET", "/api/other")).status, 404);
+  assert.equal((await call("GET")).status, 401);
+});
+test("forwards only selected headers, drops returned credentials and prevents caching", async (t) => {
+  const body = JSON.stringify({ expectedSeq: 1, actionType: "end_turn" });
+  const action = "/api/games/aaaa/action";
+  const headers = {
+    "X-Api-Key": "sva_user_demo",
+    "Content-Type": "application/json",
+    "X-Agent-Index": "2",
+  };
+  const stub = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ agent: { apiKey: "hidden", name: "test" } }),
+  );
+  const res = await call("POST", action, { ...headers, Cookie: "never" }, body);
+  const [url, options] = stub.mock.calls[0].arguments;
+  assert.equal(url, "https://api.sv-ai-arena.dev" + action);
+  assert.deepEqual(options.headers, headers);
+  assert.equal(new TextDecoder().decode(options.body), body);
+  assert.equal(options.redirect, "error");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await res.json(), { agent: { name: "test" } });
+  assert.equal(
+    (await call("POST", action, headers, "x".repeat(16385))).status,
+    413,
+  );
+});

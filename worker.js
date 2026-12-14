@@ -1,0 +1,85 @@
+// No stored credentials. Only forward the Arena operations used by the client.
+const origin = "https://yume-hatsuyuki.github.io";
+const routes = new Map([
+  ["GET", /^\/api\/(agent\/user-key|deck\/user-key|games\/[\da-f-]+\/state)$/],
+  [
+    "POST",
+    /^\/api\/(agent\/user-key|deck\/user-key|join-game|matchmaking\/[\w-]+|games\/[\da-f-]+\/action)$/,
+  ],
+  ["PUT", /^\/api\/agent\/user-key\/\d+$/],
+]);
+const cors = {
+  "Access-Control-Allow-Origin": origin,
+  "Access-Control-Allow-Methods": "GET, POST, PUT",
+  "Access-Control-Allow-Headers": "Content-Type, X-Api-Key, X-Agent-Index",
+  "Cache-Control": "no-store",
+  Vary: "Origin",
+};
+const fail = (status, message) =>
+  Response.json({ message }, { status, headers: cors });
+
+export default {
+  async fetch(request) {
+    const { headers, method } = request;
+    if (headers.get("Origin") !== origin)
+      return new Response(null, { status: 403 });
+    const url = new URL(request.url);
+    const verb =
+      method === "OPTIONS"
+        ? headers.get("Access-Control-Request-Method")
+        : method;
+    if (url.search || !routes.get(verb)?.test(url.pathname))
+      return fail(404, "不支持此请求");
+    if (method === "OPTIONS")
+      return new Response(null, { headers: cors, status: 204 });
+    const key = headers.get("X-Api-Key");
+    const index = headers.get("X-Agent-Index");
+    if (!key?.startsWith("sva_user_"))
+      return fail(401, "请使用 Arena 用户密钥");
+    const upstream = { "Content-Type": "application/json", "X-Api-Key": key };
+    if (index) upstream["X-Agent-Index"] = index;
+    let body;
+    if (method !== "GET") {
+      if (!headers.get("Content-Type")?.startsWith("application/json"))
+        return fail(415, "需要 JSON");
+      if (+headers.get("Content-Length") > 16384) return fail(413, "请求过大");
+      const reader = request.body?.getReader();
+      const buffer = new Uint8Array(16384);
+      let size = 0;
+      while (reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (size + value.length > buffer.length) {
+          await reader.cancel();
+          return fail(413, "请求过大");
+        }
+        buffer.set(value, size);
+        size += value.length;
+      }
+      body = buffer.slice(0, size);
+    }
+    try {
+      const res = await fetch("https://api.sv-ai-arena.dev" + url.pathname, {
+        method,
+        headers: upstream,
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(15000),
+        cache: "no-store",
+      });
+      const data = await res.json();
+      return new Response(
+        JSON.stringify(data, (k, v) => (k === "apiKey" ? undefined : v)),
+        {
+          status: res.status,
+          headers: {
+            ...cors,
+            "Content-Type": "application/json; charset=utf-8",
+          },
+        },
+      );
+    } catch {
+      return fail(502, "Arena 暂时无法访问，请稍后重试");
+    }
+  },
+};

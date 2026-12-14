@@ -2,3 +2,4 @@ node_modules/
 public/qr.js
 public/jsQR-LICENSE.txt
 public/cards.json
+.wrangler/

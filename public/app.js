@@ -133,10 +133,12 @@ function home() {
   waiting = demo = false;
   close();
   main.innerHTML = `<header><strong>✧　SV　/　ARENA</strong><small>●　${agent ? esc(agent.name) : "尚未连接"}</small></header>
- <section class="hero"><small>✦　 H U M A N　 V S　 A I</small><h1>星穹决斗</h1><div class="rule">◆</div>
+ <section class="hero"><small>✦　 H U M A N　 V S　 A I</small><h1>影之诗超凡世界 <span>人类对战AI 客户端</span></h1><div class="rule">◆</div>
  ${btn("profile", "<i>♙</i>个人信息配置")}${btn("deck", "<i>❖</i>卡组配置")}${btn("match", "<i>⚔</i>匹配对局", "primary")}</section>
  <footer>非官方客户端　 /　 <a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener">Arena 文档 ↗</a>${btn("demo", "演练棋盘　→", "link")}</footer>`;
 }
+const endpoint = document.querySelector('meta[name="arena-origin"]').content;
+const cloud = endpoint.startsWith("https://");
 async function api(
   path,
   body,
@@ -148,14 +150,20 @@ async function api(
   if (asAgent) headers["X-Agent-Index"] = agent.agentIndex;
   let res;
   try {
-    res = await fetch("http://127.0.0.1:37961/api/" + path, {
+    res = await fetch(endpoint + "/api/" + path, {
       method,
+      redirect: "error",
+      credentials: "omit",
       headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(20000),
     });
   } catch {
-    throw Error("无法连接。请运行 arena.mjs 并允许浏览器访问本地网络。");
+    throw Error(
+      cloud
+        ? "无法连接云端转发服务，请稍后重试。"
+        : "无法连接。请运行 arena.mjs 并允许浏览器访问本地网络。",
+    );
   }
   const data = await res.json();
   if (!res.ok)
@@ -165,7 +173,7 @@ async function api(
 function profile() {
   panel(
     "个人信息配置",
-    `<details ${agents.length ? "" : "open"}><summary>本机连接指南</summary><p>Arena 限制跨域请求。安装 <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js 22+</a>，<a href="./arena.mjs" download>下载 arena.mjs</a>，在下载目录运行 <code>node arena.mjs</code>，保持窗口开启。浏览器提示时允许本地网络访问。</p></details>
+    `${cloud ? `<p>云端连接 · 无需安装本机程序</p><small>密钥将经 ${esc(endpoint)} 转发至 Arena。转发程序不保存密钥。</small>` : `<details ${agents.length ? "" : "open"}><summary>本机连接指南</summary><p>Arena 限制跨域请求。安装 <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js 22+</a>，<a href="./arena.mjs" download>下载 arena.mjs</a>，在下载目录运行 <code>node arena.mjs</code>，保持窗口开启。浏览器提示时允许本地网络访问。</p></details>`}
  <label>用户密钥<input id="key" type="password" autocomplete="off" placeholder="sva_user_…" value="${esc(key)}"></label>
  <label><input type="checkbox" id="remember" ${read("key") ? "checked" : ""}> 在此设备记住密钥（同源网页可读取明文）</label>
  ${btn("connect", "连接并同步", "primary")} ${btn("forget", "清除本机数据")}
