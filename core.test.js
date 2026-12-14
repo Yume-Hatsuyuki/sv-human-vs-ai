@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -206,4 +206,28 @@ test("history logs use exact Japanese card aliases and official Chinese names",(
  assert.deepEqual(visualLog({description:"未知のカードをプレイ"},cards,idx).ids,[]);
  assert.deepEqual(visualLog({description:"タイトロープキャットとドゥームズチェンジ・グレモリー"},cards,idx).ids,["2","1"]);
  assert.deepEqual(visualLog({description:"グレモリー"}, {...cards,4:["别的卡",0,0,0,"","","","","グレモリー"]}).ids,[]);
+});
+
+test("evolution unlock is independent of board targets, shared turn use and seat",()=>{
+ const p={turnCount:4,ep:2,sep:2,board:[],evolvedThisTurn:false};
+ let s=evolutionStatus(p,[],true,true);
+ assert.equal(s.ep.unlocked,true);assert.equal(s.ep.ready,true);assert.equal(s.ep.legal,false);
+ assert.equal(s.sep.ready,false);
+ assert.equal(evolutionStatus(p,[],true,false).ep.ready,false);
+ assert.equal(evolutionStatus({...p,turnCount:5},[],true,false).ep.ready,true);
+ assert.equal(evolutionStatus({...p,turnCount:6},[],true,true).sep.ready,true);
+ assert.equal(evolutionStatus({...p,turnCount:6},[],true,false).sep.ready,false);
+ assert.equal(evolutionStatus({...p,turnCount:7},[],true,false).sep.ready,true);
+ assert.equal(evolutionStatus({...p,turnCount:6,evolvedThisTurn:true},[],true,true).ep.ready,false);
+ assert.equal(evolutionStatus({...p,turnCount:6,evolvedThisTurn:true},[],true,true).sep.ready,false);
+ assert.equal(evolutionStatus({...p,ep:0},[],true,true).ep.ready,false);
+ assert.equal(evolutionStatus(p,[],false,true).ep.ready,false);
+ assert.equal(evolutionStatus(p,[{moveKind:"Evolve"}],true,true).ep.legal,true);
+ const seen=new Set();
+ assert.deepEqual(evolutionNotices(s,false,seen),[]);
+ assert.deepEqual(evolutionNotices(s,true,seen),["进化解禁"]);
+ assert.deepEqual(evolutionNotices(s,true,seen),[]);
+ s=evolutionStatus({...p,turnCount:6},[],true,true);
+ assert.deepEqual(evolutionNotices(s,true,seen),["超进化解禁"]);
+ assert.deepEqual(evolutionNotices(s,true,seen),[]);
 });

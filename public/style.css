@@ -962,3 +962,13 @@ body {
 .history-cost:first-child {margin-top:0;border-top:0;padding-top:0}
 .history-grouped .history-strip {min-height:52px}
 @media(max-width:480px){.history-tabs button{font-size:11px;padding:6px 1px}.history-strip{padding-left:9px;min-height:48px}.history-list{padding:4px}.history-strip:has(.history-art) .history-strip-copy{max-width:80%}}
+
+
+/* Evolution resource state is independent of the current target list. */
+.reference-leader .evo-points .ep-live {border-color:#ffe0a0;background:#79561e;color:#fff6c8;box-shadow:0 0 9px #f8c55bb0,inset 0 0 6px #efc45a44;font-weight:700}
+.reference-leader .evo-points .sep-live {border-color:#e9c6ff;background:#663a96;color:#fbebff;box-shadow:0 0 10px #d19bffb0,inset 0 0 6px #e1b2ff55;font-weight:700}
+.reference-leader .evo-points .evo-target-ready {outline:1px solid currentColor;outline-offset:1px}
+.reference-leader .evo-points .evo-no-target {box-shadow:0 0 6px currentColor}
+#evolution-unlock-toast {position:fixed;z-index:20;top:38%;max-width:90vw;white-space:normal;text-align:center;animation:stable-toast 2.5s both}
+#evolution-unlock-toast.unlock-super {color:#f3d9ff;border-color:#dfb0ff;background:#3a2559f2;box-shadow:0 0 30px #be83ff55}
+@media(prefers-reduced-motion:reduce){#evolution-unlock-toast{animation:none}}

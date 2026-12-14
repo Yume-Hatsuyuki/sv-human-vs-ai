@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -24,7 +24,7 @@ let key = read("key") || "",
   epoch = 0,
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
-  msgTimer,
+  msgTimer, evoToastTimer,
   busy = false,
   selection = new Set(),
   actions = [],
@@ -49,6 +49,7 @@ function panel(title, html) {
   modal.showModal();
 }
 function home(autoSync=true) {
+  clearEvolutionToast();
   pendingChoice=null;
   stopTurnClock();
   clearTimeout(timer);
@@ -423,6 +424,34 @@ function crestBar(p) {
     return '<span class="crest '+(c.usedThisTurn ? 'crest-used' : '')+'" title="'+esc(text)+'">✧ '+esc(c.definition??c.name)+' '+esc(c.countdown ?? "")+'</span>';
   }).join("") + '</div>';
 }
+function clearEvolutionToast(){
+ clearTimeout(evoToastTimer);evoToastTimer=null;
+ document.getElementById("evolution-unlock-toast")?.remove();
+}
+function showEvolutionToast(notices){
+ clearEvolutionToast();
+ const el=document.createElement("div");
+ el.id="evolution-unlock-toast";el.className="unlock-toast"+(notices.includes("超进化解禁")?" unlock-super":"");
+ el.setAttribute("role","status");el.textContent=notices.join("　·　");
+ // Outside main: normal board updates do not remove or replay the notification.
+ document.body.append(el);
+ evoToastTimer=setTimeout(clearEvolutionToast,2500);
+}
+function collectEvolutionNotices(status,ownTurn){
+ if(!ownTurn)return [];
+ let stored;
+ if(!demo&&!replay&&game?.gameId){
+   try{stored=JSON.parse(sessionStorage.getItem("nova:evolution-announced")||"null");}catch{}
+   if(stored?.gameId===game.gameId&&String(stored.seat)===String(game.yourSeat)){
+     for(const kind of stored.kinds||[])announced.add(kind);
+   }
+ }
+ const notices=evolutionNotices(status,ownTurn,announced);
+ if(notices.length&&!demo&&!replay&&game?.gameId){
+   try{sessionStorage.setItem("nova:evolution-announced",JSON.stringify({gameId:game.gameId,seat:game.yourSeat,kinds:[...announced]}));}catch{}
+ }
+ return notices;
+}
 function render() {
   const [me, other] = sides(),
     done = game.status === "finished",
@@ -430,16 +459,15 @@ function render() {
     ownTurn = game.isYourTurn && !done && !mull;
   actions = game.isYourTurn && !done ? (game.legalActions || []) : [];
   if(pendingChoice&&(pendingChoice.gameId!==game.gameId||String(pendingChoice.seq)!==String(game.seq)||!ownTurn))pendingChoice=null;
-  const evolutions = actions.filter(a => a.moveKind === "Evolve" || a.moveKind === "SuperEvolve");
+  const evo=evolutionStatus(me,actions,ownTurn&&!replay,Number(game.yourSeat)===1);
   const attackOps = attackSource == null ? [] : valid("board", attackSource).filter(a => ["Attack","AttackLeader"].includes(a.moveKind));
   function stats(p,name,own) {
-    const ep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="Evolve");
-    const sep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="SuperEvolve");
+    const point=(kind,state,points)=>'<span class="'+(own&&state.ready?kind+'-live'+(state.legal?' evo-target-ready':' evo-no-target'):"")+'" title="'+esc(!own?kind.toUpperCase():state.legal?"有可选随从":state.ready?"已解禁，尚无合法进化目标":state.unlocked?"当前不可使用":"第 "+state.threshold+" 回合解禁")+'">'+kind.toUpperCase()+' '+esc(points)+'</span>';
     const owner=replay?(replayOwners[p.isSecond?1:0]||""):!demo?(own?resolveOwnerName(agent):opponentOwner):"";
     const leader='<div class="leader-identity"><div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
-      '<span class="evo-points"><span class="'+(ep?'ep-live':'')+'">EP '+esc(p.ep)+'</span><span class="'+(sep?'sep-live':'')+'">SEP '+esc(p.sep)+'</span></span>'+crestBar(p)+'</div>';
+      '<span class="evo-points">'+point("ep",evo.ep,p.ep)+point("sep",evo.sep,p.sep)+'</span>'+crestBar(p)+'</div>';
   }
   function counters(p,own) {
     return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b>'+(p.banishedCount!=null?'　消失 <b>'+esc(p.banishedCount)+'</b>':"")+'</span><span>手牌 <b>'+esc(p.handCount)+'</b>　牌库 <b>'+esc(p.deckCount)+'</b></span></div>';
@@ -478,10 +506,7 @@ function render() {
     const max=Number(p.maxPp)||0, now=Number(p.pp)||0;
     return '<div class="pp-box"><small>'+(own?"我方":"对手")+' PP</small><div class="pp-value">'+esc(now)+'<small> / '+esc(max)+'</small></div><div class="pp-beads">'+Array.from({length:10},(_,i)=>'<span class="'+(i<now?'lit':i<max?'empty':'locked')+'"></span>').join("")+'</div></div>';
   }
-  const notices=[];
-  for(const [kind,label] of [["Evolve","进化解禁"],["SuperEvolve","超进化解禁"]]) {
-    if(ownTurn&&evolutions.some(a=>a.moveKind===kind)&&!announced.has(kind)){announced.add(kind);notices.push(label);}
-  }
+  const notices=collectEvolutionNotices(evo,ownTurn&&!replay);
   const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+(!demo&&!replay?'<p id="settlement-status" aria-live="polite">'+esc(settlement?.gameId===game.gameId?settlement.label:"正在同步评分与战绩…")+'</p>':"")+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
@@ -494,7 +519,9 @@ function render() {
     (pendingChoice?'<div class="choice-controls"><small>'+esc(pendingChoice.name)+' · 选择目标</small>'+btn("cancel-choice","取消选择")+btn("choice-advanced","兼容选择")+"</div>":attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
     (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外能量点 +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
-    (notices.length?'<div class="unlock-toast" role="status">'+esc(notices.join("　·　"))+'</div>':"")+resultHtml+'</section>';
+    resultHtml+'</section>';
+  if(done||replay||!ownTurn)clearEvolutionToast();
+  else if(notices.length)showEvolutionToast(notices);
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
 
@@ -695,6 +722,7 @@ function paintTurnClock(){
 }
 document.addEventListener("visibilitychange",paintTurnClock);
 function accept(data, submittedAt=null) {
+  if(game?.gameId!==data.gameId){announced.clear();clearEvolutionToast();}
   if(game?.gameId!==data.gameId||String(game?.seq)!==String(data.seq)||!data.isYourTurn||data.status==='finished')pendingChoice=null;
   if (game?.seq !== data.seq) {
     selection.clear();
@@ -864,6 +892,7 @@ document.addEventListener("change",async e=>{
   }catch(err){error(err);}
 });
 function practice() {
+  clearEvolutionToast();
   pendingChoice=null;
   stopTurnClock();
   stopReplay(); replay=null;

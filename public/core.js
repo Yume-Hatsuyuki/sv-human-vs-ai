@@ -388,3 +388,26 @@ export function visualLog(entry,cards,index=historyNameIndex(cards)){
  const evolved=/超進化|超进化|進化|进化/.test(original);
  return {text:text.trim()||String(entry?.actionType||"行动"),original,ids,evolved};
 }
+
+
+// Unlock timing is a player-turn rule, not a property of available targets.
+// Actual card operations remain governed exclusively by legalActions.
+export function evolutionStatus(player={},actions=[],ownTurn=false,isSecond=player.isSecond===true){
+ const turn=Number(player.turnCount)||0;
+ const used=player.evolvedThisTurn===true||player.evolvedThisTurn==="true"||player.evolvedThisTurn===1||player.evolvedThisTurn==="1";
+ const status=(kind,points,threshold)=>{
+   const unlocked=turn>=threshold;
+   const legal=ownTurn&&Array.isArray(actions)&&actions.some(a=>a.moveKind===kind);
+   const ready=ownTurn&&(legal||(unlocked&&Number(points)>0&&!used));
+   return {unlocked,legal,ready,threshold};
+ };
+ return {ep:status("Evolve",player.ep,isSecond?4:5),sep:status("SuperEvolve",player.sep,isSecond?6:7)};
+}
+export function evolutionNotices(status,ownTurn,announced){
+ if(!ownTurn)return [];
+ const notices=[];
+ for(const [key,kind,label] of [["ep","Evolve","进化解禁"],["sep","SuperEvolve","超进化解禁"]]){
+   if(status[key].unlocked&&!announced.has(kind)){announced.add(kind);notices.push(label);}
+ }
+ return notices;
+}
