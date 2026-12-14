@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -26,7 +26,7 @@ let key = read("key") || "",
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
   msgTimer, evoToastTimer, evoToastQueue=[],
-  visualPrevious=null, visualArchive=[], lastLifeFeedback=[], lifePopupTimer=null, cueQueue=[], cueTimer=null, cueEpoch=0, cueRequests=Promise.resolve(),
+  visualPrevious=null, visualArchive=[], lastLifeFeedback=[], lifePopupTimer=null, cueQueue=[], cueTimer=null, cueEpoch=0, cueRequests=Promise.resolve(), activeBattleCue=null, opponentLogCache=null,
   busy = false,
   selection = new Set(),
   actions = [],
@@ -483,7 +483,7 @@ function collectEvolutionNotices(status,ownTurn){
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
  cancelHandDrag();clearTurnNotice();turnNoticeKey=null;
- visualPrevious=null;visualArchive=[];lastLifeFeedback=[];
+ visualPrevious=null;visualArchive=[];lastLifeFeedback=[];opponentLogCache=null;
  clearLifePopup();clearActionCues();
  document.getElementById("battle-fx-layer")?.remove();
 }
@@ -651,8 +651,17 @@ function flyHandCards(changes){
 }
 // Public action cards have their own nonblocking presentation queue.
 function clearActionCues(){
- cueEpoch++;clearTimeout(cueTimer);cueTimer=null;cueQueue=[];cueRequests=Promise.resolve();
+ cueEpoch++;clearTimeout(cueTimer);cueTimer=null;cueQueue=[];cueRequests=Promise.resolve();activeBattleCue=null;
  document.getElementById("battle-action-cue")?.remove();
+}
+function paintActionCue(animate=false){
+ const host=$("#battle-cue-dock");if(!host)return;
+ const cue=activeBattleCue;
+ if(!cue){host.innerHTML='<span class="cue-placeholder">暂无临时行动</span>';return;}
+ const hash=cards[cue.id]?.[5];
+ host.innerHTML='<div id="battle-action-cue" class="battle-action-cue '+(cue.enemy?"cue-enemy":"cue-own")+(animate&&motionEnabled()?" cue-motion":"")+'" role="status">'+
+   (hash?'<img alt="" src="https://shadowverse-wb.com/uploads/card_image/chs/card/'+esc(hash)+'.png">':"")+
+   '<div><small>'+(cue.enemy?"对手 · ":"我方 · ")+esc(cue.label)+'</small><strong>'+esc(cue.text||cards[cue.id]?.[0]||"卡牌行动")+'</strong></div></div>';
 }
 function queueActionCues(items){
  if(!items.length)return;
@@ -660,21 +669,38 @@ function queueActionCues(items){
  if(cueQueue.length>12)cueQueue=cueQueue.slice(-12);
  if(cueTimer!=null)return;
  const next=()=>{
-   document.getElementById("battle-action-cue")?.remove();
-   const cue=cueQueue.shift();
-   if(!cue){cueTimer=null;return;}
-   const r=fxRect(main.querySelector(".reference-field"));
-   if(!r){clearActionCues();return;}
-   const el=document.createElement("div");
-   el.id="battle-action-cue";el.className="battle-action-cue "+(cue.enemy?"cue-enemy":"cue-own")+(motionEnabled()?" cue-motion":"");
-   Object.assign(el.style,{left:(r.left+Math.min(10,r.width*.02))+"px",top:(r.top+r.height*.5)+"px",maxWidth:Math.max(100,r.width*.36)+"px"});
-   const hash=cards[cue.id]?.[5];
-   el.innerHTML=(hash?'<img alt="" src="https://shadowverse-wb.com/uploads/card_image/chs/card/'+esc(hash)+'.png">':"")+
-    '<div><small>'+ (cue.enemy?"对手 · ":"我方 · ")+esc(cue.label)+'</small><strong>'+esc(cue.text||cards[cue.id]?.[0]||"卡牌行动")+'</strong></div>';
-   el.setAttribute("role","status");document.body.append(el);
+   activeBattleCue=cueQueue.shift()||null;paintActionCue(true);
+   if(!activeBattleCue){cueTimer=null;return;}
    cueTimer=setTimeout(next,1450);
  };
  next();
+}
+function paintOpponentTurn(){
+ const host=$("#opponent-turn-log");if(!host||!game)return;
+ const cached=opponentLogCache?.id===game.gameId&&opponentLogCache?.seat===game.yourSeat?opponentLogCache:null;
+ const logs=replay?replay.logs:demo?demoLogs:cached?.logs;
+ const seq=demo&&!replay?(game.seq??demoLogs.length):game.seq;
+ const result=opponentTurnHistory(logs,game.yourSeat,seq);
+ const heading=$("#opponent-turn-heading");
+ if(heading)heading.textContent=result.complete?"对手上一轮行动":"对手近期行动";
+ const scroll=host.scrollTop;
+ const index=historyNameIndex(cards);
+ host.innerHTML=result.rows.length?result.rows.map(l=>{
+   const v=visualLog(l,cards,index);
+   return '<div class="opponent-turn-row" title="'+esc(v.original)+'">'+esc(v.text)+'</div>';
+ }).join(""):'<span class="cue-placeholder">'+(!logs&&!demo&&!replay?"等待行动记录":"暂无行动记录")+'</span>';
+ host.scrollTop=scroll;
+}
+function refreshOpponentTurn(state){
+ if(demo||replay||!state?.gameId||state.seq==null)return;
+ const id=state.gameId,seat=state.yourSeat,seq=Number(state.seq),stamp=epoch;
+ if(opponentLogCache?.id===id&&opponentLogCache?.seat===seat&&opponentLogCache.seq>=seq)return;
+ void publicReplayApi("games/"+id+"/spectate").then(info=>{
+   if(stamp!==epoch||game?.gameId!==id||game?.yourSeat!==seat||demo||replay||!Array.isArray(info?.logs))return;
+   if(opponentLogCache?.id===id&&opponentLogCache?.seat===seat&&opponentLogCache.seq>seq)return;
+   opponentLogCache={id,seat,seq,logs:info.logs};
+   paintOpponentTurn();
+ }).catch(()=>{});
 }
 function confirmedCue(action){
  if(!action||action.actionType!=="move")return null;
@@ -836,7 +862,7 @@ function render(confirmed=null) {
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
     '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+counters(me,true)+'</aside>'+
     '<div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
-    '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
+    '<div class="reference-field"><aside class="battle-info-lane" aria-label="战场临时信息"><section class="battle-info-history"><small id="opponent-turn-heading">对手上一轮行动</small><div id="opponent-turn-log"></div></section><section class="battle-info-current"><small>临时行动</small><div id="battle-cue-dock"></div></section></aside><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
     (!demo&&!replay&&!done?'<div id="turn-clock" class="turn-clock" role="timer" aria-label="行动超时倒计时"><small>行动剩余 · 估算</small><strong>--:--</strong><span class="clock-track"><span></span></span><small class="clock-hint"></small></div>':"")+
@@ -851,6 +877,7 @@ function render(confirmed=null) {
     if(notices.length&&setting("unlock-notice")&&!turn?.unlockShown)showEvolutionToast(notices);
   }
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
+  paintActionCue();paintOpponentTurn();
   paintTurnClock();
   if(fxConfirmed){const cue=confirmedCue(fxConfirmed);if(cue&&!done)queueActionCues([cue]);}
   if(changes.length||fxConfirmed)playBattleVisuals(changes,rects,fxConfirmed);
@@ -1171,6 +1198,7 @@ function accept(data, submittedAt=null, confirmed=null) {
   if(!demo&&!replay){
     if(data.status==="finished")clearMatchIntro();else showMatchIntro(data);
     void lookupOpponent(data);if(data.status!=="finished")fetchOpponentCues(previous,data,confirmed);
+    if(!previous||previous.gameId!==data.gameId||!previous.isYourTurn||!data.isYourTurn||data.status==="finished"||!opponentLogCache)refreshOpponentTurn(data);
   }
   if(game.status==="finished")refreshAfterGame(game);
   if (!game.isYourTurn && game.status !== "finished")

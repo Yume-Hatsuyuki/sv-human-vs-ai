@@ -1036,3 +1036,31 @@ export function battlefieldStatusMarkup(plan={}){
   const skull=plan.lastWord===true?'<svg class="battlefield-last-word" viewBox="0 0 80 80" role="img" aria-label="谢幕曲" xmlns="http://www.w3.org/2000/svg"><title>谢幕曲</title><circle cx="40" cy="40" r="37" fill="#19232f" stroke="#d7b774" stroke-width="3"/><circle cx="40" cy="40" r="32" fill="none" stroke="#806a43" stroke-width="1"/><path fill="#f2e6cb" d="M40 17c-14 0-23 10-23 22 0 9 5 15 12 18v7h22v-7c7-3 12-9 12-18 0-12-9-22-23-22Z"/><g fill="#19232f"><ellipse cx="31" cy="39" rx="7" ry="8"/><ellipse cx="49" cy="39" rx="7" ry="8"/><path d="m40 47-4 7h8Z"/><path d="M33 57h3v7h-3zm10 0h3v7h-3z"/></g></svg>':"";
   return tint+skull;
 }
+
+
+// Public log history is kept independent of the temporary animation queue.
+export function opponentTurnHistory(logs,seat,seq){
+ const empty={rows:[],complete:false};
+ if(!Array.isArray(logs)||seat==null||![0,1].includes(Number(seat))||seq==null||!Number.isFinite(Number(seq)))return empty;
+ const enemy=1-Number(seat);
+ const sorted=logs.filter(l=>l&&l.seq!=null&&Number.isFinite(Number(l.seq))&&Number(l.seq)<=Number(seq))
+  .map((l,i)=>({l,i})).sort((a,b)=>Number(a.l.seq)-Number(b.l.seq)||a.i-b.i).map(x=>x.l);
+ const side=l=>l.seat==null?null:Number(l.seat);
+ const desc=l=>String(l.description??"").trim();
+ const end=l=>/^(?:先攻|後攻|先手|后手|後手)?(?:が|の|[：: ]+)?(?:ターン終了|结束回合|回合结束|End Turn)[。！!\s]*$/i.test(desc(l))||/^(?:end_turn|endturn)$/i.test(String(l.actionType??""));
+ const start=l=>/^(?:先攻|後攻|先手|后手|後手)?(?:が|の|[：: ]+)?(?:ターン開始|回合开始|开始回合|Start Turn)[。！!\s]*$/i.test(desc(l))||/^(?:start_turn|startturn)$/i.test(String(l.actionType??""));
+ let last=-1;
+ for(let i=0;i<sorted.length;i++)if(side(sorted[i])===enemy&&end(sorted[i]))last=i;
+ if(last>=0){
+   let first=0;
+   for(let i=last-1;i>=0;i--){
+     const l=sorted[i];
+     if(side(l)===enemy&&start(l)){first=i;break;}
+     if(end(l)&&(side(l)===enemy||side(l)===Number(seat))){first=i+1;break;}
+   }
+   return {rows:sorted.slice(first,last+1).filter(l=>side(l)===enemy),complete:true};
+ }
+ let first=0;
+ for(let i=sorted.length-1;i>=0;i--)if(side(sorted[i])===Number(seat)&&end(sorted[i])){first=i+1;break;}
+ return {rows:sorted.slice(first).filter(l=>side(l)===enemy),complete:false};
+}
