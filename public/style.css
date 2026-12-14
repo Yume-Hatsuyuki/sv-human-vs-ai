@@ -54,10 +54,10 @@ a {
 }
 .hero {
   position: absolute;
-  left: 12%;
+  left: 50%;
   top: 50%;
-  transform: translateY(-50%);
-  width: clamp(310px, 29vw, 520px);
+  transform: translate(-50%, -50%);
+  width: min(520px, 86vw, max(310px, 29vw));
   text-align: center;
 }
 h1,
@@ -385,7 +385,7 @@ em {
   .hero {
     left: 50%;
     transform: translate(-50%, -50%);
-    top: 56%;
+    top: 50%;
     width: 82%;
   }
   .hero h1 {
