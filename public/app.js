@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -23,6 +23,7 @@ let key = read("key") || "",
   waiting = false,
   epoch = 0,
   timer,
+  clockTimer, turnClock=null, clockChecked=null,
   msgTimer,
   busy = false,
   selection = new Set(),
@@ -48,6 +49,7 @@ function panel(title, html) {
   modal.showModal();
 }
 function home(autoSync=true) {
+  stopTurnClock();
   clearTimeout(timer);
   epoch++;
   game = null;
@@ -470,11 +472,13 @@ function render() {
     '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
+    (!demo&&!replay&&!done?'<div id="turn-clock" class="turn-clock" role="timer" aria-label="行动超时倒计时"><small>行动剩余 · 估算</small><strong>--:--</strong><span class="clock-track"><span></span></span><small class="clock-hint"></small></div>':"")+
     (attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
     (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外能量点 +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
     (notices.length?'<div class="unlock-toast" role="status">'+esc(notices.join("　·　"))+'</div>':"")+resultHtml+'</section>';
   if(focusCard)showInspector(focusCard.zone,focusCard.index,true);
+  paintTurnClock();
 
 }
 function showInspector(zone,index,pin=false) {
@@ -588,7 +592,57 @@ function joined(data) {
     poll("games/" + data.gameId + "/state", 0);
   }
 }
-function accept(data) {
+function stopTurnClock(){
+  clearInterval(clockTimer);clockTimer=null;turnClock=null;clockChecked=null;
+}
+function storedTurnClock(){
+  try{return read("turn-clock");}catch{return null;}
+}
+function persistTurnClock(value){
+  try{save("turn-clock",value);}catch{}
+}
+function prepareTurnClock(data,submittedAt){
+  if(demo||replay||!clockKey(data)){
+    stopTurnClock();
+    if(data.status==="finished")persistTurnClock(null);
+    // Observing an opponent turn prevents reusing a preceding active clock.
+    else if(!data.isYourTurn)persistTurnClock(null);
+    return;
+  }
+  const previous=turnClock||storedTurnClock();
+  const now=Date.now();
+  turnClock=clockStart(data,previous,now,submittedAt);
+  persistTurnClock(turnClock);
+  if(!clockTimer)clockTimer=setInterval(paintTurnClock,250);
+  const token=turnClock.id;
+  // The latest public action timestamp is only an estimate of the server's
+  // inactivity anchor. Never extend the countdown from a log or a GET.
+  if(clockChecked!==token&&turnClock.source==="observed"){
+    clockChecked=token;
+    const id=data.gameId, stamp=epoch;
+    void api("games/"+id+"/spectate",undefined,"GET",true).then(r=>{
+      if(stamp!==epoch||turnClock?.id!==token||game?.gameId!==id||demo||replay)return;
+      const t=clockLogStart(r?.logs,data.seq,Date.now());
+      if(t!=null){
+        turnClock={...turnClock,start:Math.min(turnClock.start,t),source:"log"};
+        persistTurnClock(turnClock);paintTurnClock();
+      }
+    }).catch(()=>{});
+  }
+}
+function paintTurnClock(){
+  const el=$("#turn-clock");
+  if(!el)return;
+  const active=turnClock&&clockKey(game)===turnClock.id&&!demo&&!replay;
+  const seconds=active?clockRemaining(turnClock.start,Date.now()):null;
+  el.querySelector("strong").textContent=seconds==null?"--:--":String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+  el.querySelector(".clock-track>span").style.width=(seconds==null?0:seconds/3)+"%";
+  el.classList.toggle("clock-warn",seconds!=null&&seconds<=60);
+  el.classList.toggle("clock-critical",seconds!=null&&seconds<=15);
+  el.querySelector(".clock-hint").textContent=seconds==null?"等待对手":seconds===0?"可能超时 · 以服务器为准":turnClock.source==="observed"?"未校准 · 实际可能更少":turnClock.source==="log"?"按行动日志估算":"按成功提交估算";
+}
+document.addEventListener("visibilitychange",paintTurnClock);
+function accept(data, submittedAt=null) {
   if (game?.seq !== data.seq) {
     selection.clear();
     attackSource = null;
@@ -596,6 +650,7 @@ function accept(data) {
     close();
   }
   game = data;
+  prepareTurnClock(data,submittedAt);
   render();
   if(game.status==="finished")refreshAfterGame(game);
   if (!game.isYourTurn && game.status !== "finished")
@@ -616,6 +671,7 @@ async function send(a, choices = []) {
     return;
   }
   const path = "games/" + game.gameId + "/";
+  const submittedAt=Date.now();
   try {
     const data = await api(
       path + "action",
@@ -624,7 +680,7 @@ async function send(a, choices = []) {
       true,
     );
     close();
-    accept(data);
+    accept(data,submittedAt);
   } catch (e) {
     poll(path + "state", 500);
     throw e;
@@ -653,6 +709,7 @@ async function openReplay(i) {
   if(!Array.isArray(data.replayFrames)||!data.replayFrames.length)throw Error("该对局没有完整重播，请选择其他对局");
   data.replayFrames.forEach((_,n)=>replayState(data,n,1));
   clearTimeout(timer);epoch++;waiting=false;stopReplay();
+  stopTurnClock();
   demo=true;fixture=null;replay=data;replaySeat=1;announced.clear();historyTab="logs";historySide=0;
   close();showReplayFrame(0);
 }
@@ -703,6 +760,7 @@ document.addEventListener("change",async e=>{
   }catch(err){error(err);}
 });
 function practice() {
+  stopTurnClock();
   stopReplay(); replay=null;
   clearTimeout(timer);
   epoch++;

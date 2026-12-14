@@ -247,3 +247,31 @@ export function accountStatsChanged(before,after) {
   return ["rating","wins","losses","draws","gamesPlayed"].some(k=>
     before[k]!=null&&after[k]!=null&&String(before[k])!==String(after[k]));
 }
+
+ 
+export const inactivityLimitMs=300000;
+export function clockKey(state){
+  if(!state?.gameId||state.seq==null||state.status==="finished"||!state.isYourTurn)return null;
+  return JSON.stringify([state.gameId,String(state.yourSeat),String(state.seq),state.phase]);
+}
+export function clockRemaining(start,now){
+  return Math.max(0,Math.min(300,Math.floor((start+inactivityLimitMs-now)/1000)));
+}
+export function clockLogStart(logs,seq,now){
+  if(!Array.isArray(logs)||seq==null)return null;
+  const timestamps=logs.filter(l=>String(l.seq)===String(seq)&&typeof l.createdAt==="string")
+    .map(l=>Date.parse(l.createdAt)).filter(t=>Number.isFinite(t)&&t<=now);
+  return timestamps.length?Math.min(...timestamps):null;
+}
+export function clockStart(state,previous,now,submittedAt=null){
+  const id=clockKey(state);
+  if(!id)return null;
+  if(previous?.id===id&&Number.isFinite(previous.start)&&previous.start<=now)return previous;
+  // Simultaneous mulligan: an opponent's redraw must not give us a new five minutes.
+  const sameMulligan=previous?.gameId===state.gameId&&String(previous?.seat)===String(state.yourSeat)
+    &&String(previous?.phase).startsWith("mulligan")&&previous.phase===state.phase&&submittedAt==null;
+  const carry=sameMulligan&&Number.isFinite(previous.start)&&previous.start<=now;
+  return {id,gameId:state.gameId,seat:state.yourSeat,phase:state.phase,
+    start:carry?previous.start:Number.isFinite(submittedAt)?Math.min(submittedAt,now):now,
+    source:carry?previous.source:Number.isFinite(submittedAt)?"submit":"observed"};
+}

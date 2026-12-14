@@ -887,3 +887,16 @@ body {
 .redraw-help {position:absolute;top:4px;left:4px;right:4px;text-align:center;color:#f5e9cc;font-size:clamp(11px,1.1vw,18px);line-height:1.3;padding:4px;pointer-events:none}
 .redraw-marker {position:absolute;bottom:4%;left:10%;right:10%;z-index:9;border:1px solid #9eb4c5;border-radius:4px;padding:2px;background:#102a40e8;color:#fff;font-size:clamp(11px,1.2vw,20px);font-weight:700;pointer-events:none}
 .redraw-marker.redraw-on {background:#93631e;border-color:#ffe3a0;color:#fff7dd}
+
+/* Read-only inactivity clock; no automatic action and no full board rerender. */
+.turn-clock {width:100%;min-width:0;display:grid;gap:2px;padding:3px 5px;border:1px solid #6d8b9b;border-radius:5px;background:#142b3c;text-align:center;line-height:1.2;color:#e6f7ff}
+.turn-clock>small {font-size:clamp(9px,.8vw,13px);color:#c1d6e2}
+.turn-clock>strong {font-size:clamp(17px,2vw,30px);font-variant-numeric:tabular-nums;letter-spacing:.07em}
+.clock-track {height:4px;background:#081c28;border-radius:4px;overflow:hidden}
+.clock-track>span {display:block;height:100%;background:#8bcbe8;width:0}
+.turn-clock.clock-warn {border-color:#e0bd68;color:#ffdb82}
+.turn-clock.clock-warn .clock-track>span {background:#edb653}
+.turn-clock.clock-critical {border-color:#ee8f88;color:#ffaaa2;background:#472930}
+.turn-clock.clock-critical .clock-track>span {background:#ff8378}
+.reference-controls .turn-control:has(.turn-clock) .orb {width:min(100%,12vh)}
+@media(max-height:560px){.turn-clock {padding:2px;gap:1px}.turn-clock>strong {font-size:16px}.turn-clock>small {font-size:9px}.reference-controls .turn-control:has(.turn-clock) .orb {width:min(100%,10vh)}}

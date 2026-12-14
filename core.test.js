@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -145,4 +145,18 @@ test("settlement sync detects rating or record changes without mistaking number 
 test("mulligan submits absolute hand positions even if ability choices are empty",()=>{
  assert.deepEqual(payload(7,{actionType:"mulligan",choices:[]},[0,2,3]),{expectedSeq:7,actionType:"mulligan",returnIndices:[0,2,3]});
  assert.deepEqual(payload(8,{actionType:"mulligan",choices:[]},[]),{expectedSeq:8,actionType:"mulligan",returnIndices:[]});
+});
+
+test("inactivity countdown keeps the same deadline on refresh and failed actions",()=>{
+ const state={gameId:"g",seq:3,yourSeat:1,phase:"playing",status:"playing",isYourTurn:true};
+ const c=clockStart(state,null,10000);
+ assert.equal(clockRemaining(c.start,70000),240);
+ assert.equal(clockStart({...state},c,80000).start,10000);
+ assert.equal(clockStart({...state,seq:4},c,90000,89000).start,89000);
+ assert.equal(clockKey({...state,isYourTurn:false}),null);
+ assert.equal(clockRemaining(c.start,400000),0);
+ assert.equal(clockLogStart([{seq:3,createdAt:"1970-01-01T00:00:05Z"}],3,10000),5000);
+ assert.equal(clockLogStart([{seq:2,createdAt:"1970-01-01T00:00:05Z"}],3,10000),null);
+ const m=clockStart({...state,phase:"mulligan"},null,10000);
+ assert.equal(clockStart({...state,phase:"mulligan",seq:4},m,90000).start,10000);
 });
