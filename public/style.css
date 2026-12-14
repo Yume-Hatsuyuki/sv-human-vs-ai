@@ -1173,3 +1173,10 @@ body {
 .match-profile .official-class-icon {width:clamp(38px,6vw,90px)}
 .reference-board .leader-identity:has(>.official-class-icon) {grid-template-columns:auto minmax(0,1fr) auto}
 .reference-board .leader-identity>.official-class-icon {width:clamp(17px,2vw,33px)}
+
+.key-field {display:flex;align-items:stretch;gap:0;min-width:0}
+.key-field>input {flex:1;min-width:0;width:auto;border-radius:6px 0 0 6px;margin:0}
+.key-field>.key-eye {display:grid;place-items:center;flex:0 0 48px;margin:0;border-radius:0 6px 6px 0;border-left:0;padding:0;color:#bcd4e5;background:#102333}
+.key-field>.key-eye[aria-pressed=true]{background:#315c72;color:#f8df9b}
+.faith-count {color:#f8de9a;font-variant-numeric:tabular-nums}
+.reference-board .tile .boost-counter {position:absolute;right:3%;bottom:24%;z-index:4;padding:2px 4px;border:1px solid #b4d9ee;border-radius:4px;background:#153e65ee;color:#fff;font-size:clamp(9px,.75vw,13px);line-height:1.2;pointer-events:none}

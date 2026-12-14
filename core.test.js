@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -401,4 +401,42 @@ test("fanfare previews use current official conditions and exclude later trigger
  assert.equal(abilityConditions(mac,{graveyardCount:10},[]).active,false);
  assert.equal(p("【入场曲】召唤1个『A』。【协作_20】追加。",{rally:20}).active,true);
  assert.equal(p("【爆能强化_7】强化。",{pp:7}).enhance,7);
+});
+
+test("all-class regression: spell thresholds, spellboost, soil, faith, and deferred triggers",()=>{
+ const ops=[{actionType:"move",moveKind:"Play",index:0}];
+ const spell={zone:"hand",kind:"spell",card:{card:{form:"base"}}};
+ const p=(s,me,ctx=spell)=>abilityConditions(s,me,ops,{},ctx);
+ for(const [kw,field] of [["连击","combo"],["协作","rally"],["唤灵","graveyardCount"]]){
+   const text="抽取1张卡牌。【"+kw+"_3】改为2张。",offset=kw==="连击"?1:0;
+   assert.equal(p(text,{[field]:2-offset}).active,false);
+   assert.equal(p(text,{[field]:3-offset}).active,true);
+   assert.equal(p(text,{}).active,false);
+ }
+ assert.equal(p("若为【觉醒】，则抽牌。",{maxPp:7}).active,true);
+ assert.equal(p("自己的回合结束时，【连击_3】抽牌。",{combo:9}).active,false);
+ assert.equal(p("【进化时】【唤灵_3】抽牌。",{graveyardCount:9}).active,false);
+ const text="X起始为0。\n【魔力增幅时】使本卡牌的X+1。\n【入场曲】若X为10或以上，则抽牌。若为20或以上，则回复生命。";
+ for(const boosts of [0,9,10,19,20]){
+   const r=p(text,{}, {zone:"hand",kind:"follower",card:{boosts}});
+   assert.equal(r.active,boosts>=10);assert.equal(r.variables.X,boosts);
+   assert.equal(r.rows[1].met,boosts>=20);
+ }
+ assert.equal(p("X起始为0。\n【魔力增幅时】使本卡牌的X+1。之后，若X为5或以上，则变身。\n抽牌。",{}, {...spell,card:{boosts:5}}).active,false);
+ assert.equal(abilityVariables("X起始为2。\n【魔力增幅时】使本卡牌的X+1。",{}, {card:{boosts:4}},true).X,6);
+ const catalogue={90031210:["大地之魔片",0,0,0,"【土之印】"],90001210:["神域的物证",0,0,0,"【证据】"]};
+ const board=[{type:"amulet",card:{cardId:90031210},stackCount:2},{type:"amulet",card:{cardId:90001210},stackCount:9}];
+ assert.equal(soilCount({board},catalogue),2);
+ assert.equal(soilCount({board:[{type:"amulet",card:{cardId:999},stackCount:4}]},catalogue),null);
+ assert.equal(p("【土之秘术_2】抽牌。",{board},{...spell,catalogue}).active,true);
+ assert.equal(p("【土之秘术_3】抽牌。",{board},{...spell,catalogue}).active,false);
+ assert.equal(p("【模式】选择1个能力发动。\n（1）【土之秘术_2】抽牌。",{board},{...spell,catalogue}).active,false);
+ assert.deepEqual(faithValues({crests:[{definition:"信仰",faith:0}]}),[{name:"信仰",value:0}]);
+ assert.equal(p("【入场曲】信仰值-10，抽牌。",{crests:[{faith:10}]}).active,false);
+ assert.equal(catalogueKind("10212310",["法术",2,0,0]),"spell");
+ assert.equal(catalogueKind("10012110",["随从",1,1,1]),"follower");
+ assert.equal(catalogueKind("90031210",catalogue[90031210]),"amulet");
+ assert.equal(catalogueKind("10212310",["未知",2,1,1]),null);
+ assert.equal(p("【入场曲】若本回合中自己【启动】过证据·护符，则召唤。",{actedEvidenceThisTurn:true}).active,true);
+ assert.equal(p("【协作_3】抽牌。",{rally:5},{...spell,card:{card:{form:"amulet"}}}).active,false);
 });

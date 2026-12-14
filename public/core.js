@@ -618,32 +618,47 @@ export function abilityConditions(text,player={},ops=[],enemy={},context={}){
  const play=ops.some(a=>a.actionType==="move"&&String(a.moveKind||"").startsWith("Play"));
  const num=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
  const rows=[];
+ const card=context.card||{},variables=abilityVariables(text,player,context,play);
+ const spell=context.zone==="hand"&&context.kind==="spell"&&(!card.card?.form||card.card.form==="base");
+ const baseForm=!card.card?.form||card.card.form==="base";
  const compare=(left,right,op)=>left==null||right==null?null:op==="大于"?left>right:op==="小于"?left<right:op==="不为"?left!==right:op==="以下"?left<=right:op==="以上"?left>=right:left===right;
  const add=(kind,current,need,met,token,eligible=true,label=null)=>rows.push({kind,current,need,met,token,eligible,label:label||kind+" "+(current??"—")+"/"+need});
  const src=String(text||"");
+ let modeImmediate=false;
  // Each official line is a separate ability paragraph. Only a leading
  // Fanfare marker starts a fanfare; references to Fanfare do not.
  for(const line of src.split(/\r?\n/)){
    const l=line.trim(),fanfare=/^[【〖]入场曲[】〗]/.test(l);
-   for(const m of l.matchAll(/[【〖](协作|唤灵|连击|爆能强化)[_ ](\d+)[】〗]/g)){
+   const deferred=/^(?:在手牌中发动|X起始|[【〖](?:魔力增幅时|进化时|超进化时|谢幕曲|攻击时|交战时|融合|启动|吟唱)|本随从进化时|自己的(?:回合|其他|随从)|对手的回合)/.test(l);
+   const mode=/^（\d+）/.test(l);
+   if(!mode)modeImmediate=(fanfare||spell&&!deferred)&&/^[【〖](?:入场曲[】〗][【〖])?模式[】〗]/.test(l);
+   const immediate=baseForm&&(fanfare||spell&&!deferred&&!mode);
+   const chosenMode=baseForm&&mode&&modeImmediate;
+   const safePrefix=prefix=>!/若|如果|之后|[【〖](?:进化时|超进化时|谢幕曲|攻击时|交战时|启动)[】〗]/.test(prefix);
+   for(const m of l.matchAll(/[【〖](协作|唤灵|连击|爆能强化|土之秘术)[_ ](\d+)[】〗]/g)){
      const kind=m[1],need=Number(m[2]);
      const standaloneEnhance=kind==="爆能强化"&&/^[【〖]爆能强化[_ ]\d+[】〗]/.test(l);
-     if(!fanfare&&!standaloneEnhance)continue;
+     if(!immediate&&!chosenMode&&!(baseForm&&standaloneEnhance))continue;
      // Combo counts the card about to be played; rally uses current count.
-     let current=num(kind==="协作"?player.rally:kind==="唤灵"?player.graveyardCount:kind==="连击"?player.combo:player.pp);
+     let current=num(kind==="协作"?player.rally:kind==="唤灵"?player.graveyardCount:kind==="连击"?player.combo:kind==="土之秘术"?soilCount(player,context.catalogue):player.pp);
      if(kind==="连击"&&current!=null&&play)current++;
      // An earlier conditional or another timed trigger in this paragraph
      // can change the meaning of the token; don't assume it is independent.
      const prefix=l.slice(0,m.index);
-     const eligible=!/若|如果|之后|[【〖](?:进化时|超进化时|谢幕曲|攻击时|交战时|启动)[】〗]/.test(prefix);
+     const eligible=!chosenMode&&safePrefix(prefix)&&!(kind==="土之秘术"&&/土之印[+＋-]/.test(prefix));
      add(kind,current,need,compare(current,need,"以上"),m[0],eligible);
    }
-   if(!fanfare)continue;
+   if(!immediate)continue;
+   let previousX=false;
    for(const m of l.matchAll(/若([^，。；]+)，则/g)){
      const condition=m[1],token=m[0];
      let current=null,need=null,met=null,kind="",label="";
      let n;
-     if((n=condition.match(/^自己的主战者的生命值(大于|小于|等于)对手的主战者的生命值$/))){
+     if((n=condition.match(/^(X)?为(\d+)或以上$/))&&(n[1]||previousX)&&Object.hasOwn(variables,"X")){
+       kind="X";current=variables.X;need=Number(n[2]);met=compare(current,need,"以上");
+     }else if(condition==="本回合中自己【启动】过证据·护符"){
+       kind="本回合启动证据";current=typeof player.actedEvidenceThisTurn==="boolean"?Number(player.actedEvidenceThisTurn):null;need=1;met=compare(current,need,"等于");
+     }else if((n=condition.match(/^自己的主战者的生命值(大于|小于|等于)对手的主战者的生命值$/))){
        kind="生命值比较";current=num(player.life);need=num(enemy.life);met=compare(current,need,n[1]);label="我方生命 "+(current??"—")+" "+({大于:">",小于:"<",等于:"="}[n[1]])+" 对手生命 "+(need??"—");
      }else if((n=condition.match(/^自己的主战者的生命值为(\d+)(?:或(以上|以下))?$/))){
        kind="生命值";current=num(player.life);need=Number(n[1]);met=compare(current,need,n[2]||"等于");label="生命 "+(current??"—")+" / "+need+(n[2]||"");
@@ -668,12 +683,13 @@ export function abilityConditions(text,player={},ops=[],enemy={},context={}){
        const prefix=l.slice(0,m.index);
        // A previous condition or target-selection-dependent clause can
        // affect subsequent resolution; report it but do not claim certainty.
-       const eligible=!/若|如果|之后|[【〖](?:进化时|超进化时|谢幕曲|攻击时|交战时|启动)[】〗]/.test(prefix);
+       const eligible=safePrefix(prefix)||(kind==="X"&&previousX&&/^为\d+或以上$/.test(condition));
        add(kind,current,need,met,token,eligible,label);
+       previousX=kind==="X";
      }
    }
  }
- return {rows,active:play&&rows.some(r=>r.eligible&&r.met===true),
+ return {rows,variables,active:play&&rows.some(r=>r.eligible&&r.met===true),
   enhance:play?Math.max(0,...rows.filter(r=>r.kind==="爆能强化"&&r.eligible&&r.met===true).map(r=>r.need)):0};
 }
 export function relatedCards(id,card,catalogue){
@@ -696,4 +712,43 @@ export function classIcon(value){
  const key=String(value||"").trim().toLowerCase();
  const groups={elf:["elf","forest","forestcraft","精灵"],royal:["royal","sword","swordcraft","皇家护卫"],witch:["witch","rune","runecraft","巫师"],dragon:["dragon","dragoncraft","龙族"],nightmare:["nightmare","nightmarecraft","夜魔","梦魇"],bishop:["bishop","haven","havencraft","主教"],nemesis:["nemesis","portal","portalcraft","复仇者","超越者"]};
  return Object.keys(groups).find(k=>groups[k].includes(key))||"";
+}
+
+export function catalogueKind(id,card=[]){
+ const key=String(id??"");if(!/^[19]\d{7}$/.test(key))return null;
+ const kind=({"1":"follower","2":"amulet","3":"spell"})[key[5]]||null;
+ if(kind==="follower"&&!(Number(card[3])>0))return null;
+ if(kind!=="follower"&&(Number(card[2])!==0||Number(card[3])!==0))return null;
+ return kind;
+}
+export function resourceNumber(v){
+ return v==null||v===""||typeof v==="boolean"||!Number.isFinite(Number(v))?null:Number(v);
+}
+export function faithValues(player={}){
+ return Array.isArray(player.crests)?player.crests.filter(c=>resourceNumber(c.faith)!=null).map(c=>({name:String(c.definition??c.name??"信仰"),value:resourceNumber(c.faith)})):[];
+}
+export function soilCount(player={},catalogue={}){
+ if(!Array.isArray(player.board))return null;
+ let count=0;
+ for(const c of player.board){
+   if(c.type!=="amulet")continue;
+   const card=catalogue[c.card?.cardId];if(!card)return null;
+   if(!/^[【〖]土之印[】〗]/m.test(abilityText(card)))continue;
+   const n=resourceNumber(c.stackCount);if(n==null)return null;count+=n;
+ }
+ return count;
+}
+export function abilityVariables(text,player={},context={},play=false){
+ const num=resourceNumber,card=context.card||{},out={},s=String(text||"");
+ const base=s.match(/(?:^|\n)X起始为(\d+)。/);
+ const step=s.match(/[【〖]魔力增幅时[】〗]使本卡牌的X\+(\d+)。/);
+ if(base&&step){
+   const boosts=num(card.boosts);
+   out.X=boosts==null?null:Number(base[1])+boosts*Number(step[1]);
+ }else if(/X为自己的[【〖]连击[】〗]。/.test(s)){
+   const n=num(player.combo);out.X=n==null?null:n+(play?1:0);
+ }else if(/X为本次对战中进入战场的自己的创造物·随从的种类。/.test(s)){
+   out.X=Array.isArray(player.artifactKinds)?player.artifactKinds.length:null;
+ }
+ return out;
 }

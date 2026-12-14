@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -163,13 +163,16 @@ async function api(
     throw Error(data.message || data.error || "连接失败 " + res.status);
   return data;
 }
+function keyEye(visible){
+ return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'+(visible?'<path d="m3 3 18 18"/>':"")+'</svg>';
+}
 function profile() {
   panel(
     "个人信息配置",
     `${cloud ? `<p>云端连接 · 无需安装本机程序</p><small>密钥将经 ${esc(endpoint)} 转发至 Arena。转发程序不保存密钥。</small>` : `<details ${agents.length ? "" : "open"}><summary>本机连接指南</summary><p>Arena 限制跨域请求。安装 <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js 22+</a>，<a href="./arena.mjs" download>下载 arena.mjs</a>，在下载目录运行 <code>node arena.mjs</code>，保持窗口开启。浏览器提示时允许本地网络访问。</p></details>`}
  <p class="account-sync-status" role="status">${esc(accountStatus||"尚未同步")}</p>
  ${agent?'<p class="account-owner">用户：<strong>'+esc(resolveOwnerName(agent)||"Arena 暂未返回用户名称")+'</strong></p>':""}
- <label>用户密钥<input id="key" type="password" autocomplete="off" placeholder="sva_user_…" value="${esc(key)}"></label>
+ <label for="key">用户密钥</label><div class="key-field"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sva_user_…" value="${esc(key)}"><button type="button" class="key-eye" data-id="key-visibility" aria-label="显示密钥" aria-pressed="false">${keyEye(false)}</button></div>
  <label><input type="checkbox" id="remember" ${read("key") ? "checked" : ""}> 在此设备记住密钥（同源网页可读取明文）</label>
  ${btn("connect", "连接并同步", "primary")} ${btn("forget", "清除本机数据")}
  ${agents.map((a, i) => `<p>${btn("select:" + i, (a === agent ? "◆ " : "") + esc(a.name))}　${a.rating} 分 · ${a.wins} 胜 ${a.losses} 负</p>`).join("")}
@@ -424,8 +427,8 @@ function valid(zone, i) {
 }
 function crestBar(p) {
   return '<div class="crests">' + (p.crests || []).map(c => {
-    const text = [c.definition??c.name, c.countdown != null ? "吟唱 " + c.countdown : "", +c.stage ? "阶段 " + c.stage : "", +c.faith ? "信仰 " + c.faith : "", c.usedThisTurn ? "本回合已使用" : ""].filter(Boolean).join(" · ");
-    return '<span class="crest '+(c.usedThisTurn ? 'crest-used' : '')+'" title="'+esc(text)+'">✧ '+esc(c.definition??c.name)+' '+esc(c.countdown ?? "")+'</span>';
+    const text = [c.definition??c.name, c.countdown != null ? "吟唱 " + c.countdown : "", +c.stage ? "阶段 " + c.stage : "", resourceNumber(c.faith)!=null ? "信仰 " + c.faith : "", c.usedThisTurn ? "本回合已使用" : ""].filter(Boolean).join(" · ");
+    return '<span class="crest '+(c.usedThisTurn ? 'crest-used' : '')+'" title="'+esc(text)+'">✧ '+esc(c.definition??c.name)+' '+esc(c.countdown ?? "")+(resourceNumber(c.faith)!=null?' <b class="faith-count">信仰 '+esc(c.faith)+'</b>':"")+'</span>';
   }).join("") + '</div>';
 }
 function clearEvolutionToast(){
@@ -774,7 +777,7 @@ function render(confirmed=null) {
       const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
       const status=c.type==="follower"||z==="hand"&&(v.atkDelta||v.hpDelta)?stat("attack-stat",v.attack,v.atkTone)+stat("defense-stat",v.hp,v.hpTone):c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"";
       const handCost=z==="hand"&&v.costDelta!=null&&v.costDelta!==0?stat("cost-stat "+(v.costDelta<0?"reduced":"increased"),v.cost,v.costTone):"";
-      const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other):{active:false,enhance:0};
+      const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
       const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
       const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":special.active?"ready-gold":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
         z==="hand"&&mull&&selection.has(i)?"selected":"",
@@ -785,7 +788,7 @@ function render(confirmed=null) {
       const summary=presentation.rows.map(x=>x.detail).join(" · ");
       const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
       const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
     const start=Math.max(0,Math.floor((5-tiles.length)/2));
@@ -829,9 +832,9 @@ function officialClassHtml(value){
  const icon=classIcon(value);
  return icon?'<img class="official-class-icon" src="https://shadowverse-wb.com/assets/images/common/common/class/class_'+icon+'.svg" alt="'+esc(value)+'" title="'+esc(value)+'">':'<span class="unknown-class">职业未取得</span>';
 }
-function abilityHtml(id,c,player,ops=[],enemy={}){
+function abilityHtml(id,c,player,ops=[],enemy={},zone=null){
  const text=abilityText(cards[id],c?.isEvolved||c?.isSuperEvolved);
- const plan=abilityConditions(text,player,ops,enemy);
+ const plan=abilityConditions(text,player,ops,enemy,{card:c,kind:catalogueKind(id,cards[id]),zone,catalogue:cards});
  let out="",last=0;
  const pattern=/若[^，。；]+，则|[【〖]([^】〗]+)[】〗]/g;
  for(const m of text.matchAll(pattern)){
@@ -843,7 +846,11 @@ function abilityHtml(id,c,player,ops=[],enemy={}){
  }
  out+=esc(text.slice(last));
  const progress=plan.rows.length?'<div class="ability-progress">'+plan.rows.map(r=>'<span class="'+(r.eligible&&r.met===true?"condition-met":"")+'">'+esc(r.label)+(r.met===true?(r.eligible?" · 已达条件":" · 需结算确认"):r.met===false?" · 未达条件":" · 未知")+'</span>').join("")+'</div>':"";
- return progress+'<div class="ability-copy">'+(out||"暂无卡牌描述")+'</div>';
+ const details=[];
+ if(zone==="hand"&&/魔力增幅时/.test(text)&&resourceNumber(c?.boosts)!=null)details.push("魔力增幅 "+c.boosts);
+ for(const [k,v] of Object.entries(plan.variables))if(zone==="hand")details.push(k+" = "+(v??"未知"));
+ if(/信仰/.test(text))for(const f of faithValues(player))details.push("信仰 "+f.value);
+ return (details.length?'<div class="ability-progress">'+details.map(t=>'<span>'+esc(t)+'</span>').join("")+'</div>':"")+progress+'<div class="ability-copy">'+(out||"暂无卡牌描述")+'</div>';
 }
 function relatedHtml(id){
  const ids=relatedCards(id,cards[id],cards);
@@ -873,7 +880,7 @@ function showInspector(zone,index,pin=false) {
     statToken("费用",zone==="hand"?v.cost:cost,v.costTone)+statToken("攻击",v.attack,v.atkTone)+statToken("生命",v.hp,v.hpTone)+'</div>'+
     (v.max!=null&&v.damage>0?'<small class="inspector-damage">生命上限 '+esc(v.max)+' · 已受伤 '+esc(v.damage)+'</small>':"")+
     (formName(c.card)?'<small class="inspector-form">'+esc(formName(c.card))+'</small>':"")+'</div>'+
-    '<div class="inspector-text">'+abilityHtml(id,c,zone==="enemy"?other:me,ops,zone==="enemy"?me:other)+'</div>'+relatedHtml(id)+
+    '<div class="inspector-text">'+abilityHtml(id,c,zone==="enemy"?other:me,ops,zone==="enemy"?me:other,zone)+'</div>'+relatedHtml(id)+
     (pin?'<div class="inspector-actions">'+buttons+btn("unpin","取消选中","link")+'</div>':"");
   if(effects)effects.innerHTML=total+(effectRows?'<div class="status-list">'+effectRows+'</div>':total?"":'<p class="no-effects">未记录其他生效状态</p>')+
     (ops.length?'<div class="available-ops">可用操作：'+esc([...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"))+'</div>':"")+
@@ -1468,6 +1475,12 @@ async function click(id) {
       if(fixture)return showFixtureFrame(Math.max(0,fixtureIndex-1)); return;
     case "fixture-next":
       if(fixture)return showFixtureFrame(Math.min(fixture.length-1,fixtureIndex+1)); return;
+    case "key-visibility": {
+      const input=$("#key"),button=document.querySelector(".key-eye");if(!input||!button)return;
+      const visible=input.type==="password";
+      input.type=visible?"text":"password";button.setAttribute("aria-pressed",String(visible));
+      button.setAttribute("aria-label",visible?"隐藏密钥":"显示密钥");button.innerHTML=keyEye(visible);return;
+    }
     case "connect": {
       const temp = $("#key").value.trim(),
         remember = $("#remember").checked;
