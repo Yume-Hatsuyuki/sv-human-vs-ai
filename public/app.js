@@ -2390,6 +2390,7 @@ async function click(id) {
       button.setAttribute("aria-label",visible?"隐藏密钥":"显示密钥");button.innerHTML=keyEye(visible);return;
     }
     case "connect": {
+      const ticket=panelTicket();
       const temp = $("#key").value.trim(),
         remember = $("#remember").checked;
       if (!temp.startsWith("sva_user_")) throw Error("请输入用户密钥");
@@ -2402,8 +2403,9 @@ async function click(id) {
         throw e;
       }
       save("key", remember ? key : null);
+      const reopen=panelTicketValid(ticket);
       home(false);
-      return profile();
+      if(reopen)return profile();return;
     }
     case "forget":
       for (const k of ["key", "deck", "index"])
@@ -2424,6 +2426,7 @@ async function click(id) {
       return home();
     case "create":
     case "update": {
+      const ticket=panelTicket();
       const name = $("#name").value.trim(),
         savedDeckId = $("#bind").value || undefined;
       if (name.length < 2 || (cmd === "create" && !savedDeckId))
@@ -2440,8 +2443,9 @@ async function click(id) {
         result.agent?.agentIndex ?? result.agentIndex ?? agent?.agentIndex,
       );
       save("index", agent.agentIndex);
+      const reopen=panelTicketValid(ticket);
       home();
-      return profile();
+      if(reopen)return profile();return;
     }
     case "remove":
     case "confirm-remove": {
@@ -2454,13 +2458,14 @@ async function click(id) {
         <p>${esc(usage(d))}</p><p>删除后无法撤销。建议先为使用此卡组的身份换绑。此操作不会清除本机预览或重置身份战绩。</p>
         ${btn("deck", "取消")} ${btn("confirm-remove:" + d.id, "确认删除", "danger")}`,
         );
+      const ticket=panelTicket();
       await api(
         "deck/user-key/" + encodeURIComponent(d.id),
         undefined,
         "DELETE",
       );
       decks = decks.filter((item) => item.id !== d.id);
-      return deck("已删除云端卡组「" + d.name + "」");
+      if(panelTicketValid(ticket))return deck("已删除云端卡组「" + d.name + "」");return;
     }
     case "load":
       return load(decks[v].cardIds);
@@ -2469,11 +2474,12 @@ async function click(id) {
     case "info":
       return detail(v);
     case "register": {
+      const ticket=panelTicket();
       const name = $("#deckname").value.trim();
       if (!name) throw Error("请输入卡组名称");
       await api("deck/user-key", { name, cardIds: draft });
       await sync(agent?.agentIndex);
-      return profile();
+      if(panelTicketValid(ticket))return profile();return;
     }
     case "match": {
       const ticket=panelTicket();if(key)await refreshAccount();
