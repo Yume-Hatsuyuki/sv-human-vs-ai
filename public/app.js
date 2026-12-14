@@ -1,6 +1,6 @@
 import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents} from "./voices.js";
-import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState} from "./battle-presentation.js";
+import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -843,8 +843,9 @@ function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOp
       return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
-    const start=Math.max(0,Math.floor((5-tiles.length)/2));
-    return '<div class="row '+z+'"><div class="slot-grid">'+Array.from({length:5},(_,i)=>'<div class="board-slot">'+(tiles[i-start]||"")+'</div>').join("")+'</div></div>';
+    const slots=Array(5).fill("");
+    tiles.forEach((markup,index)=>{const slot=boardSlotIndex(z,tiles.length,index);if(slot!=null)slots[slot]=markup;});
+    return '<div class="row '+z+'"><div class="slot-grid">'+slots.map(markup=>'<div class="board-slot">'+markup+'</div>').join("")+'</div></div>';
   }
 
 
@@ -978,7 +979,7 @@ function matchingSceneCard(state,zone,id){
  return positions.length===1?fxNode(zone,positions[0]):null;
 }
 function showSceneAction(action){
- const label=({play:"使用卡牌",attack:"攻击",evolve:"进化",super_evolve:"超进化",act:"发动能力",summon:"召唤",fuse:"融合",turn:"结束回合"})[action.kind]||"行动";
+ const label=({play:"使用卡牌",attack:"攻击",evolve:"进化",super_evolve:"超进化",act:"发动能力",skill:"效果发动",summon:"召唤",fuse:"融合",turn:"结束回合"})[action.kind]||"行动";
  activeBattleCue={id:action.id,label,text:action.label||cards[action.id]?.[0]||label,enemy:Number(action.seat)!==Number(game?.yourSeat)};
  paintActionCue(true);
 }
@@ -1104,7 +1105,7 @@ async function animateSceneAction(action,step,stamp,commit){
    if(commit&&step.after){
     const p=action.seat===0?step.after.battle.first:step.after.battle.second,list=p.board||[];
     const positions=list.flatMap((c,i)=>String(idOf(c))===String(action.id)?[i]:[]);
-    if(positions.length===1){const index=Math.max(0,Math.floor((5-list.length)/2))+positions[0];dest=fxRect(row.querySelectorAll(".board-slot")[index]);}
+    if(positions.length===1){const index=boardSlotIndex(loc.zone,list.length,positions[0]);if(index!=null)dest=fxRect(row.querySelectorAll(".board-slot")[index]);}
    }
    dest=dest||field;
    const w=from?.width||Math.min(100,field.height*.66),h=w*687/530;
@@ -1185,7 +1186,7 @@ function startPresentation(before,after,confirmed=null,info=null){
      }
      for(let i=0;i<step.actions.length;i++){
       const action=step.actions[i];
-      const vi=voices.findIndex(v=>v.id===String(action.id)&&v.seat===action.seat&&(action.kind==="summon"?v.entry==="summon"&&!v.inferred&&v.seq===step.seq:!v.entry&&(v.slot===action.kind||action.kind==="play"&&v.slot.startsWith("play"))));
+      const vi=voices.findIndex(v=>v.id===String(action.id)&&v.seat===action.seat&&(action.kind==="summon"?v.entry==="summon"&&!v.inferred&&v.seq===step.seq:!v.entry&&(v.slot===action.kind||action.kind==="play"&&v.slot.startsWith("play"))&&v.seq===step.seq));
       if(vi>=0)voicePlayer.enqueue(voices.splice(vi,1));
       tracePresentation("action-start",{seq:step.seq,kind:action.kind,queued:presentationQueue.length});
       await animateSceneAction(action,step,stamp,i===step.actions.length-1&&step.exact);

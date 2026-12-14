@@ -1,4 +1,4 @@
-import { historyNameIndex,visualLog } from "./core.js";
+import { historyNameIndex,visualLog,effectLogSource } from "./core.js";
 const ORIGIN="https://sva.hypd.asia/data/audio/jpn/";
 const pathOK=/^[0-9]+\/[a-zA-Z0-9_-]+\.mp3$/;
 const cardId=c=>c?.card?.cardId??c?.cardId;
@@ -32,7 +32,9 @@ function logVoiceEvent(l,catalogue,index,before,precise){
  // Arena's public action descriptions, not card ability text or arbitrary
  // mentions of "attack power". Explicit destruction is handled separately.
  const move=String(l.moveKind??"").toLowerCase();
- if(move==="superevolve"||/(?:を|が)超進化|超进化(?:$|[ （(。！!])|超進化した/.test(d))slot="super_evolve";
+ const effectSource=effectLogSource(l,catalogue,index);
+ if(effectSource!=null)slot="skill";
+ else if(move==="superevolve"||/(?:を|が)超進化|超进化(?:$|[ （(。！!])|超進化した/.test(d))slot="super_evolve";
  else if(move==="evolve"||/(?:を|が)進化|进化(?:$|[ （(。！!])|進化した/.test(d))slot="evolve";
  else if(/エンハンスで(?:使用|プレイ)|爆能强化(?:使用|打出|$)/.test(d))slot="play_enhance";
  else if(/アクセラレートで(?:使用|プレイ)|激奏(?:使用|打出|$)/.test(d))slot="play_accelerate";
@@ -49,9 +51,9 @@ function logVoiceEvent(l,catalogue,index,before,precise){
  if(slot==="destroy"&&v.ids.length!==1)return null;
  // A summon can mention both the source and the new card. Only use a
  // unique named card or an explicitly supplied target, never guess the source.
- const id=entry==="summon"?(l.targetCardId??(v.ids.length<=1?l.cardId??v.ids[0]:null)):slot==="destroy"?v.ids[0]:l.cardId??v.ids[0];
+ const id=slot==="skill"?effectSource:entry==="summon"?(l.targetCardId??(v.ids.length<=1?l.cardId??v.ids[0]:null)):slot==="destroy"?v.ids[0]:l.cardId??v.ids[0];
  if(id==null)return null;
- return {id:String(id),seat,slot,evolved:precise&&evo(knownUnit(before,seat,id)),
+ return {id:String(id),seat,slot,evolved:l.isEvolved!=null||l.isSuperEvolved!=null?evo(l):precise&&evo(knownUnit(before,seat,id)),
   context:slot==="play"&&precise&&!entry?context(before,seat):null,...(entry?{entry}:{}),seq:Number(l.seq)};
 }
 function destroyedDelta(before,after,seat){
@@ -133,6 +135,12 @@ export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={},s
   if(seen.has(key))continue;
   seen.add(key);out.push(ev);
  }
+ // Avoid generic activation plus explicit effect playing the same line.
+ const activated=out.filter(e=>e.slot==="skill");
+ for(let i=out.length-1;i>=0;i--){
+  const e=out[i];
+  if(e.slot==="act"&&activated.some(s=>s.seq===e.seq&&s.seat===e.seat&&s.id===e.id))out.splice(i,1);
+ }
  out.push(...observedEntryVoices(before,after,out,logs,steps));
  out.sort((a,b)=>a.seq-b.seq);
  for(const d of deaths)if(d)out.push(...d);
@@ -162,7 +170,8 @@ export function resolveCardVoice(index,event){
   // when multiple special lines are simultaneously eligible.
   if(eligible.length===1)return result(eligible[0]);
  }
- const choices=event.evolved&&["attack","destroy","skill"].includes(event.slot)?["evo_"+event.slot,event.slot]:
+ const choices=event.slot==="act"?(event.evolved?["act","evo_skill","skill"]:["act","skill"]):
+  event.evolved&&["attack","destroy","skill"].includes(event.slot)?["evo_"+event.slot,event.slot]:
   /^play_(?:enhance|accelerate|crystallize)$/.test(event.slot)?[event.slot,"play"]:[event.slot];
  for(const slot of choices)if(valid(slot))return result(slot);
  return null;

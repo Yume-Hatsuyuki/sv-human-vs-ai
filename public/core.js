@@ -412,6 +412,19 @@ const logVerbs=[
  ["超進化","超进化"],["進化","进化"],["プレイ","使用"],["破壊","破坏"],["消滅","消失"],
  ["召喚","召唤"],["融合","融合"],["起動","启动"],["リーダー","主战者"],["ダメージ","伤害"]
 ];
+export function effectLogSource(entry,cards,index=historyNameIndex(cards)){
+ const kind=String(entry?.moveKind??"").toLowerCase().replace(/[_ -]/g,"");
+ const type=String(entry?.eventType??entry?.actionType??entry?.type??"").toLowerCase().replace(/[_ -]/g,"");
+ const d=String(entry?.description??"").trim();
+ const kinds=new Set(["skill","effect","ability","triggereffect","effecttrigger","effecttriggered","effectactivated","abilitytriggered","abilityactivated","activateskill","activateeffect","triggerability"]);
+ const explicit=kinds.has(kind)||kinds.has(type)||
+  /(?:効果|能力|スキル)(?:が|を)?(?:発動|発揮|誘発)|(?:发动|触发|發動|觸發)(?:了)?(?:卡牌)?(?:的)?(?:能力|效果|技能)|(?:能力|效果|技能)(?:被)?(?:发动|触发|發動|觸發)|(?:effect|ability|skill)\s+(?:activated|triggered)|(?:activates|triggers)\s+(?:an?\s+|its\s+)?(?:effect|ability|skill)/i.test(d);
+ if(!explicit)return null;
+ const source=entry.sourceCardId??entry.source?.cardId??entry.cardId;
+ if(source!=null&&/^\d+$/.test(String(source)))return String(source);
+ const ids=visualLog(entry,cards,index).ids;
+ return ids.length===1?String(ids[0]):null;
+}
 export function visualLog(entry,cards,index=historyNameIndex(cards)){
  const original=String(entry?.description??"");
  const occupied=new Uint8Array(original.length),matches=[];

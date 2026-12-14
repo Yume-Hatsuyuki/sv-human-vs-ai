@@ -126,6 +126,9 @@ try{
  await page.waitForFunction(()=>document.querySelector(".own-leader .life")?.textContent==="17");
  await page.locator("#presentation-skip").waitFor({state:"detached"});
  assert.equal(await page.locator(".row.enemy .tile").count(),2);
+ const enemyPositions=await page.locator(".row.enemy .tile").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.id,x:n.getBoundingClientRect().x})));
+ assert.deepEqual(enemyPositions.map(n=>n.id),["card:enemy:1","card:enemy:0"]);
+ assert.ok(enemyPositions[0].x<enemyPositions[1].x);
  assert.equal(await page.locator(".own-leader .life").textContent(),"17");
  assert.equal(await page.locator('.public-hand-list [data-id="hand-info:10753110"]').count(),0);
  assert.equal(await page.locator(".opponent-cards > span").count(),3);

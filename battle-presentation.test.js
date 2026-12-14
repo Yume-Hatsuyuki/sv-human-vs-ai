@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState} from "./public/battle-presentation.js";
+import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./public/battle-presentation.js";
 const card=(id,attack=2,maxDefense=2)=>({type:"follower",card:{cardId:id},attack,maxDefense,damage:0});
 const p=(board=[],life=20,hand=[])=>({board,life,hand});
 const state=(seq,first,second)=>({gameId:"g",seq,yourSeat:0,phase:"playing",battle:{first,second}});
@@ -111,4 +111,17 @@ test("same sequence and identical text can be distinct actions; only stable even
  const local={seq:2,seat:0,moveKind:"Attack",cardId:1,targetCardId:2,description:"骑士攻击"};
  const action={actionType:"move",moveKind:"Attack",index:0,target:0};
  assert.equal(presentationPlan(a,b,action,{logs:[local,{...local}]},cards)[0].actions.length,2);
+});
+
+test("opponent slot mirror preserves logical indices and empty slots",()=>{
+ for(let count=1;count<=5;count++){
+  const own=Array.from({length:count},(_,i)=>boardSlotIndex("board",count,i));
+  assert.deepEqual(Array.from({length:count},(_,i)=>boardSlotIndex("enemy",count,i)),own.map(i=>4-i));
+ }
+ assert.deepEqual(Array.from({length:5},(_,i)=>boardSlotIndex("enemy",5,i)),[4,3,2,1,0]);
+ assert.equal(boardSlotIndex("enemy",2,2),null);
+});
+test("effect scene uses source rather than target",()=>{
+ const logs=[{seq:2,seat:1,eventType:"EffectTriggered",sourceCardId:2,cardId:1,description:"龙娘の効果が発動"},{seq:2,seat:1,moveKind:"AttackLeader",cardId:2,description:"action"}];
+ assert.deepEqual(presentationPlan(a,b,null,{logs},cards)[0].actions.map(x=>[x.kind,x.id]),[["skill","2"],["attack","2"]]);
 });

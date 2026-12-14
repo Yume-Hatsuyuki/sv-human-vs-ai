@@ -149,3 +149,24 @@ test("voice cap retires oldest channel and reset cancels pending playback",async
   assert.equal(clips.length,count);assert.equal(vp.active.size,0);
  }finally{vp.reset();}
 });
+
+test("actual 10854120 effect asset resolves from an explicit activation event",async()=>{
+ const j=JSON.parse(await readFile(new URL("./public/voices.json",import.meta.url),"utf8"));
+ const before=state(1,p([card(10854120,true)]),p([card(3)]));
+ const after=state(2,p([card(10854120,true)]),p([card(3)]));
+ const ev=transitionVoiceEvents(before,after,null,[{seq:2,seat:0,eventType:"EffectTriggered",sourceCardId:10854120,cardId:3,description:"効果が発動"}],cat);
+ assert.equal(ev.length,1);assert.equal(ev[0].slot,"skill");assert.equal(ev[0].id,"10854120");
+ assert.equal(resolveCardVoice(j,ev[0]).url,baseUrl+"10854120/skill.mp3");
+ assert.equal(resolveCardVoice(j,{id:"10854120",slot:"act"}).url,baseUrl+"10854120/skill.mp3");
+ assert.deepEqual(transitionVoiceEvents(before,after,null,[{seq:2,seat:0,cardId:10854120,description:"攻撃力+1"}],cat),[]);
+});
+test("explicit effect supersedes same-card activation fallback",()=>{
+ const events=transitionVoiceEvents(a,b,{actionType:"move",moveKind:"Act",index:0},[{seq:2,seat:0,cardId:1,description:"测试角色の効果が発動"}],cat);
+ assert.deepEqual(events.filter(e=>e.id==="1").map(e=>e.slot),["skill"]);
+});
+test("specific act and evolved skill slots are preferred",()=>{
+ const j=structuredClone(index);
+ j.cards[1].base.skill=["1/skill.mp3"];j.cards[1].base.evo_skill=["1/evo_skill.mp3"];j.cards[1].base.act=["1/act.mp3"];
+ assert.equal(resolveCardVoice(j,{id:1,slot:"act"}).slot,"act");
+ assert.equal(resolveCardVoice(j,{id:1,slot:"skill",evolved:true}).slot,"evo_skill");
+});

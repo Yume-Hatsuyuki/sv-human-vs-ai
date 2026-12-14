@@ -1,9 +1,15 @@
-import {historyNameIndex,visualLog} from "./core.js";
+import {historyNameIndex,visualLog,effectLogSource} from "./core.js";
 const idOf=c=>c?.card?.cardId??c?.cardId;
 const player=(s,seat)=>seat===0?s?.battle?.first:s?.battle?.second;
 const validSeat=s=>s!=null&&[0,1].includes(Number(s));
 const num=x=>x!=null&&x!==""&&Number.isFinite(Number(x))?Number(x):null;
 const same=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
+// Visual slot projection, never an Arena action index.
+export function boardSlotIndex(zone,count,index){
+ if(!Number.isInteger(count)||count<1||count>5||!Number.isInteger(index)||index<0||index>=count)return null;
+ const slot=Math.floor((5-count)/2)+index;
+ return zone==="enemy"?4-slot:slot;
+}
 const moves={Play:"play",PlayEnhanced:"play",PlayAsAccelerate:"play",PlayAsAmulet:"play",Attack:"attack",AttackLeader:"attack",Evolve:"evolve",SuperEvolve:"super_evolve",Act:"act",Fuse:"fuse"};
 function uniqueIndex(list,id){
  if(id==null||!Array.isArray(list))return null;
@@ -23,7 +29,9 @@ function logStep(l,cards,index){
  if(!validSeat(l?.seat))return null;
  const d=String(l.description??"").trim();let kind;
  const move=String(l.moveKind??"").toLowerCase();
- if(move==="superevolve")kind="super_evolve";
+ const effectSource=effectLogSource(l,cards,index);
+ if(effectSource!=null)kind="skill";
+ else if(move==="superevolve")kind="super_evolve";
  else if(move==="evolve")kind="evolve";
  else if(/(?:を|が)超進化|超进化(?:$|[ （(。！!])|超進化した/.test(d))kind="super_evolve";
  else if(/(?:を|が)進化|进化(?:$|[ （(。！!])|進化した/.test(d))kind="evolve";
@@ -34,7 +42,7 @@ function logStep(l,cards,index){
  else if(/を召喚|召唤(?:$|[ （(。！!])/.test(d))kind="summon";
  else if(/ターン終了|结束回合|回合结束/.test(d))kind="turn";
  else return null;
- const v=visualLog(l,cards,index),id=l.cardId??v.ids[0]??null;
+ const v=visualLog(l,cards,index),id=kind==="skill"?effectSource:l.cardId??v.ids[0]??null;
  const targetLeader=kind==="attack"&&(l.moveKind==="AttackLeader"||/リーダー|主战者/.test(d)&&v.ids.length<=1);
  const targetId=kind==="attack"&&!targetLeader?(l.targetCardId??(v.ids.length===2?v.ids.find(x=>!same(x,id)):null)):null;
  return {kind,seat:Number(l.seat),id:id==null?null:String(id),sourceIndex:null,sourceZone:kind==="play"||kind==="fuse"?"hand":"board",targetLeader,targetIndex:null,targetId,label:v.text,confirmed:false};
