@@ -337,22 +337,34 @@ export function clockStart(state,previous,now,submittedAt=null){
 // visible candidate set. Leave conditional/multi-stage/ambiguous effects to
 // the compatibility panel. Board order is the engine's public board array.
 // Normal target stages with <=1 eligible candidate consume no API ordinal.
-export function choiceStagePayload(stages,selected){
+export function choiceStageView(stages,selected){
+ const used=new Set();let ready=true;
+ return stages.map((stage,i)=>{
+   const targets=stage.distinct?stage.targets.filter(t=>!used.has(t.index)):stage.targets;
+   const auto=targets.length<=1;
+   const chosen=auto?targets[0]:targets.find(t=>t.index===selected[i]);
+   const active=ready;
+   if(chosen&&stage.distinct)used.add(chosen.index);
+   if(!auto&&!chosen)ready=false;
+   return {...stage,targets,auto,chosen,active};
+ });
+}
+export function choiceStagePayload(stages,selected,combinations=null){
  if(!Array.isArray(stages)||!Array.isArray(selected))return null;
- const out=[];
- for(let i=0;i<stages.length;i++){
-   const targets=stages[i].targets;
-   if(targets.length<=1)continue;
-   const ordinal=targets.findIndex(t=>t.index===selected[i]);
-   if(ordinal<0)return null;
-   out.push(ordinal);
+ const view=choiceStageView(stages,selected);
+ if(view.some(s=>!s.auto&&!s.chosen))return null;
+ if(combinations){
+   const original=stages[0].targets;
+   const picks=view.map(s=>original.findIndex(t=>t.index===s.chosen?.index));
+   const ordinal=modeCombinationOrdinal({count:stages.length,combinations},picks);
+   return ordinal==null?null:[ordinal];
  }
- return out;
+ return view.filter(s=>!s.auto).map(s=>s.targets.indexOf(s.chosen));
 }
 // Only map deterministic visible target sets. The API reveals the first
 // candidate list, not the subsequent choice tree. No speculative draws or
 // conditional/random branches are executed here.
-export function sequentialChoicePlan(action,card,me,other){
+export function sequentialChoicePlan(action,card,me,other,catalogue={}){
  if(action?.actionType!=="move"||!card||!["Play","Evolve","SuperEvolve","Act"].includes(action.moveKind))return null;
  const kind=action.moveKind,lines=String((kind==="Evolve"||kind==="SuperEvolve"?card[7]||card[4]:card[4])||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
  const tagged=tag=>lines.filter(l=>l.startsWith("【"+tag+"】")).map(l=>l.slice(tag.length+2));
@@ -370,15 +382,34 @@ export function sequentialChoicePlan(action,card,me,other){
  if(effects.length!==1)return null;
  if(effects[0]==="发动与【入场曲】相同的能力。")effects=tagged("入场曲");
  if(effects.length!==1)return null;
- const effect=effects[0];
- const hand=/^选择自己的1张手牌[，,]/.exec(effect);
+ // A summon-only prefix does not itself choose or move hand cards.
+ const effect=effects[0].replace(/^(?:召唤\d+个『[^』]+』。)+/,"");
+ const hand=/^选择自己的(?:(\d+)张手牌|手牌中的(\d+)张(法术|随从|护符))[，,]/.exec(effect);
  if(!hand||!Array.isArray(me?.hand))return null;
  const play=kind==="Play";
  if(play&&(!Number.isInteger(Number(action.index))||!me.hand[Number(action.index)]))return null;
- const handTargets=me.hand.map((c,index)=>({index,cardId:c.card?.cardId??c.cardId})).filter(t=>!play||t.index!==Number(action.index));
+ let handTargets=me.hand.map((c,index)=>({index,cardId:c.card?.cardId??c.cardId})).filter(t=>!play||t.index!==Number(action.index));
  if(handTargets.some(t=>t.cardId==null))return null;
+ if(hand[3]){
+   const wanted={"法术":"spell","随从":"follower","护符":"amulet"}[hand[3]];
+   if(handTargets.some(t=>!catalogue[t.cardId]||!catalogueKind(t.cardId,catalogue[t.cardId])))return null;
+   handTargets=handTargets.filter(t=>catalogueKind(t.cardId,catalogue[t.cardId])===wanted);
+ }
+ const count=Number(hand[1]||hand[2]),choices=action.choices;
+ const contiguous=Array.isArray(choices)&&choices.every((v,i)=>String(v)===String(i));
  const stages=[{zone:"hand",label:"选择自己的手牌",targets:handTargets}];
  const tail=effect.slice(hand[0].length);
+ // For multi-discard, a complete first candidate list indicates sequential
+ // selection; a distinct C(n,k) size indicates a packed combination.
+ // If the two sizes coincide, keep the raw path rather than guess.
+ if(count>1){
+   if(count>3||handTargets.length<count||!/^舍弃这些手牌。/.test(tail)||/选择(?:自己的|对手的|战场上|\d+[个张])|【模式】|进化|融合|启动|亡者召还/.test(tail.slice("舍弃这些手牌。".length))||!contiguous)return null;
+   const combinations=modeCombinations(handTargets.length,count);
+   const sequential=choices.length===handTargets.length,packed=combinations?.length===choices.length;
+   if(sequential===packed)return null;
+   return {stages:Array.from({length:count},(_,i)=>({zone:"hand",label:"选择第 "+(i+1)+" 张要舍弃的手牌",targets:handTargets,distinct:true})),...(packed?{combinations}:{}),inferred:true};
+ }
+ if(count!==1)return null;
  // An exact two-stage discard/destroy spell (e.g. 赤流).
  if(/^舍弃该手牌。选择对手的战场上的1个随从[，,]破坏该随从。$/.test(tail)){
   if(!Array.isArray(other?.board))return null;
@@ -388,13 +419,13 @@ export function sequentialChoicePlan(action,card,me,other){
   stages[0].label="选择要舍弃的手牌";
   stages.push({zone:"enemy",label:"选择要破坏的敌方随从",targets:enemy.map(({c,index})=>({index,cardId:c.card?.cardId??c.cardId}))});
  }else {
+  if(tail.startsWith("舍弃该手牌。"))stages[0].label="选择要舍弃的"+(hand[3]||"手牌");
   // One plain hand choice: later automatic effects may run on the server,
   // but another explicit choice, mode, conditional evolution or trigger is not mapped.
   if(!/^(?:舍弃该手牌|使其返回牌组|使其费用-\d+)[。]/.test(tail)||/选择(?:自己的|对手的|战场上|\d+[个张])|【模式】|进化|融合|启动|亡者召还/.test(tail))return null;
  }
  if(stages.some(s=>s.targets.some(t=>t.cardId==null)))return null;
- const first=stages.find(s=>s.targets.length>1),choices=action.choices;
- const contiguous=Array.isArray(choices)&&choices.every((v,i)=>String(v)===String(i));
+ const first=stages.find(s=>s.targets.length>1);
  // Some responses describe an auto-resolved first stage; do not require an
  // extra zero. Where a manual first stage is exposed, validate its size.
  if(first===stages[0]&&(!contiguous||choices.length!==first.targets.length))return null;

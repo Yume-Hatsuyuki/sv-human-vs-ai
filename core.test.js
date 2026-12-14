@@ -689,3 +689,29 @@ test("sequential discard and destroy uses relative indices and skips auto stages
  const single=["普通舍弃",1,0,0,"选择自己的1张手牌，舍弃该手牌。抽取2张卡牌。"];
  assert.deepEqual(choiceStagePayload(sequentialChoicePlan(a,single,me,other).stages,[2]),[1]);
 });
+
+test("discard targets include spell-only and repeated hand selection with shrinking candidate indices",async()=>{
+ const {sequentialChoicePlan,choiceStagePayload,choiceStageView}=await import("./public/core.js");
+ const hand=id=>({card:{cardId:id}}),ids=[10521310,10641310,10644110,10942310,10531310,10641110,10642110,10844120];
+ const me={hand:ids.map(hand)},other={board:[]};
+ const restricted=["丽金花的挥霍",2,0,0,"选择自己的手牌中的1张法术，舍弃该手牌。发动2次「对对手的战场上的随机1个随从造成3点伤害」。"];
+ const catalogue=Object.fromEntries(ids.map(id=>[id,["x",2, String(id)[5]==="1"?1:0,String(id)[5]==="1"?1:0]]));
+ const a={actionType:"move",moveKind:"Play",index:0,choices:[0,1,2]};
+ const p=sequentialChoicePlan(a,restricted,me,other,catalogue);
+ assert.deepEqual(p.stages[0].targets.map(t=>t.index),[1,3,4]);
+ assert.deepEqual(choiceStagePayload(p.stages,[3]),[1]);
+ const multi=["颚口之别",3,0,0,"选择自己的2张手牌，舍弃这些手牌。对对手的战场上的随机1个随从和对手的主战者造成3点伤害。"];
+ const move={...a,index:3,choices:[0,1,2,3,4,5,6]};
+ const plan=sequentialChoicePlan(move,multi,me,other);
+ assert.equal(plan.stages.length,2);
+ assert.equal(choiceStagePayload(plan.stages,[1]),null);
+ assert.deepEqual(choiceStageView(plan.stages,[1])[1].targets.map(t=>t.index),[0,2,4,5,6,7]);
+ assert.deepEqual(choiceStagePayload(plan.stages,[1,5]),[1,3]);
+ assert.equal(choiceStagePayload(plan.stages,[1,1]),null);
+ const packed=sequentialChoicePlan({...move,choices:Array.from({length:21},(_,i)=>i)},multi,me,other);
+ assert.deepEqual(choiceStagePayload(packed.stages,[2,0],packed.combinations),[1]);
+ const ambiguous=sequentialChoicePlan({...move,index:0,choices:[0,1,2]},multi,{hand:me.hand.slice(0,4)},other);
+ assert.equal(ambiguous,null);
+ const fan=["乙姬的宝扇",1,0,0,"费用3【启动】召唤1个『乙姬近卫队』。选择自己的1张手牌，舍弃该手牌。"];
+ assert.equal(sequentialChoicePlan({...a,moveKind:"Act",choices:[0,1,2,3,4,5,6,7]},fan,me,other).stages[0].targets.length,8);
+});

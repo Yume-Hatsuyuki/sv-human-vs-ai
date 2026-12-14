@@ -1,4 +1,4 @@
-import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -2040,7 +2040,7 @@ function choicePanel(a,forceRaw=false){
   const id=a.cardId??(a.moveKind.startsWith("Play")?me.hand:me.board)?.[Number(a.index)]?.card?.cardId;
   const name=cards[id]?.[0]||a.cardName||"卡牌能力", card=cards[id];
   const choices=Array.isArray(a.choices)?a.choices:[];
-  const sequence=forceRaw?null:sequentialChoicePlan(a,card,me,other);
+  const sequence=forceRaw?null:sequentialChoicePlan(a,card,me,other,cards);
   const mode=forceRaw||sequence?null:modeChoicePlan(a,card);
   const summary='<div class="choice-card-summary">'+historyArt(id,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve")+'<div><strong>'+esc(name)+'</strong><div class="ability-copy">'+esc(abilityText(card,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve"))+'</div></div></div>';
   const options=sequence?'<div id="choice-stages"></div>':mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
@@ -2060,14 +2060,14 @@ function displayChoiceSelection(){
  const c=activeChoiceContext(),input=$("#choices"),label=$("#choice-selected");
  if(!c||!input||!label)return;
  if(c.sequence){
-   const stages=c.sequence.stages,selected=c.selectedStages,payload=choiceStagePayload(stages,selected);
+   const stages=c.sequence.stages,selected=c.selectedStages,payload=choiceStagePayload(stages,selected,c.sequence.combinations);
+   const view=choiceStageView(stages,selected);
    const root=$("#choice-stages");
    if(root){
-    const active=stages.findIndex((s,i)=>s.targets.length>1&&!s.targets.some(t=>t.index===selected[i]));
-    root.innerHTML=stages.map((s,i)=>{
-     const auto=s.targets.length<=1;
+    root.innerHTML=view.map((s,i)=>{
+     const auto=s.auto&&s.active;
      const targets=s.targets.map(t=>{
-      const chosen=auto||selected[i]===t.index,disabled=auto||active>=0&&i>active;
+      const chosen=s.active&&s.chosen?.index===t.index,disabled=s.auto||!s.active;
       const html=historyArt(t.cardId,false)+'<span>'+esc(cards[t.cardId]?.[0]||String(t.cardId))+'</span>';
       return '<button type="button" data-id="stage-pick:'+i+':'+t.index+'" class="stage-target'+(chosen?' mode-selected':'')+'" aria-pressed="'+chosen+'"'+(disabled?' disabled':'')+'>'+html+'</button>';
      }).join("");
@@ -2535,7 +2535,7 @@ async function click(id) {
       const evolve=["Evolve","SuperEvolve"].includes(a.moveKind);
       const confirm=evolve&&setting("evolve-confirm")||a.moveKind==="Act"&&setting("act-confirm")||a.moveKind.startsWith("Play")&&setting("fuse-confirm")&&valid("hand",Number(a.index)).some(x=>x.moveKind==="Fuse");
       if(n!=="confirmed"&&confirm)return confirmBattle(verbs[a.moveKind]||"确认操作",'<div class="choice-card-summary">'+historyArt(id,false)+'<div><strong>'+esc(cards[id]?.[0]||a.cardName||"卡牌")+'</strong><p>'+esc(a.moveKind.startsWith("Play")?"此卡仍有可用融合操作，确定直接使用吗？":"确定"+(verbs[a.moveKind]||"发动能力")+"吗？")+'</p></div></div>',a);
-      if(sequentialChoicePlan(a,cards[id],me,other))return choicePanel(a);
+      if(sequentialChoicePlan(a,cards[id],me,other,cards))return choicePanel(a);
       const plan=directChoicePlan(a,cards[id],me,other);
       if(plan&&!plan.explicit){
         if(plan.targets.length===1)return send(a,[]);
@@ -2551,9 +2551,10 @@ async function click(id) {
       const c=activeChoiceContext();if(c?.sequence)return choicePanel(c.action,true);return;
     }
     case "stage-pick": {
-      const c=activeChoiceContext(),i=Number(v),index=Number(n),s=c?.sequence?.stages[i];
-      if(!s||s.targets.length<=1||!s.targets.some(t=>t.index===index))return;
-      if(c.sequence.stages.slice(0,i).some((p,j)=>p.targets.length>1&&!p.targets.some(t=>t.index===c.selectedStages[j])))return;
+      const c=activeChoiceContext(),i=Number(v),index=Number(n);
+      if(!c?.sequence)return;
+      const s=choiceStageView(c.sequence.stages,c.selectedStages)[i];
+      if(!s||!s.active||s.auto||!s.targets.some(t=>t.index===index))return;
       c.selectedStages=c.selectedStages.slice(0,i);
       c.selectedStages[i]=index;
       displayChoiceSelection();return;
@@ -2584,7 +2585,7 @@ async function click(id) {
       const context=activeChoiceContext(),a=actions[v], picks=raw?raw.split(/[,， ]+/).map(Number):[];
       if(!context||a!==context.action)return;
       if(context.sequence){
-        const encoded=choiceStagePayload(context.sequence.stages,context.selectedStages);
+        const encoded=choiceStagePayload(context.sequence.stages,context.selectedStages,context.sequence.combinations);
         if(encoded==null)throw Error("请完成全部目标选择");
         return send(a,encoded);
       }
