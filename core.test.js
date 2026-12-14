@@ -715,3 +715,21 @@ test("discard targets include spell-only and repeated hand selection with shrink
  const fan=["乙姬的宝扇",1,0,0,"费用3【启动】召唤1个『乙姬近卫队』。选择自己的1张手牌，舍弃该手牌。"];
  assert.equal(sequentialChoicePlan({...a,moveKind:"Act",choices:[0,1,2,3,4,5,6,7]},fan,me,other).stages[0].targets.length,8);
 });
+
+test("10844120 captured state: eight remaining cards, seven first ordinals for two discards",async()=>{
+ const {sequentialChoicePlan,choiceStageView,choiceStagePayload}=await import("./public/core.js");
+ const ids=[10744110,90001210,90001210,11044110,11044110,10943110,10504110,10504110,10844120];
+ const me={hand:ids.map(cardId=>({card:{cardId,form:"base"}}))};
+ const card=["金银绚烂·璐米欧儿&雅尔贞特",8,6,6,"【入场曲】选择自己的2张手牌，舍弃这些手牌。对对手的战场上的所有随从和对手的主战者造成4点伤害。\n【超进化时】抽取3张卡牌。"];
+ const a={actionType:"move",moveKind:"Play",index:8,cardId:10844120,choices:[0,1,2,3,4,5,6]};
+ const p=sequentialChoicePlan(a,card,me,{board:[]});
+ assert.equal(p.encoding,"ascending-suffix");
+ assert.deepEqual(choiceStageView(p.stages,[])[0].targets.map(t=>t.index),[0,1,2,3,4,5,6]);
+ assert.deepEqual(choiceStageView(p.stages,[1])[1].targets.map(t=>t.index),[2,3,4,5,6,7]);
+ assert.deepEqual(choiceStagePayload(p.stages,[1,2]),[1,0]);
+ assert.deepEqual(choiceStagePayload(p.stages,[0,7]),[0,6]);
+ assert.deepEqual(choiceStagePayload(p.stages,[6]),[6]);
+ assert.equal(choiceStagePayload(p.stages,[1,0]),null);
+ assert.equal(choiceStagePayload(p.stages,[]),null);
+ assert.equal(choiceStagePayload(p.stages,[1]),null);
+});

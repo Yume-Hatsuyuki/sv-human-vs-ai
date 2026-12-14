@@ -2046,7 +2046,7 @@ function choicePanel(a,forceRaw=false){
   const options=sequence?'<div id="choice-stages"></div>':mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
     choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"第 "+(i+1)+" 项")).join("")+'</div>':"";
   panel(verbs[a.moveKind]||"使用能力",summary+
-    '<p class="choice-help">'+(sequence?"按顺序选择目标；唯一目标由服务器自动确定。":mode?(mode.combinations?"请选择 "+mode.count+" 项不同的能力，结算顺序以卡面为准。":mode.simple?"请选择要发动的能力。":"请选择第一项能力；若还有后续目标或多段选择，请使用高级选择。"):choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
+    '<p class="choice-help">'+(sequence?(sequence.encoding==="ascending-suffix"?"请从左到右选择要舍弃的手牌。候选范围符合顺序组合编码（尚未实战验证），如有疑问可使用兼容选择。":"按顺序选择目标；唯一目标由服务器自动确定。"):mode?(mode.combinations?"请选择 "+mode.count+" 项不同的能力，结算顺序以卡面为准。":mode.simple?"请选择要发动的能力。":"请选择第一项能力；若还有后续目标或多段选择，请使用高级选择。"):choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
     options+'<div id="choice-selected" class="choice-selected" aria-live="polite">尚未选择</div>'+
     (mode?.combinations||sequence?'<input id="choices" type="hidden">':'<details '+(!mode&&(choices.length||forceRaw)?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>')+
     '<div class="choice-footer">'+(sequence?btn("stage-raw","兼容选择"):"")+btn("choice-clear","清空选择")+btn("submit:"+v,"确认操作","primary")+'</div>');
@@ -2075,7 +2075,7 @@ function displayChoiceSelection(){
     }).join("");
    }
    input.value=payload==null?"":payload.join(",");
-   label.textContent=payload==null?"请选择剩余目标":"目标已确认";
+   label.textContent=payload==null?"请选择剩余目标":c.sequence.encoding==="ascending-suffix"?"目标已选择 · 接口序号 ["+payload.join(", ")+"]（推断）":"目标已确认";
    const submit=modal.querySelector('[data-id^="submit:"]');if(submit)submit.disabled=payload==null;
    return;
  }

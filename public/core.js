@@ -338,21 +338,29 @@ export function clockStart(state,previous,now,submittedAt=null){
 // the compatibility panel. Board order is the engine's public board array.
 // Normal target stages with <=1 eligible candidate consume no API ordinal.
 export function choiceStageView(stages,selected){
- const used=new Set();let ready=true;
+ const used=new Set();let ready=true,lastIndex=-1;
  return stages.map((stage,i)=>{
-   const targets=stage.distinct?stage.targets.filter(t=>!used.has(t.index)):stage.targets;
+   let targets=stage.distinct?stage.targets.filter(t=>!used.has(t.index)):stage.targets;
+   if(stage.ascending){
+     targets=targets.filter(t=>t.index>lastIndex);
+     const reserved=stages.length-i-1;
+     if(reserved)targets=targets.slice(0,Math.max(0,targets.length-reserved));
+   }
    const auto=targets.length<=1;
    const chosen=auto?targets[0]:targets.find(t=>t.index===selected[i]);
    const active=ready;
-   if(chosen&&stage.distinct)used.add(chosen.index);
-   if(!auto&&!chosen)ready=false;
+   if(chosen&&ready){
+     if(stage.distinct)used.add(chosen.index);
+     if(stage.ascending)lastIndex=chosen.index;
+   }
+   if(!auto&&!chosen||stage.ascending&&!chosen)ready=false;
    return {...stage,targets,auto,chosen,active};
  });
 }
 export function choiceStagePayload(stages,selected,combinations=null){
  if(!Array.isArray(stages)||!Array.isArray(selected))return null;
  const view=choiceStageView(stages,selected);
- if(view.some(s=>!s.auto&&!s.chosen))return null;
+ if(view.some(s=>!s.active||(!s.auto||s.ascending)&&!s.chosen))return null;
  if(combinations){
    const original=stages[0].targets;
    const picks=view.map(s=>original.findIndex(t=>t.index===s.chosen?.index));
@@ -399,15 +407,18 @@ export function sequentialChoicePlan(action,card,me,other,catalogue={}){
  const contiguous=Array.isArray(choices)&&choices.every((v,i)=>String(v)===String(i));
  const stages=[{zone:"hand",label:"选择自己的手牌",targets:handTargets}];
  const tail=effect.slice(hand[0].length);
- // For multi-discard, a complete first candidate list indicates sequential
- // selection; a distinct C(n,k) size indicates a packed combination.
- // If the two sizes coincide, keep the raw path rather than guess.
+ // Multi-discard can expose N, C(N,K), or N-K+1 first candidates.
+ // The latter matches an ascending enumeration of distinct selections
+ // (observed 10844120 with 8 post-play cards, 2 discards, choices 0..6).
+ // The suffix encoding is inferred, not yet confirmed by a successful POST.
+ // Keep overlapping cardinalities in the raw path rather than guess.
  if(count>1){
    if(count>3||handTargets.length<count||!/^舍弃这些手牌。/.test(tail)||/选择(?:自己的|对手的|战场上|\d+[个张])|【模式】|进化|融合|启动|亡者召还/.test(tail.slice("舍弃这些手牌。".length))||!contiguous)return null;
    const combinations=modeCombinations(handTargets.length,count);
    const sequential=choices.length===handTargets.length,packed=combinations?.length===choices.length;
-   if(sequential===packed)return null;
-   return {stages:Array.from({length:count},(_,i)=>({zone:"hand",label:"选择第 "+(i+1)+" 张要舍弃的手牌",targets:handTargets,distinct:true})),...(packed?{combinations}:{}),inferred:true};
+   const ascending=choices.length===handTargets.length-count+1;
+   if([sequential,packed,ascending].filter(Boolean).length!==1)return null;
+   return {stages:Array.from({length:count},(_,i)=>({zone:"hand",label:"选择第 "+(i+1)+" 张要舍弃的手牌",targets:handTargets,distinct:true,...(ascending?{ascending:true}:{})})),...(packed?{combinations}:{}),...(ascending?{encoding:"ascending-suffix"}:{}),inferred:true};
  }
  if(count!==1)return null;
  // An exact two-stage discard/destroy spell (e.g. 赤流).
