@@ -63,10 +63,12 @@ export default {
         method,
         headers: upstream,
         body,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(15000),
         cache: "no-store",
       });
+      if (res.status >= 300 && res.status < 400)
+        return fail(502, "已拒绝 Arena 重定向");
       const data = await res.json();
       return new Response(
         JSON.stringify(data, (k, v) => (k === "apiKey" ? undefined : v)),

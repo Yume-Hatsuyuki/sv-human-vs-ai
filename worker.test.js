@@ -42,11 +42,20 @@ test("forwards only selected headers, drops returned credentials and prevents ca
   assert.equal(url, "https://api.sv-ai-arena.dev" + action);
   assert.deepEqual(options.headers, headers);
   assert.equal(new TextDecoder().decode(options.body), body);
-  assert.equal(options.redirect, "error");
+  assert.equal(options.redirect, "manual");
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.deepEqual(await res.json(), { agent: { name: "test" } });
   assert.equal(
     (await call("POST", action, headers, "x".repeat(16385))).status,
     413,
   );
+});
+test("reject redirects without forwarding credentials to a new endpoint", async (t) => {
+  const stub = t.mock.method(globalThis, "fetch", async () =>
+    Response.redirect("https://example.org/"),
+  );
+  const result = await call("GET", path, { "X-Api-Key": "sva_user_demo" });
+  assert.equal(result.status, 502);
+  assert.equal(result.headers.get("location"), null);
+  assert.equal(stub.mock.calls.length, 1);
 });
