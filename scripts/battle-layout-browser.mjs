@@ -105,18 +105,18 @@ try{
    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
    await page.waitForFunction(n=>document.querySelectorAll(".row.hand .tile").length===n,count-1);
    await cdp.detach();
-   await page.locator('[data-id="menu"]').click();
-   await page.locator('dialog [data-id="demo"]').click();
+   await page.locator('.reference-board [data-id="menu"]').click();
+   await page.locator('dialog[open] [data-id="demo"]').click();
   }
   if(width<=900&&height>width){
-   await page.locator('[data-id="fixture-panel"]').click();
+   await page.locator('.reference-board .top-left [data-id="fixture-panel"]').click();
    const state=JSON.parse(await page.locator("#fixture-json").inputValue());
    state.gameId="portrait-fixture";state.seq=1;state.legalActions=[{actionType:"end_turn"}];
    const me=state.battle.second;
    me.hand=[...me.hand,...me.hand].slice(0,9);me.handCount=9;
    for(const p of [state.battle.first,state.battle.second])p.board=Array.from({length:5},(_,i)=>p.board[i%p.board.length]);
    await page.locator("#fixture-json").fill(JSON.stringify(state));
-   await page.locator('[data-id="fixture-load"]').click();
+   await page.locator('dialog[open] [data-id="fixture-load"]').click();
    await page.locator(".row.hand .tile").nth(8).waitFor();
    const geometry=await page.evaluate(()=>{
     const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};
@@ -132,11 +132,11 @@ try{
    await page.locator('[data-id="card:hand:0"]').click();
    await page.locator('[data-id="inspect-expand"]').click();
    await page.locator("dialog[open] .detail").waitFor();
-   await page.locator('dialog [data-id="close"]').first().click();
+   await page.locator('dialog[open] [data-id="close"]').first().click();
   }
-  await page.locator('[data-id="menu"]').click();
-  await page.locator('dialog [data-id="home"]').click();
-  await page.locator('[data-id="replay-list"]').click();
+  await page.locator('.reference-board [data-id="menu"]').click();
+  await page.locator('dialog[open] [data-id="home"]').click();
+  await page.locator('main [data-id="replay-list"]').click();
   await page.locator('[data-id="replay-open:0"]').click();
   await page.locator("#opponent-turn-log .history-strip").first().waitFor();
   assert.equal(await page.locator("#opponent-turn-log .history-strip").count(),31);
