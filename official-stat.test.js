@@ -37,7 +37,7 @@ test("SVG emits only changed areas with scoped gradients, multi-digit fitting",(
 });
 
 test("single stat glyphs use larger fixed-width proportions and thinner strokes",()=>{
- for(const [kind,size,width,y] of [["cost",91,50,125],["attack",87,49,652],["health",87,49,650]]){
+ for(const [kind,size,width,y] of [["cost",95,50,124],["attack",94,49,650],["health",94,49,648]]){
    const s=officialStatMarkup([{kind,value:4,overlay:true}],"test");
    assert.ok(s.includes('y="'+y+'" font-size="'+size+'" textLength="'+width+'"'));
    assert.match(s,/stroke-width="2\.5"/);
@@ -48,4 +48,13 @@ test("multi-digit stats retain their previous safe fit and baseline",()=>{
    const s=officialStatMarkup([{kind,value:12,overlay:true}],"test");
    assert.ok(s.includes('y="'+y+'" font-size="65" textLength="'+width+'"'));
  }
+});
+
+test("stat numeral styling uses regular lining figures rather than bold old-style figures",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const css=await readFile(new URL("./public/style.css",import.meta.url),"utf8");
+ const rule=css.match(/\.official-stat-overlay text\{([^}]+)\}/)?.[1]||"";
+ assert.match(rule,/font-family:"Times New Roman"/);
+ assert.match(rule,/font-weight:400/);
+ assert.match(rule,/font-variant-numeric:lining-nums tabular-nums/);
 });

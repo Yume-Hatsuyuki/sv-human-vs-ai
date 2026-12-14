@@ -1269,5 +1269,7 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 /* Pixel-aligned live numbers on the official complete card image.
    No WBArts assets, no new card frames, no overlay for unchanged stats. */
 .tile .official-stat-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible}
-.official-stat-overlay text{font-family:Georgia,"Times New Roman",serif;font-weight:700}
+/* Georgia's old-style 3/4/5/7/9 may descend below the baseline.
+   The official printed numerals use lining figures with lighter stems. */
+.official-stat-overlay text{font-family:"Times New Roman","Liberation Serif",serif;font-weight:400;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1}
 .hand-drag-ghost .official-stat-overlay{display:block}

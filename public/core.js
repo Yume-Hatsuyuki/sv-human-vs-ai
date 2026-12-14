@@ -982,9 +982,9 @@ export function officialStatPlan(card={},catalogue=[],zone="board"){
 // Reconstruct only the colored interior. Coordinates and vertical color stops
 // measured from official 530x687 CHS PNG samples; original outlines stay visible.
 const officialStatGeometry={
- cost:{path:"M63 47 Q90 47 103 71 Q114 90 107 113 Q97 139 63 141 Q32 139 20 115 Q12 93 22 70 Q35 47 63 47Z",x:63,y:125,top:45,bottom:145,colors:[[0,"#217432"],[.2,"#2d6e29"],[.4,"#579f46"],[.45,"#5ba548"],[.50,"#4a9f32"],[.65,"#53b22d"],[.85,"#4ea51d"],[1,"#50ca10"]],font:91,single:50,wide:66,wideY:118},
- attack:{path:"M68 568 L100 605 L103 610 L89 645 L88 649 L107 652 L103 658 L82 661 L81 667 L54 667 L53 661 L31 658 L28 652 L47 649 L46 645 L31 610 L36 605 Z",x:68,y:652,top:565,bottom:670,colors:[[0,"#0545b6"],[.25,"#0646b5"],[.43,"#1051b8"],[.52,"#175aba"],[.67,"#2268bc"],[.8,"#266bb7"],[1,"#2973be"]],font:87,single:49,wide:49,wideY:644},
- health:{path:"M465 574 Q482 576 499 584 L502 610 Q502 632 496 645 Q487 661 465 668 Q444 661 433 645 Q425 632 427 610 L429 584 Q447 576 465 574 Z",x:465,y:650,top:570,bottom:670,colors:[[0,"#823535"],[.25,"#913737"],[.4,"#aa3b3b"],[.5,"#b23c3c"],[.65,"#ba3e3d"],[.8,"#c43f3f"],[1,"#c63f3f"]],font:87,single:49,wide:65,wideY:642}
+ cost:{path:"M63 47 Q90 47 103 71 Q114 90 107 113 Q97 139 63 141 Q32 139 20 115 Q12 93 22 70 Q35 47 63 47Z",x:63,y:124,top:45,bottom:145,colors:[[0,"#217432"],[.2,"#2d6e29"],[.4,"#579f46"],[.45,"#5ba548"],[.50,"#4a9f32"],[.65,"#53b22d"],[.85,"#4ea51d"],[1,"#50ca10"]],font:95,single:50,wide:66,wideY:118},
+ attack:{path:"M68 568 L100 605 L103 610 L89 645 L88 649 L107 652 L103 658 L82 661 L81 667 L54 667 L53 661 L31 658 L28 652 L47 649 L46 645 L31 610 L36 605 Z",x:68,y:650,top:565,bottom:670,colors:[[0,"#0545b6"],[.25,"#0646b5"],[.43,"#1051b8"],[.52,"#175aba"],[.67,"#2268bc"],[.8,"#266bb7"],[1,"#2973be"]],font:94,single:49,wide:49,wideY:644},
+ health:{path:"M465 574 Q482 576 499 584 L502 610 Q502 632 496 645 Q487 661 465 668 Q444 661 433 645 Q425 632 427 610 L429 584 Q447 576 465 574 Z",x:465,y:648,top:570,bottom:670,colors:[[0,"#823535"],[.25,"#913737"],[.4,"#aa3b3b"],[.5,"#b23c3c"],[.65,"#ba3e3d"],[.8,"#c43f3f"],[1,"#c63f3f"]],font:94,single:49,wide:65,wideY:642}
 };
 export function officialStatMarkup(entries=[],scope="card"){
  const groups=entries.filter(s=>s.overlay&&Object.hasOwn(officialStatGeometry,s.kind)&&Number.isFinite(s.value));
