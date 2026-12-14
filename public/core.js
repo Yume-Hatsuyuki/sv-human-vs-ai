@@ -108,3 +108,25 @@ export function fixtureActionMatches(expected,actual,choices=[]) {
   const wanted=expected.returnIndices??expected.choices;
   return wanted==null||Array.isArray(wanted)&&wanted.length===choices.length&&wanted.every((v,i)=>String(v)===String(choices[i]));
 }
+
+ 
+// Adapt documented public snapshots without inventing legal moves.
+export function replayState(replay,index,seat=1) {
+  const frames=replay?.replayFrames, frame=frames?.[index];
+  if(replay?.status!=="finished" || !replay.handsRevealed || !frame || ![0,1].includes(seat))
+    throw Error("需要已结束且公开手牌的完整重播");
+  function player(p,hand,isSecond) {
+    if(!p||!Array.isArray(p.board)||!Array.isArray(hand))throw Error("重播局面缺少战场或手牌");
+    const card=c=>({...c,card:{cardId:c.cardId,form:"base"},name:c.name});
+    return {...p,isSecond,hand:hand.slice().sort((a,b)=>Number(a.index)-Number(b.index)).map(card),
+      board:p.board.slice().sort((a,b)=>Number(a.index)-Number(b.index)).map(c=>({...card(c),
+        maxDefense:c.maxDefense??c.defense,damage:c.defense==null?0:Number(c.maxDefense??c.defense)-Number(c.defense)})),
+      destroyedFollowers:(p.destroyedFollowerCardIds||[]).map(cardId=>({cardId,form:"base"})),
+      artifactKinds:(p.artifactKindCardIds||[]).map(cardId=>({cardId,form:"base"})),
+      publicSpent:null,playedOrigCostMask:null,crests:p.crests||[]};
+  }
+  const done=index===frames.length-1;
+  return {gameId:replay.gameId,seq:frame.seq,phase:frame.phase,status:done?"finished":"playing",yourSeat:seat,
+    isYourTurn:false,legalActions:[],battle:{first:player(frame.first,frame.firstHand,false),
+      second:player(frame.second,frame.secondHand,true),winner:done?replay.winnerSeat:null,isDraw:false,isBothLose:false}};
+}

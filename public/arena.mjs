@@ -45,19 +45,16 @@ createServer(async (req, res) => {
     );
     res.setHeader("Access-Control-Allow-Private-Network", "true");
     if (req.method === "OPTIONS") return finish(204);
-    if (!paths[req.method]?.test(req.url.slice(4)) || !req.headers["x-api-key"])
+    const publicRead=req.method==="GET" && (req.url==="/api/games?status=finished" || /^\/api\/games\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/spectate$/i.test(req.url));
+    if (!publicRead && (!paths[req.method]?.test(req.url.slice(4)) || !req.headers["x-api-key"]))
       return finish(400);
     let body = "";
     for await (const chunk of req) {
       body += chunk;
       if (body.length > 16384) return finish(413);
     }
-    const headers = {
-      "X-Api-Key": req.headers["x-api-key"],
-      "Content-Type": "application/json",
-    };
-    if (req.method !== "DELETE" && req.headers["x-agent-index"])
-      headers["X-Agent-Index"] = req.headers["x-agent-index"];
+    const headers = {"Content-Type":"application/json"};
+    if(!publicRead){headers["X-Api-Key"]=req.headers["x-api-key"];if(req.method!=="DELETE"&&req.headers["x-agent-index"])headers["X-Agent-Index"]=req.headers["x-agent-index"];}
     const response = await fetch("https://api.sv-ai-arena.dev" + req.url, {
       headers,
       method: req.method,

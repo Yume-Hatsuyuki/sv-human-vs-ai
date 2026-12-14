@@ -125,3 +125,10 @@ test("delete a single deck with user key only, retaining the empty 204 response"
   assert.equal(options.headers["X-Agent-Index"], undefined);
   assert.equal(options.body, undefined);
 });
+
+test("public history endpoints need no key and reject arbitrary queries",async()=>{
+ const h={"Access-Control-Request-Method":"GET"};
+ assert.equal((await call("OPTIONS","/api/games?status=finished",h)).status,204);
+ assert.equal((await call("OPTIONS","/api/games?status=playing",h)).status,404);
+ assert.equal((await call("OPTIONS","/api/games/12345678-1234-1234-1234-123456789abc/spectate",h)).status,204);
+});

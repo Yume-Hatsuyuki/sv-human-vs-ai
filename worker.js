@@ -68,16 +68,17 @@ export default {
       method === "OPTIONS"
         ? headers.get("Access-Control-Request-Method")
         : method;
-    if (url.search || !routes.get(verb)?.test(url.pathname))
+    const publicRead=verb==="GET" && ((url.pathname==="/api/games" && url.search==="?status=finished") || (/^\/api\/games\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/spectate$/i.test(url.pathname) && !url.search));
+    if (!publicRead && (url.search || !routes.get(verb)?.test(url.pathname)))
       return fail(404, "不支持此请求");
     if (method === "OPTIONS")
       return new Response(null, { headers: cors, status: 204 });
     const key = headers.get("X-Api-Key");
     const index = headers.get("X-Agent-Index");
-    if (!key?.startsWith("sva_user_"))
+    if (!publicRead && !key?.startsWith("sva_user_"))
       return fail(401, "请使用 Arena 用户密钥");
-    const upstream = { "Content-Type": "application/json", "X-Api-Key": key };
-    if (index && method !== "DELETE") upstream["X-Agent-Index"] = index;
+    const upstream = { "Content-Type": "application/json" };
+    if(!publicRead){upstream["X-Api-Key"]=key;if(index&&method!=="DELETE")upstream["X-Agent-Index"]=index;}
     let body;
     if (method === "POST" || method === "PUT") {
       if (!headers.get("Content-Type")?.startsWith("application/json"))
@@ -99,7 +100,7 @@ export default {
       body = buffer.slice(0, size);
     }
     try {
-      const res = await fetch("https://api.sv-ai-arena.dev" + url.pathname, {
+      const res = await fetch("https://api.sv-ai-arena.dev" + url.pathname + url.search, {
         method,
         headers: upstream,
         body,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -92,4 +92,18 @@ test("fixture patches retain base fields, replace arrays and match actions",()=>
   assert.equal(fixtureActionMatches(frames[0].action,{actionType:"end_turn"}),true);
   assert.equal(fixtureActionMatches({actionType:"move",moveKind:"Play",index:1},{actionType:"move",moveKind:"Play",index:0}),false);
   assert.throws(()=>loadFixture({battle:{first:{board:[{}]}}},base));
+});
+
+test("finished public replay converts observed fields and never creates legal actions",()=>{
+ const p={board:[{index:0,cardId:12,type:"follower",attack:3,defense:2,maxDefense:5}],destroyedFollowerCardIds:[14],artifactKindCardIds:[15],crests:[],canUseExtraPp:true};
+ const frame={seq:1,phase:"playing",first:p,second:p,firstHand:[{index:0,cardId:7,cost:1}],secondHand:[]};
+ const r={status:"finished",handsRevealed:true,gameId:"sample",winnerSeat:0,replayFrames:[frame,frame]};
+ const s=replayState(r,0,1);
+ assert.equal(s.battle.first.board[0].damage,3);
+ assert.equal(s.battle.first.hand[0].card.cardId,7);
+ assert.deepEqual(s.legalActions,[]);
+ assert.equal(s.isYourTurn,false);
+ assert.equal(s.status,"playing");
+ assert.equal(replayState(r,1,0).battle.winner,0);
+ assert.throws(()=>replayState({...r,handsRevealed:false},0));
 });

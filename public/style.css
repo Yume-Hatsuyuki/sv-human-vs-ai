@@ -720,3 +720,12 @@ em {
 .reference-board .fixture-open,.reference-board .fixture-nav button {padding:4px 6px;margin:0;font-size:clamp(10px,.9vw,14px);line-height:1.3}
 .fixture-nav {display:flex;gap:3px;flex-wrap:wrap}
 #fixture-json {font:12px/1.35 monospace;min-height:200px;max-height:48vh;resize:vertical;white-space:pre;overflow:auto}
+
+.replay-list {display:grid;gap:8px;max-height:55vh;overflow:auto}
+.replay-list>div {display:grid;gap:2px;border-bottom:1px solid #516673;padding-bottom:5px}
+.replay-list button {margin:0;text-align:left;overflow-wrap:anywhere}
+.replay-controls {width:100%;display:grid;gap:4px;justify-items:stretch;min-width:0}
+.replay-controls button {margin:0;padding:4px 2px;font-size:clamp(10px,.9vw,14px);line-height:1.25}
+.replay-steps {display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.replay-controls input {padding:0;margin:0;width:100%;min-width:0}
+.replay-controls small {text-align:center;font-size:clamp(10px,.8vw,14px)}
