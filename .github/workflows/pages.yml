@@ -2,14 +2,63 @@ name: Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      live_assets:
+        description: Verify real official card images (optional network check)
+        type: boolean
+        default: false
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency: pages
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
+  verify:
+    name: Test client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Unit and regression tests
+        run: npm test
+      - name: Syntax and build
+        run: |
+          node --check public/app.js
+          node --check public/voices.js
+          node --check public/battle-presentation.js
+          npm run build
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Battle layout
+        run: node scripts/battle-layout-browser.mjs
+      - name: Battle presentation
+        run: node scripts/battle-presentation-browser.mjs
+      - name: Official card stats
+        env:
+          LIVE_OFFICIAL_IMAGES: ${{ inputs.live_assets && '1' || '0' }}
+        run: node scripts/official-stat-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-qa-${{ github.run_attempt }}
+          path: qa-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
   publish:
+    name: Deploy Pages
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -19,7 +68,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci --ignore-scripts && npm test
+      - run: npm ci --ignore-scripts
       - name: Check Cloudflare configuration
         id: config
         env:
@@ -58,6 +107,19 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }}
           path: public
+      - name: Verify deployment artifact is visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq ".artifacts[] | select(.name == \"$ARTIFACT\" and .expired == false) | .id" | grep -q '[0-9]'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Deployment artifact is not visible; re-run failed jobs."
+          exit 1
       - id: deploy
         uses: actions/deploy-pages@v4
         with:

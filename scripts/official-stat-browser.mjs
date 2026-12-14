@@ -3,14 +3,34 @@ import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
+import {deflateSync} from "node:zlib";
 import { officialStatMarkup } from "../public/core.js";
 const base="https://shadowverse-wb.com/uploads/card_image/chs/card/";
 const normal="6a62a510ae2f4d45a956b01d49df5856",evo="1a73cef615274c9bb9daec17041f0aed",soldier="9544bd90ad764266bcb5ad834a753b80";
 const images=new Map();
-for(const hash of [normal,evo,soldier]){
- const response=await fetch(base+hash+".png",{signal:AbortSignal.timeout(25000)});
- assert.equal(response.status,200);
- images.set(base+hash+".png",Buffer.from(await response.arrayBuffer()));
+const live=process.env.LIVE_OFFICIAL_IMAGES==="1";
+// Correct-sized synthetic PNGs make normal browser regression deterministic.
+// Real image retrieval is available as an explicit manual check.
+function fixturePng(r,g,b){
+ const width=530,height=687,header=Buffer.alloc(13);
+ header.writeUInt32BE(width,0);header.writeUInt32BE(height,4);header[8]=8;header[9]=2;
+ const raw=Buffer.alloc((width*3+1)*height);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=y*(width*3+1)+1+x*3;raw[i]=r;raw[i+1]=g;raw[i+2]=b;}
+ function chunk(name,data){
+  const type=Buffer.from(name),payload=Buffer.concat([type,data]),length=Buffer.alloc(4),crc=Buffer.alloc(4);
+  let c=0xffffffff;
+  for(const byte of payload){c^=byte;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);}
+  length.writeUInt32BE(data.length);crc.writeUInt32BE((c^0xffffffff)>>>0);
+  return Buffer.concat([length,payload,crc]);
+ }
+ return Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),chunk("IHDR",header),chunk("IDAT",deflateSync(raw)),chunk("IEND",Buffer.alloc(0))]);
+}
+for(const [i,hash] of [normal,evo,soldier].entries()){
+ if(live){
+  const response=await fetch(base+hash+".png",{signal:AbortSignal.timeout(25000)});
+  assert.equal(response.status,200);
+  images.set(base+hash+".png",Buffer.from(await response.arrayBuffer()));
+ }else images.set(base+hash+".png",fixturePng(60+i*35,90,130));
 }
 const cards={10201110:["双刀哥布林",1,1,1,"",normal,evo],10621110:["勇烈的士兵",2,2,2,"",soldier]};
 const server=createServer(async(req,res)=>{
@@ -79,5 +99,5 @@ try{
  },{url:base+soldier+".png",markup:officialStatMarkup([{kind:"cost",value:10,tone:"stat-down",overlay:true},{kind:"attack",value:5,tone:"stat-up",overlay:true},{kind:"health",value:1,tone:"stat-damaged",overlay:true}],"sample")});
  await page.locator("#sample img").evaluate(i=>i.decode());
  await page.locator("#sample").screenshot({path:"qa-artifacts/official-stat-fullsize.png"});
- console.log("Browser: real official PNGs, unchanged stats, damage, evolution, multi-digit, matching bounds and SVG rendering passed.");
+ console.log("Browser: "+(live?"real official PNGs":"synthetic 530x687 PNG fixtures")+", unchanged stats, damage, evolution, multi-digit, matching bounds and SVG rendering passed.");
 }finally{await browser.close();server.close();}
