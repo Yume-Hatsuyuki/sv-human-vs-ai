@@ -86,5 +86,16 @@ test("replay aliases, granted keywords and temporary stealth are recognized",()=
  const p=battlefieldStatusPlan({...unit,keywords:"Aura, Intimidate",kwMod:"Barrier",tempStealth:true},cat,"enemy");
  assert.deepEqual(p.masks.map(m=>m.kind),["barrier","aura","intimidate","stealth"]);
  const amulet=battlefieldStatusPlan({...unit,type:"amulet",keywords:1|8|16|32|128|256|512},cat);
- assert.equal(battlefieldStatusMarkup(amulet),"");
+ assert.deepEqual(amulet.masks.map(m=>m.kind),["aura"]);
+ assert.match(battlefieldStatusMarkup(amulet),/battlefield-shape-aura/);
+});
+
+test("observed Japanese public replay drain and combined statuses render SVG",()=>{
+ const p=battlefieldStatusPlan({...unit,keywords:"ドレイン"},cat,"enemy");
+ assert.match(battlefieldStatusMarkup(p),/battlefield-symbol-drain/);
+ const combined=battlefieldStatusPlan({...unit,keywords:"守護 必殺 ドレイン"},cat);
+ const html=battlefieldStatusMarkup(combined);
+ assert.match(html,/data-count="3"/);
+ for(const kind of ["ward","bane","drain"])assert.match(html,new RegExp("battlefield-symbol-"+kind));
+ assert.equal((html.match(/battlefield-tint-(ward|bane|drain)/g)||[]).length,1);
 });

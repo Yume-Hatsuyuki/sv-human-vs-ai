@@ -7,7 +7,7 @@ const hash="6a62a510ae2f4d45a956b01d49df5856";
 const cards={10751110:["测试随从",2,2,1,"",hash],10752110:["测试随从2",4,4,5,"",hash]};
 const gameId="12345678-abcd-4321-abcd-123456789abc";
 const player={board:[],turnCount:2,life:20,pp:2,maxPp:2,ep:2,sep:2,handCount:0,deckCount:30,graveyardCount:0,crests:[]};
-const frame=seq=>({seq,phase:"playing",turnCount:4,first:player,second:player,firstHand:[],secondHand:[]});
+const frame=seq=>({seq,phase:"playing",turnCount:4,first:{...player,board:[{cardId:10751110,type:"follower",index:0,attack:2,defense:2,keywords:"ドレイン"}]},second:{...player,board:[{cardId:10752110,type:"follower",index:0,attack:4,defense:4,keywords:"守護 必殺 ドレイン"}]},firstHand:[],secondHand:[]});
 const logs=[{seq:1,seat:1,description:"後攻がターン終了"},...Array.from({length:30},(_,i)=>({seq:i+2,seat:0,description:"测试随从をプレイ",cardId:10751110})),{seq:32,seat:0,description:"先攻がターン終了"}];
 const replay={gameId,status:"finished",handsRevealed:true,firstAgentName:"测试对手",secondAgentName:"测试我方",winnerSeat:1,logs,replayFrames:[frame(32),frame(33)]};
 const server=createServer(async(req,res)=>{
@@ -61,6 +61,11 @@ try{
   await page.locator('[data-id="replay-open:0"]').click();
   await page.locator("#opponent-turn-log .history-strip").first().waitFor();
   assert.equal(await page.locator("#opponent-turn-log .history-strip").count(),31);
+  assert.equal(await page.locator(".row.enemy .battlefield-symbol-drain").count(),1);
+  const triple=page.locator(".row.board .tile .battlefield-symbols[data-count='3']");
+  assert.equal(await triple.count(),1);
+  assert.equal(await triple.locator("svg").count(),3);
+  assert.equal(await page.locator(".row.board .battlefield-tint").count(),1);
   assert.equal(await page.locator("#opponent-turn-log .history-art").count(),30);
   assert.equal(await page.locator("#opponent-turn-log .history-strip").first().getAttribute("data-id"),"history-card:10751110");
   assert.equal(await page.locator("#opponent-turn-log .history-art").first().getAttribute("src"),"https://shadowverse-wb.com/uploads/card_image/chs/card/"+hash+".png");

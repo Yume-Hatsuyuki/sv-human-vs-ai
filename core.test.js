@@ -597,3 +597,29 @@ test("Ward does not turn leader-capable followers yellow; actual targets stay re
  assert.equal(readiness("board",{type:"follower"},[attack],true,ward),"ready-yellow");
  assert.equal(dragAttackAction([attack],[follower],ward,0,"leader",null),null);
 });
+
+test("public replay Japanese keyword strings preserve actual effective abilities",()=>{
+ const labels=keywords=>cardEffects({keywords}).map(e=>e.label);
+ assert.deepEqual(labels("ドレイン"),["虹吸"]);
+ assert.deepEqual(labels("守護 突進 必殺"),["守护","突进","毁灭"]);
+ assert.deepEqual(labels("疾走 突進 守護無視"),["疾驰","突进","无视守护"]);
+ assert.deepEqual(labels("疾走 場を離れるとき消滅"),["疾驰","离场时消失"]);
+ assert.deepEqual(labels("オーラ　バリア 威圧 潜伏"),["灵气","屏障","威慑","潜行"]);
+ assert.deepEqual(labels("Ignore Ward"),["无视守护"]);
+ assert.deepEqual(labels(""),[]);
+});
+test("unused newly entered Rush retains yellow glow without an enemy follower",()=>{
+ const c={type:"follower",attack:4,playedThisTurn:true,keywords:4,attacksThisTurn:0,used:false};
+ for(const enemy of [[],[{type:"amulet"}]]){
+  assert.equal(readiness("board",c,[],true,enemy),"ready-yellow");
+  assert.equal(readiness("board",{...c,isEvolved:true},[],true,enemy),"ready-yellow");
+  assert.equal(readiness("board",{...c,keywords:0,isEvolved:true},[],true,enemy),"ready-yellow");
+  assert.equal(readiness("board",{...c,used:true},[],true,enemy),"");
+  assert.equal(readiness("board",{...c,attacksThisTurn:1},[],true,enemy),"");
+  assert.equal(readiness("board",{...c,cantAttack:true},[],true,enemy),"");
+  assert.equal(readiness("board",{...c,playedThisTurn:false},[],true,enemy),"");
+  assert.equal(readiness("board",c,[],false,enemy),"");
+  assert.equal(dragAttackAction([],[c],enemy,0,"leader",null),null);
+ }
+ assert.equal(readiness("board",c,[],true,[{type:"follower"}]),"");
+});

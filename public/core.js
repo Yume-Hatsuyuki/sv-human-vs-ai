@@ -49,16 +49,26 @@ export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
   if (card.type === "amulet") return ops.some(a => a.moveKind === "Act") ? "ready-gold" : "";
   if (card.type !== "follower") return "";
   if (ops.some(a => a.moveKind === "AttackLeader")) return "ready-blue";
+  const keywords = c => [...readKeywords(c.keywords).ids,...readKeywords(c.kwMod).ids];
+  const ownKeywords=keywords(card),storm=ownKeywords.includes(1);
   if (ops.some(a => a.moveKind === "Attack")) {
     // Readiness describes the follower's attack capability, not a temporary
     // Ward target restriction. Actual targets still come from legalActions.
-    const keywords = c => [...readKeywords(c.keywords).ids,...readKeywords(c.kwMod).ids];
     const ward = Array.isArray(enemyBoard) && enemyBoard.some(c => c.type === "follower" && keywords(c).includes(0));
     const established = [false,0,"0","false"].includes(card.playedThisTurn);
-    const storm = keywords(card).includes(1);
     if (ward && (established || storm)) return "ready-blue";
     return "ready-yellow";
   }
+  // An unused Rush follower retains its yellow capability cue even when
+  // there is no opposing follower to attack. Never invent a legal move.
+  const on=v=>v===true||v===1||v==="1"||v==="true";
+  const off=v=>v===false||v===0||v==="0"||v==="false";
+  const noTargets=Array.isArray(enemyBoard)&&enemyBoard.every(c=>c.type==="amulet");
+  const count=card.attacksThisTurn;
+  const fresh=count!=null&&count!==""&&Number(count)===0;
+  const unused=!on(card.used)&&!on(card.usedThisTurn)&&(off(card.used)||fresh)&&(count==null||fresh);
+  const rush=ownKeywords.includes(2)||on(card.rushReady)||on(card.isEvolved)||on(card.isSuperEvolved);
+  if(noTargets&&on(card.playedThisTurn)&&rush&&!storm&&unused&&Number(card.attack)>0&&!on(card.cantAttack)&&!ownKeywords.includes(13)&&!on(card.abilitiesLost)&&!on(card.markedForDestroy))return "ready-yellow";
   return "";
 }
 export function originalCosts(mask) {
@@ -140,16 +150,16 @@ export function replayState(replay,index,seat=1) {
 // recognize numeric strings and known names, retaining unknown names verbatim.
 const keywordDefs = [
  ["守护","守","guard","Ward|Guard|守護"],
- ["疾驰","驰","swift","Storm|疾馳"],
+ ["疾驰","驰","swift","Storm|疾馳|疾走"],
  ["突进","突","swift","Rush|突進"],
  ["毁灭","毁灭","danger","Bane|必殺|必杀|毀滅"],
- ["虹吸","虹吸","buff","Drain|吸血"],
- ["屏障","盾","guard","Barrier"],
- ["离场时消失","消","danger","BanishOnLeave|離場時消失|离场消失"],
- ["灵气","灵","guard","Aura|靈氣"],
- ["威慑","威慑","guard","Intimidate|Intimidation|威壓|威压|威懾"],
+ ["虹吸","虹吸","buff","Drain|吸血|ドレイン"],
+ ["屏障","盾","guard","Barrier|バリア"],
+ ["离场时消失","消","danger","BanishOnLeave|離場時消失|离场消失|場を離れるとき消滅"],
+ ["灵气","灵","guard","Aura|靈氣|オーラ"],
+ ["威慑","威慑","guard","Intimidate|Intimidation|威壓|威压|威懾|威圧"],
  ["潜行","潜行","guard","Ambush|Stealth|潛行|潜伏|潛伏"],
- ["无视守护","穿","swift","IgnoreWard|無視守護"],
+ ["无视守护","穿","swift","IgnoreWard|無視守護|守護無視"],
  ["2次攻击","双","swift","DoubleAttack|AttackTwice|攻击两次"],
  ["3次攻击","三","swift","TripleAttack|AttackThrice|攻击三次"],
  ["无法攻击","禁","danger","CannotAttack|CantAttack|無法攻擊"],
@@ -169,11 +179,22 @@ function readKeywords(value) {
    return {ids,unknown:rest?[String(rest)]:[]};
  }
  const ids=[],unknown=[];
- for(const raw of String(value).split(/[,，、|;；]+/)){
-   const label=raw.trim(),key=label.toLowerCase().replace(/[\s_-]/g,"");
-   if(!key||["none","无","無","0"].includes(key))continue;
+ const keyOf=label=>label.toLowerCase().replace(/[\s_-]/g,"");
+ const read=label=>{
+   const key=keyOf(label);
+   if(!key||["none","无","無","0"].includes(key))return;
    const i=keywordNames.get(key);
    if(i===undefined)unknown.push(label);else ids.push(i);
+ };
+ for(const raw of String(value).split(/[,，、|;；]+/)){
+   const label=raw.trim();
+   // Public spectate uses Japanese space-separated names, e.g.
+   // "守護 突進 必殺" or "疾走 場を離れるとき消滅".
+   // Try the entire alias first so "Ignore Ward" still works.
+   if(keywordNames.has(keyOf(label))){read(label);continue;}
+   const parts=label.split(/\s+/);
+   if(parts.length>1&&parts.some(p=>keywordNames.has(keyOf(p))))parts.forEach(read);
+   else read(label);
  }
  return {ids,unknown};
 }
@@ -1050,7 +1071,8 @@ export function battlefieldStatusPlan(c={},catalogue=[],zone="board"){
   if(!["board","enemy"].includes(zone)||!["follower","amulet"].includes(c.type))return empty;
   if(!((c.isEvolved||c.isSuperEvolved)&&catalogue[6]||catalogue[5]))return empty;
   const effects=cardEffects(c,zone);
-  const masks=c.type==="follower"?battlefieldMaskKinds.filter(m=>effects.some(e=>e.label===m.label)):[];
+  // Aura is also an effective keyword on public amulets (e.g. Evidence).
+  const masks=battlefieldMaskKinds.filter(m=>(c.type==="follower"||m.kind==="aura")&&effects.some(e=>e.label===m.label));
   const on=v=>v===true||v===1||v==="1"||v==="true";
   const normalForm=!c.card?.form||c.card.form==="base";
   // Only a standalone keyword heading describes the card's own Last Words.
