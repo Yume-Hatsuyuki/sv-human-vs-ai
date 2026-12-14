@@ -995,3 +995,22 @@ body {
 }
 @keyframes evolution-toast-visible {0%{opacity:0}6%,91%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#evolution-unlock-toast{animation:none}}
+
+
+/* Non-blocking battle feedback; fixed overlay never participates in board layout. */
+#battle-fx-layer {position:fixed;inset:0;z-index:11;pointer-events:none;overflow:hidden}
+.battle-fx-ghost {position:absolute;pointer-events:none;transform-origin:center;filter:drop-shadow(0 0 7px #9bdcff90)}
+.battle-fx-ghost img {width:100%;height:100%;object-fit:contain;border-radius:6px}
+.battle-fx-number {position:absolute;white-space:nowrap;pointer-events:none;font:800 clamp(16px,1.8vw,32px)/1.2 system-ui,sans-serif;color:#e6f4ff;text-shadow:0 2px 3px #000,0 0 7px #0a1423,1px 0 #000,-1px 0 #000}
+.battle-fx-number.fx-hit {color:#ff8279}
+.battle-fx-number.fx-heal {color:#8ef5aa}
+.battle-fx-number.fx-enter {color:#bcecff;font-size:clamp(12px,1.25vw,21px)}
+.battle-fx-number.fx-evolve {color:#ffe18d}
+.battle-fx-number.fx-super {color:#e5baff}
+.battle-fx-number.fx-turn-own,.battle-fx-number.fx-turn-enemy {padding:6px 22px;background:#173e60ef;border:1px solid #a4daff;border-radius:4px;color:#effaff}
+.battle-fx-number.fx-turn-enemy {background:#64343bef;border-color:#e6a2a6;color:#ffe5e3}
+.reference-board .effect-panel .battle-recent {flex:0 1 auto;min-height:0;max-height:57%;overflow:auto;border-top:1px solid #91acb566;padding:4px 0 1px;font-size:clamp(9px,.75vw,13px);line-height:1.3;scrollbar-width:thin}
+.battle-recent>small {display:block;color:#c8d8df;font-weight:600;margin-bottom:3px}
+.battle-recent>div {padding:2px 3px 2px 5px;margin-bottom:2px;border-left:2px solid #73c5ed;overflow-wrap:anywhere}
+.battle-recent>div.recent-enemy {border-color:#e38a88;color:#ffe0dc}
+@media(prefers-reduced-motion:reduce){#battle-fx-layer{display:none}}

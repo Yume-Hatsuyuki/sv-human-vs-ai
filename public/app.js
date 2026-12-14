@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -25,6 +25,7 @@ let key = read("key") || "",
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
   msgTimer, evoToastTimer, evoToastQueue=[],
+  visualPrevious=null, visualRecent=[],
   busy = false,
   selection = new Set(),
   actions = [],
@@ -49,6 +50,7 @@ function panel(title, html) {
   modal.showModal();
 }
 function home(autoSync=true) {
+  resetBattleVisuals();
   clearEvolutionToast();
   pendingChoice=null;
   stopTurnClock();
@@ -458,11 +460,150 @@ function collectEvolutionNotices(status,ownTurn){
  }
  return notices;
 }
-function render() {
+// Visual layer only. Never delay an API call, lock inputs or simulate game rules.
+function resetBattleVisuals(){
+ visualPrevious=null;visualRecent=[];
+ document.getElementById("battle-fx-layer")?.remove();
+}
+function motionEnabled(){
+ return read("battle-motion")!==false&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+function fxNode(zone,index){
+ if(zone==="board"||zone==="enemy"||zone==="hand")
+   return main.querySelector('[data-id="card:'+zone+':'+Number(index)+'"]');
+ return null;
+}
+function fxLeader(zone){return main.querySelector((zone==="board"?".own-leader":".enemy-leader")+" .life");}
+function fxRect(node){
+ if(!node)return null;
+ const r=node.getBoundingClientRect();
+ if(!r.width||!r.height)return null;
+ return {left:r.left,top:r.top,width:r.width,height:r.height};
+}
+function captureBattleVisuals(changes,confirmed){
+ const rects=new Map();
+ const saveNode=(zone,index,node)=>{
+   const r=fxRect(node);
+   if(r)rects.set(zone+":"+index,{r,img:node.querySelector("img")?.cloneNode(true)});
+ };
+ for(const e of changes)if(e.kind==="leave")saveNode(e.zone,e.oldIndex,fxNode(e.zone,e.oldIndex));
+ if(confirmed&&["Attack","AttackLeader"].includes(confirmed.moveKind)){
+   saveNode("board",confirmed.index,fxNode("board",confirmed.index));
+   saveNode("target",0,confirmed.moveKind==="AttackLeader"?fxLeader("enemy"):fxNode("enemy",confirmed.target));
+ }
+ return rects;
+}
+function fxLayer(){
+ let el=document.getElementById("battle-fx-layer");
+ if(!el){el=document.createElement("div");el.id="battle-fx-layer";el.setAttribute("aria-hidden","true");document.body.append(el);}
+ return el;
+}
+function fxAnimate(el,frames,options,remove=false){
+ if(!el)return;
+ try{
+   if(typeof el.animate!=="function"){if(remove)el.remove();return;}
+   const anim=el.animate(frames,options);
+   if(remove){
+     const dispose=()=>el.remove();
+     anim.onfinish=dispose;anim.oncancel=dispose;
+     setTimeout(dispose,(typeof options==="number"?options:(options.duration||0)+(options.delay||0))+300);
+   }
+ }catch{if(remove)el.remove();}
+}
+function fxGhost(info,frames,options){
+ if(!info?.r||!info.img)return;
+ const el=document.createElement("div");el.className="battle-fx-ghost";
+ const {left,top,width,height}=info.r;
+ Object.assign(el.style,{left:left+"px",top:top+"px",width:width+"px",height:height+"px"});
+ info.img.removeAttribute("loading");el.append(info.img);fxLayer().append(el);
+ fxAnimate(el,frames,options,true);
+}
+function fxText(rect,text,tone="neutral",delay=0){
+ if(!rect||!text)return;
+ const el=document.createElement("span");el.className="battle-fx-number fx-"+tone;el.textContent=text;
+ Object.assign(el.style,{left:(rect.left+rect.width/2)+"px",top:(rect.top+rect.height*.48)+"px"});
+ fxLayer().append(el);
+ fxAnimate(el,[{opacity:0,transform:"translate(-50%,-35%) scale(.8)"},{opacity:1,transform:"translate(-50%,-60%) scale(1.08)",offset:.22},{opacity:1,transform:"translate(-50%,-95%)",offset:.65},{opacity:0,transform:"translate(-50%,-140%)"}],{duration:950,delay,easing:"ease-out",fill:"both"},true);
+}
+function fxPulse(node,tone,delay=0){
+ const palette={hit:"#ff695d",heal:"#76e7a1",evolve:"#f7cf70",super:"#bd8cff",enter:"#99e7ff",neutral:"#c8e9ff"};
+ const color=palette[tone]||palette.neutral;
+ fxAnimate(node,[{filter:"brightness(1)"},{filter:"brightness(1.35) drop-shadow(0 0 9px "+color+")",offset:.3},{filter:"brightness(1)"}],{duration:480,delay,easing:"ease-out"});
+}
+const fxSigned=n=>n>0?"+"+n:String(n);
+function describeVisual(e){
+ const side=e.zone==="enemy"?"对手":e.zone==="hand"?"我方手牌":"我方",name=cards[e.id]?.[0]||e.id||"";
+ switch(e.kind){
+ case "turn":return e.zone==="board"?"我方回合开始":"对手回合开始";
+ case "life":return side+" 主战者生命 "+fxSigned(e.delta);
+ case "pp":return side+" PP "+fxSigned(e.delta);
+ case "handCount":return side+" 手牌 "+fxSigned(e.delta);
+ case "enter":return side+" · "+name+" 入场";
+ case "leave":return side+" · "+name+" 离场";
+ case "copies":return side+" · "+name+" 场上数量 "+fxSigned(e.delta);
+ case "evolve":return side+" · "+name+(e.level===2?" 超进化":" 进化");
+ case "stats":return side+" · "+name+" "+[e.atk?"攻击 "+fxSigned(e.atk):"",e.hp?"生命 "+fxSigned(e.hp):""].filter(Boolean).join(" / ");
+ case "countdown":return side+" · "+name+" 吟唱 "+fxSigned(e.delta);
+ case "keywords":return side+" · "+name+" 关键词变化";
+ case "handNew":return "手牌新增 · "+name;
+ default:return "";
+ }
+}
+function visualRecentHtml(){
+ return visualRecent.length?'<div class="battle-recent" aria-label="最近局面变化"><small>最近变化 · 净变化</small>'+visualRecent.map(e=>'<div class="recent-'+(e.zone==="enemy"?"enemy":"own")+'">'+esc(describeVisual(e))+'</div>').join("")+'</div>':"";
+}
+function playBattleVisuals(changes,rects,confirmed){
+ if(!motionEnabled())return;
+ let hitDelay=0;
+ if(confirmed&&["Attack","AttackLeader"].includes(confirmed.moveKind)){
+   const from=rects.get("board:"+confirmed.index),to=rects.get("target:0");
+   if(from?.r&&to?.r&&from.img){
+     const dx=to.r.left+to.r.width/2-from.r.left-from.r.width/2;
+     const dy=to.r.top+to.r.height/2-from.r.top-from.r.height/2;
+     fxGhost(from,[{transform:"translate(0,0)",opacity:.95},{transform:"translate("+dx*.88+"px,"+dy*.88+"px) scale(.92)",opacity:1,offset:.62},{transform:"translate("+dx*.95+"px,"+dy*.95+"px) scale(.85)",opacity:0}],{duration:270,easing:"ease-in"});
+     hitDelay=150;
+   }
+ }
+ // Cap effects per packet: a fast AI may finish several moves between polls.
+ for(const e of changes.filter(e=>!["pp","handCount","copies"].includes(e.kind)).slice(0,16)){
+   const node=fxNode(e.zone,e.index),r=fxRect(node);
+   if(e.kind==="turn"){
+     const bar=main.querySelector(".reference-field .turn");
+     fxText(fxRect(bar),e.zone==="board"?"我方回合":"对手回合",e.zone==="board"?"turn-own":"turn-enemy");
+   }else if(e.kind==="life"){
+     const leader=fxLeader(e.zone);fxPulse(leader,e.delta<0?"hit":"heal",hitDelay);
+     fxText(fxRect(leader),fxSigned(e.delta),e.delta<0?"hit":"heal",hitDelay);
+   }else if(e.kind==="enter"||e.kind==="handNew"){
+     fxAnimate(node,[{opacity:.45,transform:"translateY("+(e.zone==="enemy"?-13:13)+"px) scale(.9)"},{opacity:1,transform:"none"}],{duration:280,easing:"ease-out"});
+     fxPulse(node,"enter");if(e.kind==="enter")fxText(r,"入场","enter");
+   }else if(e.kind==="leave"){
+     const old=rects.get(e.zone+":"+e.oldIndex);
+     fxGhost(old,[{opacity:.9,transform:"scale(1)"},{opacity:0,transform:"scale(.72)"}],{duration:380,delay:hitDelay,easing:"ease-in",fill:"both"});
+     fxText(old?.r,"离场","neutral",hitDelay);
+   }else if(e.kind==="evolve"){
+     fxPulse(node,e.level===2?"super":"evolve");fxText(r,e.level===2?"超进化":"进化",e.level===2?"super":"evolve");
+   }else if(e.kind==="stats"){
+     const text=[e.atk?"攻 "+fxSigned(e.atk):"",e.hp?"命 "+fxSigned(e.hp):""].filter(Boolean).join("  ");
+     const tone=e.hp<0||(!e.hp&&e.atk<0)?"hit":"heal";
+     fxPulse(node,tone,hitDelay);fxText(r,text,tone,hitDelay+(changes.some(x=>x.kind==="evolve"&&x.zone===e.zone&&x.index===e.index)?350:0));
+   }else if(e.kind==="countdown")fxText(r,"吟唱 "+fxSigned(e.delta),"neutral");
+   else if(e.kind==="keywords")fxPulse(node,"neutral");
+ }
+}
+function render(confirmed=null) {
+
   const [me, other] = sides(),
     done = game.status === "finished",
     mull = game.phase.startsWith("mulligan"),
     ownTurn = game.isYourTurn && !done && !mull;
+  const nextVisual=battleVisualSnapshot(game);
+  const sameVisual=visualPrevious&&nextVisual&&visualPrevious.gameId===nextVisual.gameId&&visualPrevious.seat===nextVisual.seat;
+  if(!sameVisual){visualRecent=[];document.getElementById("battle-fx-layer")?.remove();}
+  const changes=battleVisualDiff(visualPrevious,nextVisual);
+  const fxConfirmed=sameVisual?confirmed:null;
+  const rects=motionEnabled()?captureBattleVisuals(changes,fxConfirmed):new Map();
+  visualPrevious=nextVisual;
+  if(changes.length)visualRecent=changes.slice().sort((a,b)=>(["pp","handCount","handNew"].includes(a.kind)?1:0)-(["pp","handCount","handNew"].includes(b.kind)?1:0)).slice(0,7);
   actions = game.isYourTurn && !done ? (game.legalActions || []) : [];
   if(pendingChoice&&(pendingChoice.gameId!==game.gameId||String(pendingChoice.seq)!==String(game.seq)||!ownTurn))pendingChoice=null;
   const evo=evolutionStatus(me,actions,ownTurn&&!replay,Number(game.yourSeat)===1);
@@ -519,7 +660,7 @@ function render() {
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
-    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
+    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div>'+visualRecentHtml()+'</section></div>'+
     '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
@@ -532,6 +673,7 @@ function render() {
   else if(notices.length)showEvolutionToast(notices);
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
+  if(changes.length||fxConfirmed)playBattleVisuals(changes,rects,fxConfirmed);
 
 }
 function showInspector(zone,index,pin=false) {
@@ -729,7 +871,7 @@ function paintTurnClock(){
   el.querySelector(".clock-hint").textContent=seconds==null?"等待对手":seconds===0?"可能超时 · 以服务器为准":turnClock.source==="observed"?"未校准 · 实际可能更少":turnClock.source==="log"?"按行动日志估算":"按成功提交估算";
 }
 document.addEventListener("visibilitychange",paintTurnClock);
-function accept(data, submittedAt=null) {
+function accept(data, submittedAt=null, confirmed=null) {
   if(game?.gameId!==data.gameId){announced.clear();clearEvolutionToast();}
   if(game?.gameId!==data.gameId||String(game?.seq)!==String(data.seq)||!data.isYourTurn||data.status==='finished')pendingChoice=null;
   if (game?.seq !== data.seq) {
@@ -740,7 +882,7 @@ function accept(data, submittedAt=null) {
   }
   game = data;
   prepareTurnClock(data,submittedAt);
-  render();
+  render(confirmed);
   if(!demo&&!replay)void lookupOpponent(data);
   if(game.status==="finished")refreshAfterGame(game);
   if (!game.isYourTurn && game.status !== "finished")
@@ -771,7 +913,7 @@ async function send(a, choices = []) {
       true,
     );
     close();
-    accept(data,submittedAt);
+    accept(data,submittedAt,a);
   } catch (e) {
     poll(path + "state", 500);
     throw e;
@@ -845,7 +987,7 @@ async function openReplay(i) {
   if(!Array.isArray(data.replayFrames)||!data.replayFrames.length)throw Error("该对局没有完整重播，请选择其他对局");
   data.replayFrames.forEach((_,n)=>replayState(data,n,1));
   clearTimeout(timer);epoch++;waiting=false;stopReplay();
-  stopTurnClock();clearEvolutionToast();
+  stopTurnClock();clearEvolutionToast();resetBattleVisuals();
   demo=true;fixture=null;replay=data;replaySeat=1;announced.clear();historyTab="logs";historySide=0;
   replayOwners={};
   close();showReplayFrame(0);
@@ -854,6 +996,7 @@ async function openReplay(i) {
 function showReplayFrame(index) {
   pendingChoice=null;
   if(!replay)return;
+  if(index!==replayIndex+1||Number(game?.yourSeat)!==replaySeat)resetBattleVisuals();
   replayIndex=index;game=replayState(replay,index,replaySeat);
   opponent=(replaySeat?replay.firstAgentName:replay.secondAgentName);
   selection.clear();attackSource=null;focusCard=null;resultDismissed=false;
@@ -885,6 +1028,7 @@ function showFixtureFrame(index) {
   pendingChoice=null;
   if(!demo||!fixture)return;
   clearTimeout(timer); epoch++; waiting=false;
+  if(index!==fixtureIndex+1)resetBattleVisuals();
   fixtureIndex=index;
   game=JSON.parse(JSON.stringify(fixture[index].state));
   selection.clear(); attackSource=null; focusCard=null; resultDismissed=false;
@@ -900,6 +1044,7 @@ document.addEventListener("change",async e=>{
   }catch(err){error(err);}
 });
 function practice() {
+  resetBattleVisuals();
   clearEvolutionToast();
   pendingChoice=null;
   stopTurnClock();
@@ -1032,7 +1177,7 @@ function practiceAction(a) {
     if (cards[idOf(x)]?.[3] && cards[idOf(x)][1] <= m.pp + (extraPpStatus(m,true).available?1:0) && m.board.length < 5)
       add("Play", i);
   });
-  render();
+  render(a.actionType?a:null);
 }
 
 function choicePanel(a){
@@ -1224,8 +1369,12 @@ async function click(id) {
       if(replay)stopReplay();
       return panel(
         "对局菜单",
-        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
+        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${btn("battle-motion",read("battle-motion")===false?"开启战斗动画":"关闭战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
       );
+    case "battle-motion":
+      save("battle-motion",read("battle-motion")===false);
+      document.getElementById("battle-fx-layer")?.remove();
+      close();return;
     case "refresh":
       close();
       return poll("games/" + game.gameId + "/state", 0);

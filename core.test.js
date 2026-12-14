@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -246,4 +246,31 @@ test("EP and SEP stock stays filled after unlock independently of turn, target, 
  const seen=new Set();
  assert.deepEqual(evolutionNotices(evolutionStatus(p,[],true,true),true,seen),["进化解禁","超进化解禁"]);
  assert.deepEqual(evolutionNotices(evolutionStatus(p,[],true,true),true,seen),[]);
+});
+
+test("battle visual diff is read-only and separates public net changes from action attribution",()=>{
+ const unit=(id,attack=2,hp=3)=>({card:{cardId:id},type:"follower",attack,maxDefense:hp,damage:0});
+ const make=()=>({gameId:"g",yourSeat:1,isYourTurn:true,phase:"playing",status:"playing",battle:{
+   first:{life:20,pp:3,handCount:4,board:[unit(1),unit(2)]},
+   second:{life:20,pp:5,turnCount:6,handCount:2,board:[unit(3)],hand:[{card:{cardId:7}},{card:{cardId:8}}]}}});
+ const old=make(),before=battleVisualSnapshot(old),next=make();
+ next.battle.first.life=17;next.battle.first.board=[{...unit(2),damage:1}];
+ next.battle.second.board=[{...unit(3,5,6),isSuperEvolved:true},unit(9)];
+ next.battle.second.hand=[{card:{cardId:8}},{card:{cardId:10}}];
+ const events=battleVisualDiff(before,battleVisualSnapshot(next));
+ assert.ok(events.some(e=>e.kind==="life"&&e.zone==="enemy"&&e.delta===-3));
+ assert.ok(events.some(e=>e.kind==="leave"&&e.id==="1"&&e.oldIndex===0));
+ assert.ok(events.some(e=>e.kind==="stats"&&e.id==="2"&&e.index===0&&e.hp===-1));
+ assert.ok(events.some(e=>e.kind==="evolve"&&e.id==="3"&&e.level===2));
+ assert.ok(events.some(e=>e.kind==="enter"&&e.id==="9"));
+ assert.ok(events.some(e=>e.kind==="handNew"&&e.id==="10"));
+ assert.deepEqual(battleVisualDiff(before,before),[]);
+ assert.deepEqual(battleVisualDiff(before,battleVisualSnapshot({...next,gameId:"other"})),[]);
+ assert.equal(battleVisualSnapshot({...next,phase:"mulligan"}),null);
+ const twins=make();twins.battle.first.board=[unit(1),unit(1)];
+ const single=make();single.battle.first.board=[{...unit(1),damage:2}];
+ const ambiguous=battleVisualDiff(battleVisualSnapshot(twins),battleVisualSnapshot(single));
+ assert.ok(ambiguous.some(e=>e.kind==="copies"&&e.delta===-1));
+ assert.ok(!ambiguous.some(e=>e.zone==="enemy"&&["leave","stats"].includes(e.kind)));
+ assert.equal(old.battle.first.life,20);
 });

@@ -414,3 +414,67 @@ export function evolutionNotices(status,ownTurn,announced){
  }
  return notices;
 }
+
+
+// Snapshot-based visual feedback. No inferred attack/kill ordering, and no
+// per-instance attribution when multiple copies have the same public card ID.
+const fxNumber=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
+const fxCardId=c=>c?.card?.cardId??c?.cardId;
+function fxCard(c,index){
+ const id=fxCardId(c);
+ if(id==null)return null;
+ const atk=fxNumber(c.attack),max=fxNumber(c.maxDefense),dmg=fxNumber(c.damage);
+ return {id:String(id),key:JSON.stringify([String(id),c.card?.form??"base",c.type??""]),index,
+  atk,hp:max!=null&&dmg!=null?max-dmg:null,countdown:fxNumber(c.countdown),
+  evolution:c.isSuperEvolved?2:c.isEvolved?1:0,keywords:c.keywords??null};
+}
+export function battleVisualSnapshot(state){
+ if(!state?.battle||!state.battle.first||!state.battle.second||String(state.phase).startsWith("mulligan"))return null;
+ const seat=Number(state.yourSeat);
+ if(seat!==0&&seat!==1)return null;
+ const player=p=>({life:fxNumber(p.life),pp:fxNumber(p.pp),handCount:fxNumber(p.handCount),
+  board:(p.board||[]).map(fxCard).filter(Boolean)});
+ const own=seat?state.battle.second:state.battle.first,enemy=seat?state.battle.first:state.battle.second;
+ return {gameId:state.gameId??"local",seat,ownTurn:!!state.isYourTurn,turn:fxNumber(own.turnCount),
+  total:fxNumber(state.battle.totalTurns),done:state.status==="finished",
+  board:player(own),enemy:player(enemy),hand:(own.hand||[]).map(fxCard).filter(Boolean)};
+}
+function fxGroups(list){
+ const map=new Map();
+ for(const c of list){if(!map.has(c.key))map.set(c.key,[]);map.get(c.key).push(c);}
+ return map;
+}
+export function battleVisualDiff(before,after){
+ if(!before||!after||before.gameId!==after.gameId||before.seat!==after.seat)return [];
+ const changes=[];
+ if(!after.done&&(before.ownTurn!==after.ownTurn||(after.ownTurn&&before.turn!==after.turn)))
+  changes.push({kind:"turn",zone:after.ownTurn?"board":"enemy",turn:after.turn});
+ for(const zone of ["board","enemy"]){
+   const a=before[zone],b=after[zone];
+   for(const field of ["life","pp","handCount"]){
+     if(a[field]!=null&&b[field]!=null&&a[field]!==b[field])
+       changes.push({kind:field,zone,delta:b[field]-a[field]});
+   }
+   const old=fxGroups(a.board),fresh=fxGroups(b.board);
+   for(const key of new Set([...old.keys(),...fresh.keys()])){
+     const x=old.get(key)||[],y=fresh.get(key)||[],id=(x[0]||y[0]).id;
+     if(!x.length){for(const c of y)changes.push({kind:"enter",zone,id,index:c.index});continue;}
+     if(!y.length){for(const c of x)changes.push({kind:"leave",zone,id,oldIndex:c.index});continue;}
+     if(x.length!==y.length)changes.push({kind:"copies",zone,id,delta:y.length-x.length});
+     if(x.length!==1||y.length!==1)continue;
+     const u=x[0],v=y[0],base={zone,id,index:v.index,oldIndex:u.index};
+     if(v.evolution>u.evolution)changes.push({...base,kind:"evolve",level:v.evolution});
+     const atk=u.atk!=null&&v.atk!=null?v.atk-u.atk:0;
+     const hp=u.hp!=null&&v.hp!=null?v.hp-u.hp:0;
+     if(atk||hp)changes.push({...base,kind:"stats",atk,hp});
+     if(u.countdown!=null&&v.countdown!=null&&u.countdown!==v.countdown)
+       changes.push({...base,kind:"countdown",delta:v.countdown-u.countdown});
+     if(u.keywords!=null&&v.keywords!=null&&String(u.keywords)!==String(v.keywords))
+       changes.push({...base,kind:"keywords"});
+   }
+ }
+ const x=fxGroups(before.hand),y=fxGroups(after.hand);
+ for(const [key,cards] of y)if(!x.has(key))for(const c of cards)
+   changes.push({kind:"handNew",zone:"hand",id:c.id,index:c.index});
+ return changes;
+}
