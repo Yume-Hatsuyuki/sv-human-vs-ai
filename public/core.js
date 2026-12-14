@@ -592,11 +592,11 @@ export function visualCardStats(c={},catalogue=[],zone="board"){
 }
 const statusOrder={danger:0,guard:1,swift:2,evo:3,buff:4,neutral:5};
 const statusShort={"能力丧失":"失能","谢幕曲丧失":"失幕","离场时消失":"离场消失","受到的伤害上限为3":"限伤3","免疫能力破坏":"免能力毁","对手能力只能指定自身为目标":"指定目标","己方回合结束时消失":"回合末消失","对手回合结束时破坏":"回合末破坏","已标记破坏":"待破坏"};
-export function statusPresentation(c={},catalogue=[],zone="board"){
+export function statusPresentation(c={},catalogue=[],zone="board",hiddenLabels=[]){
  const stats=visualCardStats(c,catalogue,zone);
  const effects=cardEffects(c,zone).slice().sort((a,b)=>(statusOrder[a.tone]??6)-(statusOrder[b.tone]??6));
  const rows=effects.map(e=>({...e,source:e.tone==="evo"?"self":e.detail.startsWith("后续赋予")||/^谢幕曲：|^临时|回合结束时/.test(e.detail)?"unknown":null}));
- const badges=effects.filter(e=>e.tone!=="neutral"&&e.tone!=="evo"&&!/^吟唱 |^叠加数 |^身材修正 |^费用修正 |^临时费用 /.test(e.label))
+ const badges=effects.filter(e=>!hiddenLabels.includes(e.label)&&e.tone!=="neutral"&&e.tone!=="evo"&&!/^吟唱 |^叠加数 |^身材修正 |^费用修正 |^临时费用 /.test(e.label))
    .map(e=>({...e,short:statusShort[e.label]||(e.label.length<=5?e.label:e.label.startsWith("谢幕曲：")?"追加谢幕":e.label.startsWith("临时攻击")?"临时攻击":e.label.startsWith("关键词：")?"未知词条":"附加能力")}));
  return {stats,rows,badges:badges.slice(0,3),overflow:Math.max(0,badges.length-3)};
 }
@@ -1001,4 +1001,38 @@ export function officialStatMarkup(entries=[],scope="card"){
    return '<g class="official-stat-'+s.kind+'" data-value="'+label+'"><path d="'+g.path+'" fill="url(#'+prefix+'-'+s.kind+')"/><text x="'+g.x+'" y="'+(wide?g.wideY:g.y)+'" font-size="'+(wide?65:g.font)+'" textLength="'+(wide?g.wide:g.single)+'" lengthAdjust="spacingAndGlyphs" text-anchor="middle" fill="'+fill+'" stroke="'+stroke+'" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke fill">'+label+'</text></g>';
  }).join("");
  return '<svg class="official-stat-overlay" viewBox="0 0 530 687" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>'+defs+'</defs>'+parts+'</svg>';
+}
+
+
+// Battle-only keyword overlays. Keep the engine's effective keyword bits
+// authoritative and never infer Ward/Bane/Drain from descriptive card text.
+const battlefieldMaskKinds = [
+  {label:"守护",kind:"ward",color:"#7edc51"},
+  {label:"毁灭",kind:"bane",color:"#a26be2"},
+  {label:"虹吸",kind:"drain",color:"#e24c5f"}
+];
+export function battlefieldStatusPlan(c={},catalogue=[],zone="board"){
+  const empty={masks:[],lastWord:false,hiddenLabels:[]};
+  if(!["board","enemy"].includes(zone)||!["follower","amulet"].includes(c.type))return empty;
+  if(!((c.isEvolved||c.isSuperEvolved)&&catalogue[6]||catalogue[5]))return empty;
+  const effects=cardEffects(c,zone);
+  const masks=c.type==="follower"?battlefieldMaskKinds.filter(m=>effects.some(e=>e.label===m.label)):[];
+  const on=v=>v===true||v===1||v==="1"||v==="true";
+  const normalForm=!c.card?.form||c.card.form==="base";
+  // Only a standalone keyword heading describes the card's own Last Words.
+  // A Fanfare that grants or mentions Last Words is not a Last Words ability.
+  const printed=normalForm&&/^[\t ]*[【〖]谢幕曲[】〗]/m.test(abilityText(catalogue,Boolean(c.isEvolved||c.isSuperEvolved)));
+  const granted=on(c.grantLastWordSummonSelf)||on(c.grantLastWordDmgOpp2);
+  const lastWord=!on(c.abilitiesLost)&&!on(c.lastWordLost)&&(printed||granted);
+  const hiddenLabels=masks.map(m=>m.label);
+  if(lastWord)hiddenLabels.push(...effects.filter(e=>e.label.startsWith("谢幕曲：")).map(e=>e.label));
+  return {masks,lastWord,hiddenLabels};
+}
+export function battlefieldStatusMarkup(plan={}){
+  const masks=Array.isArray(plan.masks)?plan.masks:[];
+  const known=battlefieldMaskKinds.filter(m=>masks.some(s=>s.kind===m.kind));
+  // Non-overlapping color zones avoid stacking alpha above 20%.
+  const tint=known.length?'<span class="battlefield-tint" aria-hidden="true">'+known.map(m=>'<span class="battlefield-tint-'+m.kind+'"></span>').join("")+'</span>':"";
+  const skull=plan.lastWord===true?'<svg class="battlefield-last-word" viewBox="0 0 80 80" role="img" aria-label="谢幕曲" xmlns="http://www.w3.org/2000/svg"><title>谢幕曲</title><circle cx="40" cy="40" r="37" fill="#19232f" stroke="#d7b774" stroke-width="3"/><circle cx="40" cy="40" r="32" fill="none" stroke="#806a43" stroke-width="1"/><path fill="#f2e6cb" d="M40 17c-14 0-23 10-23 22 0 9 5 15 12 18v7h22v-7c7-3 12-9 12-18 0-12-9-22-23-22Z"/><g fill="#19232f"><ellipse cx="31" cy="39" rx="7" ry="8"/><ellipse cx="49" cy="39" rx="7" ry="8"/><path d="m40 47-4 7h8Z"/><path d="M33 57h3v7h-3zm10 0h3v7h-3z"/></g></svg>':"";
+  return tint+skull;
 }

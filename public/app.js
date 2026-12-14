@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -794,12 +794,13 @@ function render(confirmed=null) {
   function row(list, z) {
     const tiles=list.map((c,i)=>{
       const ops=valid(z,i), signal=readiness(z,c,ops,ownTurn,other.board);
-      const presentation=statusPresentation(c,cards[idOf(c)],z),v=presentation.stats;
+      const battlefieldStatus=battlefieldStatusPlan(c,cards[idOf(c)],z);
+      const presentation=statusPresentation(c,cards[idOf(c)],z,battlefieldStatus.hiddenLabels),v=presentation.stats;
       const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
       const statPlan=officialStatPlan(c,cards[idOf(c)],z);
       const officialStats=officialStatMarkup(statPlan.filter(s=>s.overlay),z+"-"+i);
       const legacyStats=statPlan.filter(s=>!s.overlay).map(s=>stat(s.kind==="health"?"defense-stat":s.kind+"-stat",s.value,s.tone)).join("");
-      const status=officialStats+legacyStats+(c.type==="follower"?"":c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"");
+      const status=battlefieldStatusMarkup(battlefieldStatus)+officialStats+legacyStats+(c.type==="follower"?"":c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"");
       const handCost="";
       const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
       const draggable=z==="hand"&&ownTurn&&!replay&&!pendingChoice&&dragPlayActions(actions,me.hand,i).length>0;
