@@ -1287,19 +1287,30 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 
 /* Reserve the existing left-hand battlefield space for information.
    The outer inspector, hand, leader and turn-control grid is unchanged. */
-.reference-board .reference-field{grid-template-columns:minmax(0,16fr) minmax(0,84fr);column-gap:clamp(5px,.6vw,12px);padding-inline:clamp(5px,.7vw,12px)}
-.reference-field>.battle-info-lane{grid-area:1/1/4/2;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:6px;border-right:1px solid #91acb54d;padding:4px 5px 4px 0;overflow:hidden}
+.reference-board .reference-field{grid-template-columns:minmax(0,1fr) minmax(0,min(84%,85vh));column-gap:clamp(5px,.6vw,12px);padding-inline:clamp(5px,.7vw,12px)}
+.reference-field>.battle-info-lane{grid-area:1/1/4/2;position:static;inset:auto;transform:none;z-index:auto;align-self:stretch;justify-self:stretch;width:auto;height:auto;box-sizing:border-box;text-align:left;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,34%);gap:6px;border-right:1px solid #91acb54d;padding:4px 6px 4px 0;overflow:hidden}
 .reference-field>.field-half,.reference-field>.turn{grid-column:2;min-width:0}
-.reference-field>.field-half:first-of-type{grid-row:1}
+.reference-field>.enemy-field-half{grid-row:1}
 .reference-field>.turn{grid-row:2}
-.reference-field>.field-half:last-of-type{grid-row:3}
-.reference-field .slot-grid{width:min(100%,85vh);margin:0 0 0 auto}
+.reference-field>.own-field-half{grid-row:3}
+.reference-field .slot-grid{width:100%;margin:0}
 .battle-info-history,.battle-info-current{display:flex;flex-direction:column;min-width:0;min-height:0;gap:4px}
-.battle-info-lane section>small{display:block;color:#c4d5cf;text-align:center;font-size:clamp(9px,.8vw,13px);padding:3px 0;border-bottom:1px solid #91acb54d}
+.battle-info-lane section>small{display:block;flex:none;overflow-wrap:anywhere;color:#c4d5cf;text-align:center;font-size:clamp(9px,.8vw,13px);padding:3px 0;border-bottom:1px solid #91acb54d}
 #opponent-turn-log{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.opponent-turn-row{font-size:clamp(9px,.78vw,13px);line-height:1.35;overflow-wrap:anywhere;padding:5px 4px;margin:3px 0;background:#182e35a8;border-left:2px solid #d39b94;border-radius:3px}
+/* Compact reuse of the full history's illustrated, clickable strips. */
+#opponent-turn-log .history-event{min-width:0;margin:0 0 4px}
+#opponent-turn-log .history-strip{box-sizing:border-box;min-width:0;max-width:100%;min-height:clamp(31px,4.7vh,54px);margin:0;padding:4px 5px 4px 9px;border-width:1px;border-radius:12px 3px 3px 12px;gap:2px}
+#opponent-turn-log .history-strip-copy{gap:2px}
+#opponent-turn-log .history-strip strong{font-size:clamp(10px,.83vw,14px);line-height:1.25}
+#opponent-turn-log .history-strip small{font-size:clamp(8px,.62vw,11px);line-height:1.2}
+#opponent-turn-log .history-strip .history-art{width:48%;object-position:center 36%}
+#opponent-turn-log .history-strip:has(.history-art):before{width:50%}
+#opponent-turn-log .history-strip:has(.history-art) .history-strip-copy{max-width:86%}
+#opponent-turn-log .history-related{margin:3px 0 0 9%;min-width:0}
+#opponent-turn-log .history-related .history-strip{min-height:27px;margin-bottom:2px}
+@media(max-width:760px) and (orientation:portrait){#opponent-turn-log .history-strip{padding:3px 2px;border-radius:5px}#opponent-turn-log .history-strip:has(.history-art) .history-strip-copy{max-width:100%}#opponent-turn-log .history-strip .history-art{width:100%;opacity:.42}#opponent-turn-log .history-strip:has(.history-art):before{width:100%;background:linear-gradient(90deg,#241d28b5,#241d2830)}}
 .cue-placeholder{font-size:clamp(9px,.75vw,12px);color:#b4c4bf;display:block;text-align:center;padding:5px 2px;overflow-wrap:anywhere}
-#battle-cue-dock{min-height:3em;min-width:0}
+#battle-cue-dock{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #battle-cue-dock .battle-action-cue{position:static;transform:none;width:100%;max-width:none;gap:5px;padding:5px;border-left-width:2px;box-shadow:none;overflow:hidden}
 #battle-cue-dock .battle-action-cue img{width:30%;max-width:50px;min-width:0}
 #battle-cue-dock .battle-action-cue>div{gap:2px}
@@ -1309,3 +1320,9 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 @keyframes cue-dock-in{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:none}}
 @media(max-width:760px) and (orientation:portrait){.reference-board .reference-field{grid-template-columns:minmax(0,20fr) minmax(0,80fr);column-gap:2px;padding-inline:2px}.reference-field>.battle-info-lane{padding:2px 2px 2px 0}.reference-field .slot-grid{gap:2px}#battle-cue-dock .battle-action-cue{flex-direction:column;align-items:flex-start}#battle-cue-dock .battle-action-cue img{width:45%}}
 @media(prefers-reduced-motion:reduce){#battle-cue-dock .cue-motion{animation:none}}
+
+/* Explicit keyword labels complement the low-opacity art tint. */
+.effect-icon.effect-ward{background:#31582f;border-color:#a4d77b;color:#e9ffdb}
+.effect-icon.effect-bane{background:#54356f;border-color:#c4a2ef;color:#f0e4ff}
+.effect-icon.effect-drain{background:#74303f;border-color:#f1a0a8;color:#ffe2e5}
+.reference-board .row .tile .card-effects{max-height:48%;align-content:center}

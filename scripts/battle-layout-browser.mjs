@@ -1,0 +1,76 @@
+import { chromium } from "playwright";
+import {createServer} from "node:http";
+import {readFile,mkdir} from "node:fs/promises";
+import {resolve} from "node:path";
+import assert from "node:assert/strict";
+const hash="6a62a510ae2f4d45a956b01d49df5856";
+const cards={10751110:["测试随从",2,2,1,"",hash],10752110:["测试随从2",4,4,5,"",hash]};
+const gameId="12345678-abcd-4321-abcd-123456789abc";
+const player={board:[],turnCount:2,life:20,pp:2,maxPp:2,ep:2,sep:2,handCount:0,deckCount:30,graveyardCount:0,crests:[]};
+const frame=seq=>({seq,phase:"playing",turnCount:4,first:player,second:player,firstHand:[],secondHand:[]});
+const logs=[{seq:1,seat:1,description:"後攻がターン終了"},...Array.from({length:30},(_,i)=>({seq:i+2,seat:0,description:"测试随从をプレイ",cardId:10751110})),{seq:32,seat:0,description:"先攻がターン終了"}];
+const replay={gameId,status:"finished",handsRevealed:true,firstAgentName:"测试对手",secondAgentName:"测试我方",winnerSeat:1,logs,replayFrames:[frame(32),frame(33)]};
+const server=createServer(async(req,res)=>{
+ try{
+ const path=new URL(req.url,"http://localhost").pathname;
+ if(path==="/cards.json"){res.setHeader("Content-Type","application/json");return res.end(JSON.stringify(cards));}
+ const file=path==="/"?"index.html":path.slice(1);
+ if(!/^[\w.-]+$/.test(file)){res.statusCode=404;return res.end();}
+ res.setHeader("Content-Type",file.endsWith(".js")?"text/javascript":file.endsWith(".css")?"text/css":file.endsWith(".json")?"application/json":"text/html");
+ res.end(await readFile(resolve("public",file)));
+ }catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));
+const origin="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch({headless:true});
+try{
+ await mkdir("qa-artifacts",{recursive:true});
+ for(const [width,height] of [[1920,1080],[1600,900],[1280,720],[2560,1080],[390,844]]){
+  const page=await browser.newPage({viewport:{width,height},serviceWorkers:"block"});
+  await page.route("**/*",r=>{
+   const url=r.request().url();
+   if(url.startsWith(origin+"/"))return r.continue();
+   const headers={"access-control-allow-origin":"*"};
+   if(url.endsWith("/api/games?status=finished"))return r.fulfill({json:[{gameId,status:"finished",actionCount:32,turnCount:4,firstAgentName:"测试对手",secondAgentName:"测试我方"}],headers});
+   if(url.endsWith("/api/games/"+gameId+"/spectate"))return r.fulfill({json:replay,headers});
+   if(url.endsWith("/"+hash+".png"))return r.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH1sAAAAASUVORK5CYII=","base64")});
+   return r.abort();
+  });
+  await Promise.all([page.waitForResponse(r=>r.url().includes("/cards.json")),page.goto(origin)]);
+  await page.locator('[data-id="demo"]').click();
+  await page.locator(".battle-info-lane").waitFor();
+  const measure=()=>page.evaluate(()=>{
+   const box=s=>{const el=document.querySelector(s),r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,w:r.width,h:r.height}};
+   return {field:box(".reference-field"),lane:box(".battle-info-lane"),inspector:box(".inspector"),enemy:box(".enemy-field-half .slot-grid"),own:box(".own-field-half .slot-grid"),history:box("#opponent-turn-log"),dock:box("#battle-cue-dock"),position:getComputedStyle(document.querySelector(".battle-info-lane")).position};
+  });
+  const verify=b=>{
+   const inside=(a,p)=>a.x>=p.x-1&&a.y>=p.y-1&&a.right<=p.right+1&&a.bottom<=p.bottom+1;
+   assert.equal(b.position,"static");
+   assert.ok(inside(b.lane,b.field),"lane inside battlefield "+JSON.stringify(b));
+   assert.ok(b.lane.x>=b.inspector.right-1,"lane does not overlap inspector");
+   assert.ok(b.lane.right<=b.enemy.x+1&&b.lane.right<=b.own.x+1,"lane does not overlap slots");
+   assert.ok(inside(b.enemy,b.field)&&inside(b.own,b.field),"both slot rows inside battlefield");
+   assert.ok(Math.abs(b.enemy.x-b.own.x)<1&&Math.abs(b.enemy.right-b.own.right)<1,"slot rows aligned");
+   assert.ok(b.enemy.bottom<=b.own.y+1,"rows do not overlap");
+   assert.ok(inside(b.history,b.lane)&&inside(b.dock,b.lane),"information contained");
+  };
+  verify(await measure());
+  await page.locator('[data-id="menu"]').click();
+  await page.locator('dialog [data-id="home"]').click();
+  await page.locator('[data-id="replay-list"]').click();
+  await page.locator('[data-id="replay-open:0"]').click();
+  await page.locator("#opponent-turn-log .history-strip").first().waitFor();
+  assert.equal(await page.locator("#opponent-turn-log .history-strip").count(),31);
+  assert.equal(await page.locator("#opponent-turn-log .history-art").count(),30);
+  assert.equal(await page.locator("#opponent-turn-log .history-strip").first().getAttribute("data-id"),"history-card:10751110");
+  assert.equal(await page.locator("#opponent-turn-log .history-art").first().getAttribute("src"),"https://shadowverse-wb.com/uploads/card_image/chs/card/"+hash+".png");
+  assert.equal(await page.locator("#opponent-turn-log .history-strip").last().locator("img").count(),0);
+  await page.evaluate(()=>{
+   document.querySelector("#battle-cue-dock").innerHTML='<div class="battle-action-cue"><div><small>对手 · 使用卡牌</small><strong>非常非常非常长的临时行动描述</strong></div></div>';
+  });
+  verify(await measure());
+  await page.screenshot({path:"qa-artifacts/layout-"+width+"x"+height+".png"});
+  console.log(width+"x"+height,JSON.stringify(await measure()));
+  await page.close();
+ }
+}finally{await browser.close();server.close();}

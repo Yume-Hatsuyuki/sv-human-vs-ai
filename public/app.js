@@ -684,11 +684,7 @@ function paintOpponentTurn(){
  const heading=$("#opponent-turn-heading");
  if(heading)heading.textContent=result.complete?"对手上一轮行动":"对手近期行动";
  const scroll=host.scrollTop;
- const index=historyNameIndex(cards);
- host.innerHTML=result.rows.length?result.rows.map(l=>{
-   const v=visualLog(l,cards,index);
-   return '<div class="opponent-turn-row" title="'+esc(v.original)+'">'+esc(v.text)+'</div>';
- }).join(""):'<span class="cue-placeholder">'+(!logs&&!demo&&!replay?"等待行动记录":"暂无行动记录")+'</span>';
+ host.innerHTML=result.rows.length?historyLogRows(result.rows,true):'<span class="cue-placeholder">'+(!logs&&!demo&&!replay?"等待行动记录":"暂无行动记录")+'</span>';
  host.scrollTop=scroll;
 }
 function refreshOpponentTurn(state){
@@ -839,7 +835,7 @@ function render(confirmed=null) {
       const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
         (c.isSuperEvolved?'<em>超</em>':c.isEvolved?'<em>进</em>':"");
       const summary=presentation.rows.map(x=>x.detail).join(" · ");
-      const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
+      const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+({"守护":" effect-ward","毁灭":" effect-bane","虹吸":" effect-drain"}[x.label]||"")+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
       const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
       return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
@@ -862,7 +858,7 @@ function render(confirmed=null) {
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
     '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+counters(me,true)+'</aside>'+
     '<div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
-    '<div class="reference-field"><aside class="battle-info-lane" aria-label="战场临时信息"><section class="battle-info-history"><small id="opponent-turn-heading">对手上一轮行动</small><div id="opponent-turn-log"></div></section><section class="battle-info-current"><small>临时行动</small><div id="battle-cue-dock"></div></section></aside><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
+    '<div class="reference-field"><div class="battle-info-lane" role="complementary" aria-label="战场临时信息"><section class="battle-info-history"><small id="opponent-turn-heading">对手上一轮行动</small><div id="opponent-turn-log"></div></section><section class="battle-info-current"><small>临时行动</small><div id="battle-cue-dock"></div></section></div><div class="field-half enemy-field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half own-field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
     (!demo&&!replay&&!done?'<div id="turn-clock" class="turn-clock" role="timer" aria-label="行动超时倒计时"><small>行动剩余 · 估算</small><strong>--:--</strong><span class="clock-track"><span></span></span><small class="clock-hint"></small></div>':"")+
@@ -966,12 +962,12 @@ function historyStrip({id,text,sub="",meta="",side="",count="",evolved=false,ori
  return '<'+tag+attrs+' class="history-strip '+(side?"history-"+side:"")+'"'+(original?' title="'+esc(original)+'"':"")+'>'+
   historyArt(id,evolved)+'<span class="history-strip-copy">'+(meta?'<small class="history-meta">'+esc(meta)+'</small>':"")+'<strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</span>'+(count?'<b class="history-count">'+esc(count)+'</b>':"")+'</'+tag+'>';
 }
-function historyLogRows(logs){
+function historyLogRows(logs,compact=false){
  const names=historyNameIndex(cards);
  return (logs||[]).map(l=>{
    const v=visualLog(l,cards,names), own=Number(l.seat)===Number(game.yourSeat), side=l.seat==null?"neutral":own?"self":"opponent";
    const time=l.createdAt?new Date(l.createdAt):null, stamp=time&&!Number.isNaN(time.getTime())?time.toLocaleTimeString("zh-CN",{hour12:false}):"";
-   const meta=String(l.seq??"")+' · '+(side==="neutral"?"系统":own?"自己":"对手")+(stamp?" · "+stamp:"");
+   const meta=compact?String(l.seq??"")+(stamp?" · "+stamp:""):String(l.seq??"")+' · '+(side==="neutral"?"系统":own?"自己":"对手")+(stamp?" · "+stamp:"");
    return '<div class="history-event">'+historyStrip({id:v.ids[0],text:v.text,meta,side,evolved:v.evolved,original:v.original})+
      (v.ids.length>1?'<div class="history-related">'+v.ids.slice(1).map(id=>historyStrip({id,text:cards[id]?.[0]||id,side})).join("")+'</div>':"")+'</div>';
  }).join("");
