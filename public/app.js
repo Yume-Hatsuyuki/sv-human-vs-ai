@@ -774,7 +774,7 @@ function render(confirmed=null) {
       const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
       const status=c.type==="follower"||z==="hand"&&(v.atkDelta||v.hpDelta)?stat("attack-stat",v.attack,v.atkTone)+stat("defense-stat",v.hp,v.hpTone):c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"";
       const handCost=z==="hand"&&v.costDelta!=null&&v.costDelta!==0?stat("cost-stat "+(v.costDelta<0?"reduced":"increased"),v.cost,v.costTone):"";
-      const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops):{active:false,enhance:0};
+      const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other):{active:false,enhance:0};
       const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
       const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":special.active?"ready-gold":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
         z==="hand"&&mull&&selection.has(i)?"selected":"",
@@ -829,19 +829,20 @@ function officialClassHtml(value){
  const icon=classIcon(value);
  return icon?'<img class="official-class-icon" src="https://shadowverse-wb.com/assets/images/common/common/class/class_'+icon+'.svg" alt="'+esc(value)+'" title="'+esc(value)+'">':'<span class="unknown-class">职业未取得</span>';
 }
-function abilityHtml(id,c,player,ops=[]){
+function abilityHtml(id,c,player,ops=[],enemy={}){
  const text=abilityText(cards[id],c?.isEvolved||c?.isSuperEvolved);
- const plan=abilityConditions(text,player,ops);
+ const plan=abilityConditions(text,player,ops,enemy);
  let out="",last=0;
- for(const m of text.matchAll(/[【〖]([^】〗]+)[】〗]/g)){
+ const pattern=/若[^，。；]+，则|[【〖]([^】〗]+)[】〗]/g;
+ for(const m of text.matchAll(pattern)){
    out+=esc(text.slice(last,m.index));
-   const label=m[1].replace(/_(\d+)$/," $1");
-   const condition=plan.rows.find(r=>r.kind+"_"+r.need===m[1]);
-   out+='<span class="ability-keyword'+(condition?.met===true?" condition-met":"")+'">【'+esc(label)+'】</span>';
+   const condition=plan.rows.find(r=>r.token===m[0]);
+   const label=m[1]!=null?"【"+m[1].replace(/_(\d+)$/," $1")+"】":m[0];
+   out+='<span class="'+(m[1]!=null?"ability-keyword":"ability-if")+(condition?.eligible&&condition.met===true?" condition-met":"")+'">'+esc(label)+'</span>';
    last=m.index+m[0].length;
  }
  out+=esc(text.slice(last));
- const progress=plan.rows.length?'<div class="ability-progress">'+plan.rows.map(r=>'<span class="'+(r.met===true?"condition-met":"")+'">'+esc(r.kind)+' '+esc(r.current??"—")+'/'+esc(r.need)+(r.met===true?" · 已达条件":r.met===false?" · 未达条件":"")+'</span>').join("")+'</div>':"";
+ const progress=plan.rows.length?'<div class="ability-progress">'+plan.rows.map(r=>'<span class="'+(r.eligible&&r.met===true?"condition-met":"")+'">'+esc(r.label)+(r.met===true?(r.eligible?" · 已达条件":" · 需结算确认"):r.met===false?" · 未达条件":" · 未知")+'</span>').join("")+'</div>':"";
  return progress+'<div class="ability-copy">'+(out||"暂无卡牌描述")+'</div>';
 }
 function relatedHtml(id){
@@ -872,7 +873,7 @@ function showInspector(zone,index,pin=false) {
     statToken("费用",zone==="hand"?v.cost:cost,v.costTone)+statToken("攻击",v.attack,v.atkTone)+statToken("生命",v.hp,v.hpTone)+'</div>'+
     (v.max!=null&&v.damage>0?'<small class="inspector-damage">生命上限 '+esc(v.max)+' · 已受伤 '+esc(v.damage)+'</small>':"")+
     (formName(c.card)?'<small class="inspector-form">'+esc(formName(c.card))+'</small>':"")+'</div>'+
-    '<div class="inspector-text">'+abilityHtml(id,c,zone==="enemy"?other:me,ops)+'</div>'+relatedHtml(id)+
+    '<div class="inspector-text">'+abilityHtml(id,c,zone==="enemy"?other:me,ops,zone==="enemy"?me:other)+'</div>'+relatedHtml(id)+
     (pin?'<div class="inspector-actions">'+buttons+btn("unpin","取消选中","link")+'</div>':"");
   if(effects)effects.innerHTML=total+(effectRows?'<div class="status-list">'+effectRows+'</div>':total?"":'<p class="no-effects">未记录其他生效状态</p>')+
     (ops.length?'<div class="available-ops">可用操作：'+esc([...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"))+'</div>':"")+

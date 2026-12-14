@@ -377,3 +377,28 @@ test("official ability metadata drives conditional highlights without changing l
  assert.deepEqual(relatedCards("1",[...cat[1],null,null,null,null,{relatedCardIds:["3"]}],cat),["3","2"]);
  assert.equal(classIcon("Nightmare"),"nightmare");assert.equal(classIcon("超越者"),"nemesis");
 });
+
+test("fanfare previews use current official conditions and exclude later triggers",()=>{
+ const ops=[{actionType:"move",moveKind:"Play",index:0}];
+ const p=(t,me,enemy={})=>abilityConditions(t,me,ops,enemy);
+ const mac="【入场曲】【唤灵_10】召唤3个『腐臭的僵尸』。\n自己的亡者·随从进入战场时，若为自己的回合，则使其+1/+0。";
+ const cat="【入场曲】【唤灵_4】本随从进化。\n本随从进化时，将1张『天眼深渊』加入手牌。";
+ const rabbit="【入场曲】若自己的主战者的生命值大于对手的主战者的生命值，则召唤2个『蝙蝠』。\n【进化时】发动与【入场曲】相同的能力。";
+ assert.equal(p(mac,{graveyardCount:9}).active,false);
+ assert.equal(p(mac,{graveyardCount:10}).active,true);
+ assert.equal(p(cat,{graveyardCount:3}).active,false);
+ assert.equal(p(cat,{graveyardCount:4}).active,true);
+ assert.equal(p(rabbit,{life:13},{life:12}).active,true);
+ assert.equal(p(rabbit,{life:13},{life:13}).active,false);
+ assert.equal(p(rabbit,{life:12},{life:13}).active,false);
+ assert.equal(p(rabbit,{life:20},{}).rows[0].met,null);
+ assert.equal(p("【入场曲】抽取1张卡牌。\n【进化时】【唤灵_4】强化。",{graveyardCount:20}).active,false);
+ assert.equal(p("【入场曲】抽取1张卡牌。\n自己的回合结束时，【连击_3】抽牌。",{combo:8}).active,false);
+ assert.equal(p("【入场曲】【连击_3】抽取1张卡牌。",{combo:2}).active,true);
+ assert.equal(p("【入场曲】若为【觉醒】，则抽取1张卡牌。",{maxPp:7}).active,true);
+ assert.equal(p("【入场曲】若自己的战场上的护符的张数为3张或以上，则本随从进化。",{board:[{type:"amulet"},{type:"amulet"},{type:"amulet"}]}).active,true);
+ assert.equal(p("【入场曲】若自己的牌组中没有重复卡牌，则强化。",{}).active,false);
+ assert.equal(abilityConditions(mac,{graveyardCount:10},[]).active,false);
+ assert.equal(p("【入场曲】召唤1个『A』。【协作_20】追加。",{rally:20}).active,true);
+ assert.equal(p("【爆能强化_7】强化。",{pp:7}).enhance,7);
+});
