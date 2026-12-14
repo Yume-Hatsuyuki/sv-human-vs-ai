@@ -42,7 +42,10 @@ const server=createServer(async(req,res)=>{
   if(path==="/api/deck/user-key")return json([]);
   if(path==="/api/join-game")return json({gameId,opponentName:"对手"});
   if(path==="/api/games/"+gameId+"/state"){polls++;if(state.seq===12)state=final;return json(state);}
-  if(path==="/api/games/"+gameId+"/spectate")return json({...info,logs:info.logs.filter(x=>x.seq<=state.seq),replayFrames:info.replayFrames.filter(x=>x.seq<=state.seq)});
+  if(path==="/api/games/"+gameId+"/spectate"){
+   if(state.seq===16)await new Promise(r=>setTimeout(r,750));
+   return json({...info,logs:info.logs.filter(x=>x.seq<=state.seq),replayFrames:info.replayFrames.filter(x=>x.seq<=state.seq)});
+  }
   if(path==="/api/games/"+gameId+"/action"){
    let body="";for await(const chunk of req)body+=chunk;
    const action=JSON.parse(body);actionRequests.push(action);
@@ -64,7 +67,7 @@ await new Promise(r=>server.listen(0,"127.0.0.1",r));origin="http://127.0.0.1:"+
 const browser=await chromium.launch({headless:true});
 try{
  await mkdir("qa-artifacts",{recursive:true});
- const page=await browser.newPage({viewport:{width:1600,height:900},serviceWorkers:"block",reducedMotion:"no-preference"});
+ const page=await browser.newPage({viewport:{width:1600,height:900},serviceWorkers:"block",reducedMotion:"reduce"});
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.addInitScript(id=>{
   localStorage.setItem("nova:key",JSON.stringify("sva_user_mock_test"));
@@ -96,6 +99,11 @@ try{
  await enemyTile.click();
  await page.locator(".presentation-ghost").first().waitFor({state:"attached"});
  assert.equal(await enemyTile.count(),1,"defender remains before physical contact");
+ const visible=await page.locator(".presentation-ghost").first().evaluate(el=>({display:getComputedStyle(el.parentElement).display,rect:el.getBoundingClientRect().width}));
+ assert.notEqual(visible.display,"none","explicit game switch overrides system reduced motion");
+ assert.ok(visible.rect>0);
+ await page.evaluate(()=>document.querySelector('[data-id="card:enemy:0"]').click());
+ assert.ok(await page.locator("#presentation-skip").count(),"stale card click cannot cancel playback");
  assert.equal(actionRequests.length,1);
  assert.ok((await page.evaluate(()=>JSON.parse(localStorage.getItem("nova:turn-clock")).id)).includes('"11"'),"clock uses accepted seq before visuals finish");
  await enemyTile.waitFor({state:"detached"});
