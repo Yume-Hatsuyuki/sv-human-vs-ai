@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {confirmedVoiceEvent,transitionVoiceEvents,resolveCardVoice,CardVoicePlayer} from "./public/voices.js";
+import {confirmedVoiceEvent,transitionVoiceEvents,resolveCardVoice,CardVoicePlayer,voiceSpectateInfo} from "./public/voices.js";
 const baseUrl="https://sva.hypd.asia/data/audio/jpn/";
 const card=(id,ev=false)=>({card:{cardId:id},type:"follower",isEvolved:ev});
 const p=(board=[],hand=[],destroyedFollowers=[])=>({board,hand,destroyedFollowers});
@@ -169,4 +169,30 @@ test("specific act and evolved skill slots are preferred",()=>{
  j.cards[1].base.skill=["1/skill.mp3"];j.cards[1].base.evo_skill=["1/evo_skill.mp3"];j.cards[1].base.act=["1/act.mp3"];
  assert.equal(resolveCardVoice(j,{id:1,slot:"act"}).slot,"act");
  assert.equal(resolveCardVoice(j,{id:1,slot:"skill",evolved:true}).slot,"evo_skill");
+});
+
+test("live zero-based action log aligns with post-action seq without modifying input",()=>{
+ const logs=Array.from({length:38},(_,seq)=>({seq,seat:1,actionType:seq===37?"end_turn":"move"}));
+ const info={actionCount:38,current:{seq:38},logs,replayFrames:null};
+ const normalized=voiceSpectateInfo(info);
+ assert.equal(normalized.logs.at(-1).seq,38);
+ assert.equal(info.logs.at(-1).seq,37);
+ assert.equal(voiceSpectateInfo({...info,logs:logs.slice(1)}).logs[0].seq,1);
+ assert.equal(voiceSpectateInfo({...info,logs:logs.map(l=>({...l,seq:l.seq+1}))}).logs.at(-1).seq,38);
+});
+test("Ceres confirmed own end turn with observed heal plays the actual skill asset",async()=>{
+ const j=JSON.parse(await readFile(new URL("./public/voices.json",import.meta.url),"utf8"));
+ const before={...state(37,p(),{...p([card(10854120,true)]),life:13}),yourSeat:1};
+ const after={...state(38,p(),{...p([card(10854120,true)]),life:17}),yourSeat:1};
+ const events=transitionVoiceEvents(before,after,{actionType:"end_turn"},[],cat);
+ assert.equal(events.length,1);
+ assert.deepEqual([events[0].id,events[0].seat,events[0].slot,events[0].seq,events[0].settlement],["10854120",1,"skill",38,true]);
+ assert.equal(resolveCardVoice(j,events[0]).url,baseUrl+"10854120/skill.mp3");
+ const logs=[{seq:38,seat:1,actionType:"end_turn",description:"後攻がターン終了"}];
+ assert.equal(transitionVoiceEvents({...before,yourSeat:0},{...after,yourSeat:0},null,logs,cat).length,1);
+ assert.deepEqual(transitionVoiceEvents(before,after,null,[{...logs[0],seat:0}],cat),[]);
+ assert.deepEqual(transitionVoiceEvents(before,{...after,battle:{...after.battle,second:{...after.battle.second,life:13}}},{actionType:"end_turn"},[],cat),[]);
+ assert.deepEqual(transitionVoiceEvents(before,{...after,seq:39},null,[{...logs[0],seq:39}],cat),[]);
+ assert.deepEqual(transitionVoiceEvents(before,after,null,[],cat),[]);
+ assert.equal(transitionVoiceEvents(before,after,{actionType:"end_turn"},[...logs,{seq:38,seat:1,eventType:"EffectTriggered",sourceCardId:10854120}],cat).filter(e=>e.slot==="skill").length,1);
 });

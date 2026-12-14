@@ -1,5 +1,5 @@
 import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
-import {CardVoicePlayer,transitionVoiceEvents} from "./voices.js";
+import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
@@ -56,7 +56,7 @@ function queueVoiceTransition(before,after,confirmed=null,knownLogs=null){
  const needLogs=knownLogs==null&&!demo&&!replay;
  const pending=needLogs?publicReplayApi("games/"+id+"/spectate").catch(()=>null):Promise.resolve({logs:knownLogs||[]});
  voiceRequests=voiceRequests.then(async()=>{
-  const info=await Promise.race([pending,new Promise(r=>setTimeout(()=>r(null),1500))]);
+  const info=voiceSpectateInfo(await Promise.race([pending,new Promise(r=>setTimeout(()=>r(null),1500))]));
   if(generation!==voiceGeneration||stamp!==epoch||!voicePlayer.enabled||game?.gameId!==id)return;
   voicePlayer.enqueue(transitionVoiceEvents(before,after,confirmed,info?.logs||[],cards,presentationPlan(before,after,confirmed,info,cards)));
  }).catch(()=>{});
@@ -1030,6 +1030,7 @@ async function commitScene(step,stamp,attackGhost=null){
    fxImpact(r,e.level===2?"super":"heal");fxText(r,e.level===2?"超进化":"进化",e.level===2?"super":"evolve");
   }else if(e.kind==="effects"||e.kind==="keywords")fxPulse(node,"neutral");
  }
+ step.onSettlement?.();
  // A public gain should animate at the boundary where its visible count
  // increases. Do not animate a speculative gain from an omitted list.
  const handChanges=changes.filter(e=>e.zone!=="enemy"||e.kind!=="publicHandNew"||!sides(after)[1].publicHandPending);
@@ -1162,7 +1163,7 @@ function startPresentation(before,after,confirmed=null,info=null){
     // Do not discard a slow but valid spectate response at 1500ms.
     // publicReplayApi already enforces a 20s network timeout. Skip/navigation
     // remain available, and later accepted packets keep buffering.
-    const data=await item.request;
+    const data=voiceSpectateInfo(await item.request);
     if(!sceneAlive(stamp))return;
     const steps=presentationPlan(item.before,item.after,item.confirmed,data,cards);
     tracePresentation("plan",{from:item.before.seq,to:item.after.seq,logs:Array.isArray(data?.logs)?data.logs.length:0,frames:steps.filter(s=>s.exact).length,actions:steps.reduce((n,s)=>n+s.actions.length,0),spectate:!!data});
@@ -1174,7 +1175,15 @@ function startPresentation(before,after,confirmed=null,info=null){
     };
     for(const step of steps){
      if(!sceneAlive(stamp))return;
-     if(step.exact)step.onEntry=()=>{if(sceneAlive(stamp))playEntries(step.seq);};
+     if(step.exact){
+      step.onEntry=()=>{if(sceneAlive(stamp))playEntries(step.seq);};
+      step.onSettlement=()=>{
+       if(!sceneAlive(stamp))return;
+       const settled=voices.filter(v=>v.settlement&&v.seq===step.seq);
+       for(const ev of settled)voices.splice(voices.indexOf(ev),1);
+       if(settled.length)voicePlayer.enqueue(settled);
+      };
+     }
      if(!step.actions.length){
       // Even when public action logs are absent, observed state transitions
       // remain visible. Do not invent the attacker or intermediate damage.
@@ -1772,7 +1781,7 @@ function showReplayFrame(index) {
   if(!consecutive)resetBattleVisuals();
   replayIndex=index;game=replayState(replay,index,replaySeat);
   const staged=previous&&startPresentation(previous,game,null,replay);
-  if(previous&&!staged)queueVoiceTransition(previous,game,null,replay.logs||[]);
+  if(previous&&!staged)queueVoiceTransition(previous,game,null,voiceSpectateInfo(replay)?.logs||[]);
   opponent=(replaySeat?replay.firstAgentName:replay.secondAgentName);
   selection.clear();attackSource=null;focusCard=null;resultDismissed=false;
   if(index===replay.replayFrames.length-1)stopReplay();

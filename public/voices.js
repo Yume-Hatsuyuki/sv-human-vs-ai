@@ -117,6 +117,40 @@ function observedEntryVoices(before,after,events,logs,steps){
  }
  return out;
 }
+// Align only complete histories verified to be zero-based.
+export function voiceSpectateInfo(info){
+ const logs=info?.logs,n=Number(info?.actionCount);
+ if(!Number.isSafeInteger(n)||n<1||Number(info?.current?.seq)!==n||!Array.isArray(logs)||logs.length!==n)return info;
+ const ordered=[...logs].sort((a,b)=>Number(a.seq)-Number(b.seq));
+ if(!ordered.every((l,i)=>l.seq!=null&&Number(l.seq)===i))return info;
+ return {...info,logs:ordered.map(l=>({...l,seq:Number(l.seq)+1}))};
+}
+// Verified card-specific settlement rules, never a generic heal-to-skill guess.
+const endTurnHealSkills=new Set(["10854120"]);
+function observedEndTurnSkills(before,after,confirmed,logs,steps,events){
+ const out=[];
+ const boundaries=Array.isArray(steps)&&steps.length?steps.filter(s=>s.exact&&s.before&&s.after):[{before,after}];
+ for(const step of boundaries){
+  const a=step.before,b=step.after,from=Number(a.seq),to=Number(b.seq);
+  if(!Number.isFinite(from)||to!==from+1)continue;
+  const own=Number(a.yourSeat);
+  const acknowledged=from===Number(before.seq)&&confirmed?.actionType==="end_turn"&&[0,1].includes(own);
+  const endings=(Array.isArray(logs)?logs:[]).filter(l=>Number(l.seq)===to&&l.actionType==="end_turn"&&l.seat!=null&&[0,1].includes(Number(l.seat)));
+  const seats=new Set(endings.map(l=>Number(l.seat)));
+  if(acknowledged)seats.add(own);
+  if(seats.size!==1)continue;
+  const seat=[...seats][0],old=player(a,seat),fresh=player(b,seat);
+  if(old?.life==null||fresh?.life==null||!Number.isFinite(Number(old.life))||!Number.isFinite(Number(fresh.life))||Number(fresh.life)<=Number(old.life))continue;
+  const candidates=(old.board||[]).filter(c=>c.type==="follower"&&endTurnHealSkills.has(String(cardId(c))));
+  for(const c of candidates){
+   const id=String(cardId(c));
+   if(!(fresh.board||[]).some(x=>String(cardId(x))===id&&x.type==="follower"))continue;
+   if(events.some(e=>e.id===id&&e.seat===seat&&e.seq===to&&e.slot==="skill"))continue;
+   out.push({id,seat,slot:"skill",evolved:evo(c),context:null,seq:to,inferred:true,settlement:true});
+  }
+ }
+ return out;
+}
 export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={},steps=null){
  const from=Number(before?.seq),to=Number(after?.seq);
  if(!before||!after||before.gameId!==after.gameId||Number(before.yourSeat)!==Number(after.yourSeat)||before.seq==null||after.seq==null||!Number.isFinite(from)||!Number.isFinite(to)||to<=from||String(after.phase).startsWith("mulligan")||String(before.phase).startsWith("mulligan"))return [];
@@ -142,6 +176,7 @@ export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={},s
   if(e.slot==="act"&&activated.some(s=>s.seq===e.seq&&s.seat===e.seat&&s.id===e.id))out.splice(i,1);
  }
  out.push(...observedEntryVoices(before,after,out,logs,steps));
+ out.push(...observedEndTurnSkills(before,after,confirmed,logs,steps,out));
  out.sort((a,b)=>a.seq-b.seq);
  for(const d of deaths)if(d)out.push(...d);
  return out;
