@@ -24,7 +24,7 @@ let key = read("key") || "",
   epoch = 0,
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
-  msgTimer, evoToastTimer,
+  msgTimer, evoToastTimer, evoToastQueue=[],
   busy = false,
   selection = new Set(),
   actions = [],
@@ -425,17 +425,23 @@ function crestBar(p) {
   }).join("") + '</div>';
 }
 function clearEvolutionToast(){
- clearTimeout(evoToastTimer);evoToastTimer=null;
+ clearTimeout(evoToastTimer);evoToastTimer=null;evoToastQueue=[];
  document.getElementById("evolution-unlock-toast")?.remove();
 }
 function showEvolutionToast(notices){
- clearEvolutionToast();
- const el=document.createElement("div");
- el.id="evolution-unlock-toast";el.className="unlock-toast"+(notices.includes("超进化解禁")?" unlock-super":"");
- el.setAttribute("role","status");el.textContent=notices.join("　·　");
- // Outside main: normal board updates do not remove or replay the notification.
- document.body.append(el);
- evoToastTimer=setTimeout(clearEvolutionToast,2500);
+ evoToastQueue.push(...notices);
+ if(evoToastTimer!=null)return;
+ const next=()=>{
+   document.getElementById("evolution-unlock-toast")?.remove();
+   const label=evoToastQueue.shift();
+   if(!label){evoToastTimer=null;return;}
+   const el=document.createElement("div");
+   el.id="evolution-unlock-toast";el.className="unlock-toast"+(label==="超进化解禁"?" unlock-super":"");
+   el.setAttribute("role","status");el.textContent=label;
+   document.body.append(el);
+   evoToastTimer=setTimeout(next,3200);
+ };
+ next();
 }
 function collectEvolutionNotices(status,ownTurn){
  if(!ownTurn)return [];
@@ -460,14 +466,16 @@ function render() {
   actions = game.isYourTurn && !done ? (game.legalActions || []) : [];
   if(pendingChoice&&(pendingChoice.gameId!==game.gameId||String(pendingChoice.seq)!==String(game.seq)||!ownTurn))pendingChoice=null;
   const evo=evolutionStatus(me,actions,ownTurn&&!replay,Number(game.yourSeat)===1);
+  const enemyEvo=evolutionStatus(other,[],false,Number(game.yourSeat)===0);
   const attackOps = attackSource == null ? [] : valid("board", attackSource).filter(a => ["Attack","AttackLeader"].includes(a.moveKind));
   function stats(p,name,own) {
-    const point=(kind,state,points)=>'<span class="'+(own&&state.ready?kind+'-live'+(state.legal?' evo-target-ready':' evo-no-target'):"")+'" title="'+esc(!own?kind.toUpperCase():state.legal?"有可选随从":state.ready?"已解禁，尚无合法进化目标":state.unlocked?"当前不可使用":"第 "+state.threshold+" 回合解禁")+'">'+kind.toUpperCase()+' '+esc(points)+'</span>';
+    const resource=own?evo:enemyEvo;
+    const point=(kind,state,points)=>'<span class="'+(state.lit&&!mull?kind+'-live':"")+'" title="'+esc(!state.unlocked?"第 "+state.threshold+" 回合解禁":Number(points)<=0?"点数已耗尽":state.legal?"有可选随从":own&&ownTurn?"已解禁 · 剩余点数（实际操作以卡牌标记为准）":"已解禁 · 剩余点数")+'">'+kind.toUpperCase()+' '+esc(points)+'</span>';
     const owner=replay?(replayOwners[p.isSecond?1:0]||""):!demo?(own?resolveOwnerName(agent):opponentOwner):"";
     const leader='<div class="leader-identity"><div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
-      '<span class="evo-points">'+point("ep",evo.ep,p.ep)+point("sep",evo.sep,p.sep)+'</span>'+crestBar(p)+'</div>';
+      '<span class="evo-points">'+point("ep",resource.ep,p.ep)+point("sep",resource.sep,p.sep)+'</span>'+crestBar(p)+'</div>';
   }
   function counters(p,own) {
     return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b>'+(p.banishedCount!=null?'　消失 <b>'+esc(p.banishedCount)+'</b>':"")+'</span><span>手牌 <b>'+esc(p.handCount)+'</b>　牌库 <b>'+esc(p.deckCount)+'</b></span></div>';
@@ -520,7 +528,7 @@ function render() {
     (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外能量点 +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
     resultHtml+'</section>';
-  if(done||replay||!ownTurn)clearEvolutionToast();
+  if(done||replay)clearEvolutionToast();
   else if(notices.length)showEvolutionToast(notices);
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
@@ -837,7 +845,7 @@ async function openReplay(i) {
   if(!Array.isArray(data.replayFrames)||!data.replayFrames.length)throw Error("该对局没有完整重播，请选择其他对局");
   data.replayFrames.forEach((_,n)=>replayState(data,n,1));
   clearTimeout(timer);epoch++;waiting=false;stopReplay();
-  stopTurnClock();
+  stopTurnClock();clearEvolutionToast();
   demo=true;fixture=null;replay=data;replaySeat=1;announced.clear();historyTab="logs";historySide=0;
   replayOwners={};
   close();showReplayFrame(0);

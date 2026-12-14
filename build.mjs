@@ -12,3 +12,19 @@ if (relay) {
   );
   writeFileSync(file, html);
 }
+
+// Version every frontend dependency together, avoiding a stale JS/CSS mix
+// when GitHub Pages is updated. Keep local source files usable without a build.
+import { createHash } from "node:crypto";
+const version = (process.env.GITHUB_SHA || createHash("sha256")
+  .update(readFileSync("public/app.js"))
+  .update(readFileSync("public/core.js"))
+  .update(readFileSync("public/style.css")).digest("hex")).slice(0,16);
+const htmlPath="public/index.html", appPath="public/app.js";
+writeFileSync(htmlPath,readFileSync(htmlPath,"utf8")
+  .replace(/(href|src)="(style\.css|app\.js|qr\.js)(?:\?v=[a-f0-9]+)?"/g,
+    (_,attr,path)=>attr+'="'+path+'?v='+version+'"'));
+writeFileSync(appPath,readFileSync(appPath,"utf8")
+  .replace(/"\.\/core\.js(?:\?v=[a-f0-9]+)?"/g,'"./core.js?v='+version+'"')
+  .replace(/"\.\/cards\.json(?:\?v=[a-f0-9]+)?"/g,'"./cards.json?v='+version+'"'));
+console.log("Frontend asset version:",version);

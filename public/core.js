@@ -399,7 +399,10 @@ export function evolutionStatus(player={},actions=[],ownTurn=false,isSecond=play
    const unlocked=turn>=threshold;
    const legal=ownTurn&&Array.isArray(actions)&&actions.some(a=>a.moveKind===kind);
    const ready=ownTurn&&(legal||(unlocked&&Number(points)>0&&!used));
-   return {unlocked,legal,ready,threshold};
+   // Color communicates unlocked resource stock, not whether a target exists
+   // or the once-per-turn evolution action has already been consumed.
+   const lit=(unlocked||legal)&&Number(points)>0;
+   return {unlocked,legal,ready,lit,threshold};
  };
  return {ep:status("Evolve",player.ep,isSecond?4:5),sep:status("SuperEvolve",player.sep,isSecond?6:7)};
 }

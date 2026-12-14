@@ -972,3 +972,26 @@ body {
 #evolution-unlock-toast {position:fixed;z-index:20;top:38%;max-width:90vw;white-space:normal;text-align:center;animation:stable-toast 2.5s both}
 #evolution-unlock-toast.unlock-super {color:#f3d9ff;border-color:#dfb0ff;background:#3a2559f2;box-shadow:0 0 30px #be83ff55}
 @media(prefers-reduced-motion:reduce){#evolution-unlock-toast{animation:none}}
+
+
+/* Solid, fully filled EP / SEP indicators for unlocked remaining resources. */
+.reference-board .reference-leader .evo-points .ep-live {
+ background:#eac153;color:#241b08;border:1px solid #fff0b1;
+ box-shadow:0 0 8px #f8c55b88;font-weight:800;text-shadow:none;
+}
+.reference-board .reference-leader .evo-points .sep-live {
+ background:#a575ef;color:#140b25;border:1px solid #ecd8ff;
+ box-shadow:0 0 8px #d19bff88;font-weight:800;text-shadow:none;
+}
+#evolution-unlock-toast {
+ top:50%;width:max-content;max-width:90vw;padding:12px 38px;
+ background:#573b15;color:#fff0b6;border:2px solid #f5cf75;border-radius:8px;
+ box-shadow:0 0 25px #e0ad4b66;font-weight:800;
+ animation:evolution-toast-visible 3.2s both;pointer-events:none;
+}
+#evolution-unlock-toast.unlock-super {
+ background:#4d2d80;color:#f6e6ff;border-color:#e0b7ff;
+ box-shadow:0 0 25px #bc87ff88;
+}
+@keyframes evolution-toast-visible {0%{opacity:0}6%,91%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#evolution-unlock-toast{animation:none}}

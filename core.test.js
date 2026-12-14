@@ -231,3 +231,19 @@ test("evolution unlock is independent of board targets, shared turn use and seat
  assert.deepEqual(evolutionNotices(s,true,seen),["超进化解禁"]);
  assert.deepEqual(evolutionNotices(s,true,seen),[]);
 });
+
+test("EP and SEP stock stays filled after unlock independently of turn, target, or shared action use",()=>{
+ const p={turnCount:6,ep:1,sep:2,evolvedThisTurn:true,board:[]};
+ let s=evolutionStatus(p,[],true,true);
+ assert.equal(s.ep.lit,true);assert.equal(s.sep.lit,true);
+ assert.equal(s.ep.ready,false);assert.equal(s.sep.legal,false);
+ s=evolutionStatus(p,[],false,true);
+ assert.equal(s.ep.lit,true);assert.equal(s.sep.lit,true);
+ assert.equal(evolutionStatus({...p,ep:0},[],true,true).ep.lit,false);
+ assert.equal(evolutionStatus({...p,turnCount:5},[],true,true).sep.lit,false);
+ assert.equal(evolutionStatus({...p,turnCount:6},[],true,false).sep.lit,false);
+ assert.equal(evolutionStatus({...p,turnCount:7},[],true,false).sep.lit,true);
+ const seen=new Set();
+ assert.deepEqual(evolutionNotices(evolutionStatus(p,[],true,true),true,seen),["进化解禁","超进化解禁"]);
+ assert.deepEqual(evolutionNotices(evolutionStatus(p,[],true,true),true,seen),[]);
+});
