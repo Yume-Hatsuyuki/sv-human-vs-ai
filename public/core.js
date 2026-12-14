@@ -291,10 +291,11 @@ export function directChoicePlan(action, card, me, other) {
   }
   if(!["Play","PlayEnhanced","Evolve","SuperEvolve","Act"].includes(kind))return null;
   const choices=action.choices;
-  if(!Array.isArray(choices)||choices.length<2||!choices.every((v,i)=>String(v)===String(i)))return null;
+  if(!Array.isArray(choices)||choices.length<1||!choices.every((v,i)=>String(v)===String(i)))return null;
   const text=String((kind==="Evolve"||kind==="SuperEvolve"?card[7]||card[4]:card[4])||"");
   const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   const get=tag=>lines.find(s=>s.startsWith("【"+tag+"】"))?.slice(tag.length+2);
+  const activation=()=>lines.find(s=>/^(?:费用\d+)?【启动】/.test(s))?.replace(/^(?:费用\d+)?【启动】/,"");
   let effect;
   if(kind==="Play"||kind==="PlayEnhanced"){
     effect=get("入场曲");
@@ -309,22 +310,33 @@ export function directChoicePlan(action, card, me, other) {
       if(lines.some(l=>l!==enh[0]&&/【爆能强化/.test(l)))return null;
     }else if(/【爆能强化/.test(text)&&lines.some(l=>/【爆能强化/.test(l)&&!/^【爆能强化[_ ]\d+】/.test(l)))return null;
     if(lines.some(l=>l.startsWith("【入场曲】")&&l.slice("【入场曲】".length)!==effect))return null;
-  }else if(kind==="Act")effect=get("启动");
+  }else if(kind==="Act")effect=activation();
   else {
-    if(kind==="SuperEvolve"&&get("超进化时")!=null)return null;
-    effect=get("进化时");
+    const normal=get("进化时"),superEffect=get("超进化时");
+    // Super evolution may execute both triggers. Do not merge two effects.
+    if(kind==="SuperEvolve"&&superEffect!=null){
+      if(normal!=null)return null;
+      effect=superEffect;
+    }else effect=normal;
     if(effect==="发动与【入场曲】相同的能力。")effect=get("入场曲");
   }
   if(!effect)return null;
   // No preceding random effects, conditional target constraints, mode choices,
   // or additional selections. Reject multiline unclassified continuation.
-  const match=effect.match(/^选择(对手|自己)的战场上的1[个张](其他)?(随从|卡牌)[，,]/);
-  if(!match||/选择|【模式】/.test(effect.slice(match[0].length)))return null;
+  // Safe simple prefixes that don't change the enemy target set.
+  if(kind==="Act"&&effect.startsWith("破坏本卡牌。")&&effect.includes("选择对手"))effect=effect.slice("破坏本卡牌。".length);
+  const match=effect.match(/^选择(对手|自己)的战场上的1[个张](进化前的)?(其他)?(随从|卡牌|护符)[，,]/);
+  if(!match){
+    const handMatch=effect.match(/^选择自己的1张手牌[，,]/);
+    if(!handMatch||!["Evolve","SuperEvolve"].includes(kind)||/选择|【模式】/.test(effect.slice(handMatch[0].length))||!Array.isArray(me.hand)||me.hand.length!==choices.length)return null;
+    return {zone:"hand",targets:me.hand.map((_,index)=>({index,ordinal:index})),explicit:false};
+  }
+  if(/选择|【模式】/.test(effect.slice(match[0].length)))return null;
   const zone=match[1]==="对手"?"enemy":"board", board=(zone==="enemy"?other:me).board||[];
   // We deliberately do not guess which candidates were excluded by engine
   // targeting rules. Map only when the entire matching board set agrees.
   const targets=board.map((c,index)=>({c,index})).filter(({c,index})=>
-    (match[3]==="卡牌"||c.type==="follower")&&(!match[2]||(!kind.startsWith("Play")&&index!==Number(action.index))));
+    (match[4]==="卡牌"||c.type===(match[4]==="护符"?"amulet":"follower"))&&(!match[2]||(!c.isEvolved&&!c.isSuperEvolved))&&(!match[3]||(!kind.startsWith("Play")&&index!==Number(action.index))));
   if(targets.length!==choices.length)return null;
   // If targetability is not a simple visible set, do not infer its order.
   if(zone==="enemy"&&targets.some(({c})=>!Number.isFinite(Number(c.keywords??0))||((Number(c.keywords||0)&(128|512|65536))!==0)||c.tempStealth))return null;
@@ -819,4 +831,52 @@ export function dragAttackTargets(actions,board,enemy,index){
 }
 export function dragAttackAction(actions,board,enemy,index,zone,target){
  return dragAttackTargets(actions,board,enemy,index).find(t=>t.zone===zone&&t.index===target)?.action??null;
+}
+
+export const battleSettings=[
+ ["end-confirm","回合结束确认"],["end-attack","还有可以攻击的随从时"],["end-play","还有可以使用的卡牌时"],
+ ["end-extra","还有可以通过额外能量点使用的卡牌时"],["end-fuse","还有可以融合的卡牌时"],
+ ["end-act","还有可以启动的护符时"],["evolve-confirm","进化前确认（含超进化）"],
+ ["fuse-confirm","使用仍可融合的卡牌前提醒"],["act-confirm","启动前确认"],
+ ["turn-notice","回合切换提醒"],["unlock-notice","进化及超进化解禁提醒"]
+];
+export function evolveDragTargets(actions,board,kind){
+ if(!["Evolve","SuperEvolve"].includes(kind)||!Array.isArray(board))return [];
+ const valid=(actions||[]).filter(a=>a.actionType==="move"&&a.moveKind===kind&&a.index!=null&&board[Number(a.index)]?.type==="follower");
+ return valid.filter(a=>valid.filter(b=>Number(b.index)===Number(a.index)).length===1).map(a=>({index:Number(a.index),zone:"board",action:a}));
+}
+export function endTurnWarnings(actions,me,catalogue,enabled=()=>true){
+ const ops=(actions||[]).filter(a=>a.actionType==="move"),out=[];
+ const count=(kind,arr,label)=>{const n=new Set(arr.filter(a=>a.index!=null).map(a=>Number(a.index))).size;if(n&&enabled(kind))out.push({key:kind,count:n,label});};
+ count("end-attack",ops.filter(a=>["Attack","AttackLeader"].includes(a.moveKind)),"仍有随从可以攻击");
+ const play=ops.filter(a=>String(a.moveKind).startsWith("Play")),normal=[],extra=[];
+ for(const a of play){
+   const c=me.hand?.[Number(a.index)],card=catalogue[c?.card?.cardId];
+   let cost=visualCardStats(c||{},card||[],"hand").cost;
+   if(a.moveKind==="PlayEnhanced"){
+     const thresholds=[...abilityText(card).matchAll(/【爆能强化[_ ](\d+)】/g)].map(m=>+m[1]);
+     const pp=Number(me.pp);
+     const reachable=thresholds.filter(n=>n<=pp+(extraPpStatus(me,true).available?1:0));
+     cost=reachable.length?Math.max(...reachable):null;
+   }else if(a.moveKind!=="Play")cost=null;
+   if(cost!=null&&cost>Number(me.pp)&&extraPpStatus(me,true).available)extra.push(a);else normal.push(a);
+ }
+ count("end-play",normal,"仍有卡牌可以使用");
+ count("end-extra",extra,"仍有卡牌可以通过额外能量点使用");
+ count("end-fuse",ops.filter(a=>a.moveKind==="Fuse"),"仍有卡牌可以融合");
+ count("end-act",ops.filter(a=>a.moveKind==="Act"),"仍有卡牌可以启动");
+ return out;
+}
+export function turnNoticePlan(state,previousKey){
+ if(!state?.battle||state.status==="finished"||String(state.phase).startsWith("mulligan"))return null;
+ const seat=Number(state.yourSeat);
+ if(![0,1].includes(seat))return null;
+ const own=!!state.isYourTurn,active=own?seat:1-seat,p=active===0?state.battle.first:state.battle.second;
+ const turn=resourceNumber(p?.turnCount);
+ if(turn==null)return null;
+ const key=[state.gameId??"local",active,turn,state.battle.totalTurns??""].join(":");
+ if(key===previousKey)return null;
+ const ep=active===1?4:5,sep=active===1?6:7;
+ let subtitle=turn<ep?"离进化解禁还有 "+(ep-turn)+" 回合":turn===ep?"进化解禁":turn<sep?"离超进化解禁还有 "+(sep-turn)+" 回合":turn===sep?"超进化解禁":"第 "+turn+" 回合";
+ return {key,own,turn,subtitle};
 }

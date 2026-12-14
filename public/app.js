@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -40,7 +40,7 @@ const error = (e) => {
   msgTimer = setTimeout(() => (n.textContent = ""), 6000);
 };
 function close() {
-  choiceContext=null;
+  choiceContext=null;confirmContext=null;
   document.body.append($("#notice"));
   modal.close();
 }
@@ -468,7 +468,7 @@ function collectEvolutionNotices(status,ownTurn){
 }
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
- cancelHandDrag();
+ cancelHandDrag();clearTurnNotice();turnNoticeKey=null;
  visualPrevious=null;visualArchive=[];lastLifeFeedback=[];
  clearLifePopup();clearActionCues();
  document.getElementById("battle-fx-layer")?.remove();
@@ -763,7 +763,11 @@ function render(confirmed=null) {
   const attackOps = attackSource == null ? [] : valid("board", attackSource).filter(a => ["Attack","AttackLeader"].includes(a.moveKind));
   function stats(p,name,own) {
     const resource=own?evo:enemyEvo;
-    const point=(kind,state,points)=>'<span class="'+(state.lit&&!mull?kind+'-live':"")+'" title="'+esc(!state.unlocked?"第 "+state.threshold+" 回合解禁":Number(points)<=0?"点数已耗尽":state.legal?"有可选随从":own&&ownTurn?"已解禁 · 剩余点数（实际操作以卡牌标记为准）":"已解禁 · 剩余点数")+'">'+kind.toUpperCase()+' '+esc(points)+'</span>';
+    const point=(kind,state,points)=>{
+      const drag=own&&ownTurn&&!replay&&!pendingChoice&&evolveDragTargets(actions,me.board,kind==="ep"?"Evolve":"SuperEvolve").length>0;
+      const title=!state.unlocked?"第 "+state.threshold+" 回合解禁":Number(points)<=0?"点数已耗尽":drag?"拖到随从上进行"+(kind==="ep"?"进化":"超进化"):"已解禁 · 剩余点数";
+      return '<span class="evo-orb '+kind+(state.lit&&!mull?" "+kind+"-live":"")+(drag?" evo-draggable":"")+'" data-evo="'+kind+'" title="'+esc(title)+'"><small>'+kind.toUpperCase()+'</small><b>'+esc(points)+'</b></span>';
+    };
     const owner=replay?(replayOwners[p.isSecond?1:0]||""):!demo?(own?resolveOwnerName(agent):opponentOwner):"";
     const leader='<div class="leader-identity">'+(!demo&&!replay&&classIcon(own?agent?.deckClass:opponentMeta.deckClass)?officialClassHtml(own?agent?.deckClass:opponentMeta.deckClass):"")+'<div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
@@ -823,7 +827,8 @@ function render(confirmed=null) {
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+row(me.hand||[],"hand")+
     resultHtml+'</section>';
   if(done||replay)clearEvolutionToast();
-  else if(notices.length)showEvolutionToast(notices);
+  else if(notices.length&&setting("unlock-notice"))showEvolutionToast(notices);
+  if(done)clearTurnNotice();else if(!mull)showTurnNotice();
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
   if(fxConfirmed){const cue=confirmedCue(fxConfirmed);if(cue&&!done)queueActionCues([cue]);}
@@ -1416,6 +1421,33 @@ function practiceAction(a) {
   render(a.actionType?a:null);
 }
 
+let confirmContext=null, turnNoticeKey=null, turnNoticeTimer=null;
+function setting(k){return read("battle-setting:"+k)!==false;}
+function settingsPanel(){
+ panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div>'+btn("close","完成","primary"));
+}
+document.addEventListener("change",e=>{
+ const k=e.target.dataset?.battleSetting;
+ if(battleSettings.some(([id])=>id===k))save("battle-setting:"+k,e.target.checked);
+});
+function confirmBattle(title,html,action=null){
+ panel(title,html+'<div class="choice-footer">'+btn("close","取消")+btn("confirm-battle",action?"确认操作":"结束回合","primary")+'</div>');
+ confirmContext={action,gameId:game.gameId,seq:game.seq,state:game};
+}
+function clearTurnNotice(){
+ clearTimeout(turnNoticeTimer);turnNoticeTimer=null;document.getElementById("turn-notice")?.remove();
+}
+function showTurnNotice(){
+ if(replay)return;
+ if(!setting("turn-notice")){clearTurnNotice();return;}
+ const p=turnNoticePlan(game,turnNoticeKey);
+ if(!p)return;
+ turnNoticeKey=p.key;clearTurnNotice();
+ const el=document.createElement("div");
+ el.id="turn-notice";el.className="turn-notice "+(p.own?"turn-own":"turn-enemy")+(motionEnabled()?" turn-notice-animated":"");
+ el.setAttribute("role","status");el.innerHTML='<strong>'+(p.own?"您的回合":"对手回合")+'</strong><i></i><span>'+esc(p.subtitle)+'</span>';
+ document.body.append(el);turnNoticeTimer=setTimeout(clearTurnNotice,1700);
+}
 let choiceContext=null;
 function choicePanel(a){
   const v=actions.indexOf(a);
@@ -1458,7 +1490,7 @@ function clearDragVisual(d,returnCard=false){
  d.source.classList.remove("hand-drag-source");
  d.line?.remove();
  for(const el of d.targets||[])el.node.classList.remove("drag-attack-target","drag-attack-hover");
- document.body.classList.remove("attack-dragging");
+ document.body.classList.remove("attack-dragging","evo-dragging");
  main.querySelector(".row.board")?.classList.remove("hand-drop-zone","hand-drop-active");
  if(d.ghost){
    if(returnCard&&motionEnabled()&&d.source.isConnected){
@@ -1489,7 +1521,8 @@ function attackDropAt(d,x,y){
 }
 function markAttackTargets(d){
  const [me,other]=sides();
- d.targets=dragAttackTargets(actions,me.board,other.board,d.index).map(t=>({...t,node:main.querySelector(t.zone==="leader"?".enemy-leader":'[data-id="card:enemy:'+t.index+'"]')})).filter(t=>t.node);
+ d.targets=(d.zone==="evo"?evolveDragTargets(actions,me.board,d.evoKind):dragAttackTargets(actions,me.board,other.board,d.index)).map(t=>({...t,node:main.querySelector(t.zone==="leader"?".enemy-leader":'[data-id="card:'+t.zone+':'+t.index+'"]')})).filter(t=>t.node);
+ if(d.zone==="evo")document.body.classList.add("evo-dragging");
  for(const t of d.targets)t.node.classList.add("drag-attack-target");
  d.line=document.createElement("div");d.line.className="drag-attack-line";document.body.append(d.line);
  document.body.classList.add("attack-dragging");
@@ -1505,13 +1538,13 @@ function startHandDrag(e){
  suppressHandClickUntil=0;
  if(!canDragHand())return;
  if(handDrag)return;
- const source=e.target.closest?.(".hand .hand-draggable,.row.board .attack-draggable");
+ const source=e.target.closest?.(".hand .hand-draggable,.row.board .attack-draggable,.own-leader .evo-draggable");
  if(!source||!main.contains(source))return;
- const [,zone,raw]=commandParts(source.dataset.id)||[];
+ const [,zone,raw]=source.dataset.evo?["","evo",source.dataset.evo]:(commandParts(source.dataset.id)||[]);
  const i=Number(raw),[me,other]=sides();
- if(zone==="hand"?!dragPlayActions(actions,me.hand,i).length:zone!=="board"||!dragAttackTargets(actions,me.board,other.board,i).length)return;
+ if(zone==="evo"?!evolveDragTargets(actions,me.board,raw==="ep"?"Evolve":"SuperEvolve").length:zone==="hand"?!dragPlayActions(actions,me.hand,i).length:zone!=="board"||!dragAttackTargets(actions,me.board,other.board,i).length)return;
  suppressHandClickUntil=0;
- handDrag={source,zone,index:i,pointerId:e.pointerId,x:e.clientX,y:e.clientY,active:false,gameId:game.gameId,seq:game.seq,epoch,state:game,card:me[zone][i]};
+ handDrag={source,zone,index:i,pointerId:e.pointerId,x:e.clientX,y:e.clientY,active:false,gameId:game.gameId,seq:game.seq,epoch,state:game,card:me[zone]?.[i],evoKind:zone==="evo"?(raw==="ep"?"Evolve":"SuperEvolve"):null};
 }
 function moveHandDrag(e){
  const d=handDrag;if(!d||d.pointerId!==e.pointerId)return;
@@ -1520,16 +1553,16 @@ function moveHandDrag(e){
    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;
    const r=d.source.getBoundingClientRect();
    d.active=true;d.ghost=d.source.cloneNode(true);d.ghost.removeAttribute("data-id");d.ghost.removeAttribute("id");d.ghost.tabIndex=-1;d.ghost.setAttribute("aria-hidden","true");d.ghost.disabled=true;
-   d.ghost.className="tile hand-drag-ghost"+(d.zone==="board"?" attack-drag-ghost":"");
+   d.ghost.className=d.zone==="evo"?"evo-orb evo-ghost hand-drag-ghost "+(d.evoKind==="Evolve"?"ep-live":"sep-live"):"tile hand-drag-ghost"+(d.zone==="board"?" attack-drag-ghost":"");
    Object.assign(d.ghost.style,{width:r.width+"px",height:r.height+"px"});
    d.offsetX=r.width/2;d.offsetY=r.height*.7;
    document.body.append(d.ghost);d.source.classList.add("hand-drag-source");document.body.classList.add("hand-dragging");
-   if(d.zone==="board")markAttackTargets(d);else main.querySelector(".row.board")?.classList.add("hand-drop-zone");
+   if(d.zone==="board"||d.zone==="evo")markAttackTargets(d);else main.querySelector(".row.board")?.classList.add("hand-drop-zone");
    try{d.source.setPointerCapture(e.pointerId);}catch{}
  }
  e.preventDefault();
  Object.assign(d.ghost.style,{left:e.clientX-d.offsetX+"px",top:e.clientY-d.offsetY+"px"});
- if(d.zone==="board"){
+ if(d.zone==="board"||d.zone==="evo"){
    const target=attackDropAt(d,e.clientX,e.clientY);
    for(const t of d.targets)t.node.classList.toggle("drag-attack-hover",t===target);
    drawAttackLine(d,e.clientX,e.clientY,!!target);
@@ -1545,11 +1578,17 @@ function finishHandDrag(e){
  if(!d.active){cancelHandDrag();return;}
  e.preventDefault();
  const fresh=canDragHand()&&dragStateMatches(d,game)&&d.epoch===epoch&&d.state===game&&d.source.isConnected;
- const target=fresh&&d.zone==="board"?attackDropAt(d,e.clientX,e.clientY):null;
- const drop=fresh&&(d.zone==="board"?!!target:dropZoneAt(e.clientX,e.clientY));
+ const targeted=d.zone==="board"||d.zone==="evo";
+ const target=fresh&&targeted?attackDropAt(d,e.clientX,e.clientY):null;
+ const drop=fresh&&(targeted?!!target:dropZoneAt(e.clientX,e.clientY));
  cancelHandDrag(!drop);
  if(!drop)return;
  const [me,other]=sides();
+ if(d.zone==="evo"){
+   const a=evolveDragTargets(actions,me.board,d.evoKind).find(x=>x.index===target.index)?.action;
+   if(a&&a===target.action)void runCommand("act:"+actions.indexOf(a));
+   return;
+ }
  if(me[d.zone][d.index]!==d.card)return;
  if(d.zone==="board"){
    const a=dragAttackAction(actions,me.board,other.board,d.index,target.zone,target.index);
@@ -1755,7 +1794,7 @@ async function click(id) {
       if(replay)stopReplay();
       return panel(
         "对局菜单",
-        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${!demo&&!replay?btn("match-intro-show","双方信息"):""} ${btn("battle-motion",read("battle-motion")===false?"开启战斗动画":"关闭战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
+        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${!demo&&!replay?btn("match-intro-show","双方信息"):""} ${btn("battle-settings","对局设置")} ${btn("battle-motion",read("battle-motion")===false?"开启战斗动画":"关闭战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
       );
     case "battle-motion":
       save("battle-motion",read("battle-motion")===false);
@@ -1779,7 +1818,7 @@ async function click(id) {
       if(route==="choose"){
         return panel("选择使用方式",'<p>'+esc(cards[idOf(me.hand[Number(v)])]?.[0]||"卡牌")+'</p>'+ops.map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join(""));
       }
-      if(route==="send")return send(ops[0]);
+      if(route==="send"&&!(setting("fuse-confirm")&&valid("hand",Number(v)).some(a=>a.moveKind==="Fuse")))return send(ops[0]);
       return click("act:"+actions.indexOf(ops[0]));
     }
     case "card": {
@@ -1815,9 +1854,21 @@ async function click(id) {
       const [me]=sides();
       return send({actionType:"mulligan"},[...selection].filter(i=>Number.isInteger(i)&&i>=0&&i<me.hand.length).sort((a,b)=>a-b));
     }
-    case "end":
+    case "battle-settings":return settingsPanel();
+    case "confirm-battle": {
+      const c=confirmContext;
+      if(!c||!game||replay||game!==c.state||game.gameId!==c.gameId||String(game.seq)!==String(c.seq)||!game.isYourTurn||game.status==="finished")return close();
+      if(c.action&&!actions.includes(c.action))return close();
+      close();
+      return c.action?click("act:"+actions.indexOf(c.action)+":confirmed"):send({actionType:"end_turn"});
+    }
+    case "end": {
       if(pendingChoice)throw Error("请先选择目标或取消");
+      if(!game||replay||!game.isYourTurn||game.status==="finished"||String(game.phase).startsWith("mulligan"))return;
+      const [me]=sides(),warnings=endTurnWarnings(actions,me,cards,setting);
+      if(setting("end-confirm")&&warnings.length)return confirmBattle("结束回合",'<div class="end-warning">'+warnings.map(w=>'<p>'+esc(w.label)+' · '+w.count+' 张</p>').join("")+'<strong>确定结束回合吗？</strong></div>');
       return send({ actionType: "end_turn" });
+    }
     case "extra":
       return;
     case "aim":
@@ -1829,6 +1880,9 @@ async function click(id) {
       if (["Attack","AttackLeader"].includes(a.moveKind))return send(a);
       const [me,other]=sides(), source=(a.moveKind.startsWith("Play")||a.moveKind==="Fuse"?me.hand:me.board)?.[Number(a.index)];
       const id=a.cardId??source?.card?.cardId;
+      const evolve=["Evolve","SuperEvolve"].includes(a.moveKind);
+      const confirm=evolve&&setting("evolve-confirm")||a.moveKind==="Act"&&setting("act-confirm")||a.moveKind.startsWith("Play")&&setting("fuse-confirm")&&valid("hand",Number(a.index)).some(x=>x.moveKind==="Fuse");
+      if(n!=="confirmed"&&confirm)return confirmBattle(verbs[a.moveKind]||"确认操作",'<div class="choice-card-summary">'+historyArt(id,false)+'<div><strong>'+esc(cards[id]?.[0]||a.cardName||"卡牌")+'</strong><p>'+esc(a.moveKind.startsWith("Play")?"此卡仍有可用融合操作，确定直接使用吗？":"确定"+(verbs[a.moveKind]||"发动能力")+"吗？")+'</p></div></div>',a);
       const plan=directChoicePlan(a,cards[id],me,other);
       if(plan&&!plan.explicit){
         attackSource=null;pendingChoice={action:a,plan,seq:game.seq,gameId:game.gameId,name:cards[id]?.[0]||a.cardName||"卡牌能力"};

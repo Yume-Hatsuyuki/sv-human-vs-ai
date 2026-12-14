@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -495,4 +495,28 @@ test("drag attacks respect exact server targets, rush, guard, and slot indexes",
  assert.deepEqual(dragAttackTargets([],own,enemy,1),[]);
  assert.equal(dragAttackAction([],own,enemy,2,"leader",null),null);
  assert.deepEqual(payload(9,hit),{expectedSeq:9,actionType:"move",moveKind:"Attack",index:1,cardId:undefined,target:2,targetCardId:undefined,choices:[]});
+});
+
+test("super evolution target, orb drag, end warnings and turn notice",()=>{
+ const enemy={board:[{type:"follower"},{type:"amulet"},{type:"follower"}]},me={board:[{type:"follower"},{type:"amulet"}],pp:2,hand:[{card:{cardId:1}},{card:{cardId:2}}],isSecond:true,turnCount:4};
+ const a={actionType:"move",moveKind:"SuperEvolve",index:0,choices:[0,1]};
+ const card=["宽严的音帅·塞扎尔",7,5,7,"【入场曲】召唤2个『铁甲骑士』。\n【守护】\n【超进化时】选择对手的战场上的1个随从，破坏该随从。"];
+ assert.deepEqual(directChoicePlan(a,card,me,enemy).targets,[{index:0,ordinal:0},{index:2,ordinal:1}]);
+ assert.deepEqual(directChoicePlan({...a,choices:[0]},card,me,{board:[{type:"follower"}]}).targets,[{index:0,ordinal:0}]);
+ assert.equal(directChoicePlan(a,[...card.slice(0,4),card[4]+"\n【进化时】选择自己的战场上的1个随从，使其进化。"],me,enemy),null);
+ assert.deepEqual(evolveDragTargets([a],me.board,"SuperEvolve"),[{index:0,zone:"board",action:a}]);
+ assert.deepEqual(evolveDragTargets([a],me.board,"Evolve"),[]);
+ const ops=[{actionType:"move",moveKind:"Attack",index:0,target:0},{actionType:"move",moveKind:"AttackLeader",index:0},{actionType:"move",moveKind:"Play",index:0},{actionType:"move",moveKind:"Play",index:1},{actionType:"move",moveKind:"Fuse",index:1},{actionType:"move",moveKind:"Act",index:1}];
+ const cat={1:["a",2],2:["b",3]};
+ const w=endTurnWarnings(ops,me,cat);
+ assert.deepEqual(w.map(x=>[x.key,x.count]),[["end-attack",1],["end-play",1],["end-extra",1],["end-fuse",1],["end-act",1]]);
+ assert.deepEqual(endTurnWarnings(ops,me,cat,()=>false),[]);
+ const state={gameId:"g",yourSeat:1,isYourTurn:true,status:"playing",phase:"playing",battle:{first:{turnCount:4},second:{turnCount:4}}};
+ const p=turnNoticePlan(state);
+ assert.equal(p.subtitle,"进化解禁");assert.equal(p.own,true);
+ assert.equal(turnNoticePlan(state,p.key),null);
+ assert.equal(turnNoticePlan({...state,isYourTurn:false}).subtitle,"离进化解禁还有 1 回合");
+ assert.equal(turnNoticePlan({...state,battle:{...state.battle,second:{turnCount:5}}}).subtitle,"离超进化解禁还有 1 回合");
+ assert.equal(turnNoticePlan({...state,battle:{...state.battle,second:{turnCount:6}}}).subtitle,"超进化解禁");
+ assert.equal(turnNoticePlan({...state,status:"finished"}),null);
 });
