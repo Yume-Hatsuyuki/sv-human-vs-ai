@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -90,6 +90,7 @@ function home(autoSync=true) {
   clearTimeout(timer);
   epoch++;
   game = null;
+  resignWatch=null;
   opponentOwner="";opponentLookup=null;replayOwners={};
   waiting = demo = false;
   fixture = null;
@@ -1451,6 +1452,19 @@ function detail(id, c, ops = []) {
  </div></div>${ops.some(a=>["Attack","AttackLeader"].includes(a.moveKind)) ? btn("aim:"+ops[0].index,"选择攻击目标","primary") : ""}${ops.map((a) => btn("act:" + actions.indexOf(a), verbs[a.moveKind] + (a.target != null ? " → " + (+a.target + 1) + " 号 " + esc(cards[a.targetCardId]?.[0] || a.targetCardName) : ""), "primary")).join(" ")}`,
   );
 }
+function resignWatchMatches(){
+ return !!resignWatch&&resignWatch.stamp===epoch&&resignWatch.gameId===game?.gameId&&resignWatch.agentIndex===agent?.agentIndex&&!demo&&!replay&&game?.status!=="finished";
+}
+function resignSyncActive(){return resignWatchMatches()&&Date.now()<resignWatch.until;}
+function resumeResignSync(){
+ if(!resignWatchMatches())return;
+ resignWatch.until=Date.now()+30000;
+ poll("games/"+resignWatch.gameId+"/state",0);
+}
+window.addEventListener("focus",resumeResignSync);
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible")resumeResignSync();
+});
 function poll(path, delay = 2300) {
   clearTimeout(timer);
   const stamp = epoch;
@@ -1461,12 +1475,13 @@ function poll(path, delay = 2300) {
     try {
       const data = await api(path, matching ? {} : undefined, undefined, true);
       if (stamp !== epoch) return;
+      if(!matching&&resignWatchMatches()&&busy)return poll(path,delay);
       if (matching) joined(data, path);
       else {
         // No visual rebuild, image DOM churn or metadata fetch for identical states.
         const status=pollSnapshotStatus(game,data);
         if(status==="changed")accept(data);
-        else if(game?.status!=="finished"&&!game?.isYourTurn)poll(path);
+        else if(game?.status!=="finished"&&(!game?.isYourTurn||resignSyncActive()))poll(path);
       }
     } catch (e) {
       if (stamp === epoch) {
@@ -1476,7 +1491,7 @@ function poll(path, delay = 2300) {
           return;
         }
         error(e);
-        poll(path, 5000);
+        if(matching||!game?.isYourTurn||resignSyncActive()||!resignWatchMatches())poll(path,5000);
       }
     }
   }, delay);
@@ -1644,8 +1659,8 @@ function accept(data, submittedAt=null, confirmed=null) {
     void lookupOpponent(data);if(!pendingVisual&&data.status!=="finished")fetchOpponentCues(previous,data,confirmed);
     if(!previous||previous.gameId!==data.gameId||!previous.isYourTurn||!data.isYourTurn||data.status==="finished"||!opponentLogCache)refreshOpponentTurn(data);
   }
-  if(game.status==="finished")refreshAfterGame(game);
-  if (!game.isYourTurn && game.status !== "finished")
+  if(game.status==="finished"){resignWatch=null;refreshAfterGame(game);}
+  if ((!game.isYourTurn||resignSyncActive()) && game.status !== "finished")
     poll("games/" + game.gameId + "/state");
 }
 async function send(a, choices = []) {
@@ -1972,7 +1987,7 @@ function practiceAction(a) {
   }
 }
 
-let confirmContext=null, resignContext=null, turnNoticeKey=null, turnNoticeTimer=null;
+let confirmContext=null, resignContext=null, resignWatch=null, turnNoticeKey=null, turnNoticeTimer=null;
 function setting(k){return read("battle-setting:"+k)!==false;}
 function settingsPanel(){
  panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div><section class="voice-settings"><h3>战斗动画</h3><label><span>启用战斗动画</span><input type="checkbox" id="battle-motion-toggle" '+(motionEnabled()?"checked":"")+'></label><p>明确开启后优先于系统减少动态效果设置。</p><p id="presentation-status" role="status">'+esc(presentationTrace.length?presentationTrace.at(-1).event:"暂无演出记录")+'</p>'+btn("presentation-diagnostics","查看演出诊断")+'</section><section class="voice-settings"><h3>卡牌日语配音</h3><label><span>启用 WBArts 日语语音（实验）</span><input type="checkbox" id="voice-enabled" '+(voicePlayer.enabled?"checked":"")+'></label><label><span>语音音量</span><input type="range" id="voice-volume" min="0" max="100" value="'+Math.round(voicePlayer.volume*100)+'" aria-label="语音音量"></label><p>按需向 WBArts 请求音频，不下载或镜像资源。站外使用许可尚未确认，请在获得必要许可后启用。</p><p id="voice-status" role="status">'+esc(voiceStatus)+'</p>'+btn("voice-preview","试听日语语音")+'</section>'+btn("close","完成","primary"));
@@ -2374,34 +2389,10 @@ async function click(id) {
       );
     case "resign": {
       if(!game?.gameId||demo||replay||game.status==="finished"||!agent)return;
-      panel("确认弃权",'<div class="resign-confirm"><p>确定放弃这场对局吗？</p><p>弃权成功后，本场将结束并判为落败。</p><p class="resign-note">正在试用 API Key 弃权接口；若服务器不支持，将保留对局。</p><div class="choice-footer">'+btn("menu","取消")+btn("confirm-resign","确认弃权","danger")+'</div></div>');
+      const enemy=(matchMeta.gameId===game.gameId?matchMeta.name:null)||opponentMeta.name||opponent||"";
+      const href=arenaResignUrl(enemy,agent.name);
+      panel("确认弃权",'<div class="resign-confirm"><p>确定放弃这场对局吗？</p><p>将打开 Arena 官网个人页，请在对应对局右侧点击「投降」。</p><p class="resign-note">代理：'+esc(agent.name||"当前代理")+'<br>对手：'+esc(enemy||"未知")+'<br>完成后返回本页，战况会自动同步。</p><div class="choice-footer">'+btn("menu","取消")+'<a class="resign-official-link danger" data-resign-link href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">前往官网弃权</a></div></div>');
       resignContext={gameId:game.gameId,agentIndex:agent.agentIndex,stamp:epoch};
-      return;
-    }
-    case "confirm-resign": {
-      const c=resignContext;
-      if(!c||!game||demo||replay||game.status==="finished"||game.gameId!==c.gameId||agent?.agentIndex!==c.agentIndex||epoch!==c.stamp)return close();
-      close();
-      const path="games/"+c.gameId+"/";
-      try{
-        const current=await api(path+"state",undefined,"GET",true);
-        if(epoch!==c.stamp||game?.gameId!==c.gameId||agent?.agentIndex!==c.agentIndex)return;
-        if(current?.gameId!==c.gameId||current.seq==null||!current.battle)throw Error("无法确认当前对局状态");
-        if(current.status==="finished"){accept(current);return;}
-        const data=await api(path+"action",payload(current.seq,{actionType:"resign"}),"POST",true);
-        if(epoch!==c.stamp||game?.gameId!==c.gameId||agent?.agentIndex!==c.agentIndex)return;
-        if(data?.gameId!==c.gameId||data.status!=="finished"||!data.battle){
-          const refreshed=await api(path+"state",undefined,"GET",true);
-          if(epoch!==c.stamp||game?.gameId!==c.gameId)return;
-          if(refreshed?.gameId===c.gameId&&refreshed.battle)accept(refreshed);
-          if(refreshed?.gameId!==c.gameId||refreshed?.status!=="finished"||!refreshed?.battle)throw Error("Arena 尚未确认弃权，请在官网个人页操作。");
-          return;
-        }
-        accept(data,Date.now(),{actionType:"resign"});
-      }catch(err){
-        if(epoch===c.stamp&&game?.gameId===c.gameId&&game.status!=="finished")poll(path+"state",500);
-        throw Error("弃权未获确认："+(err.message||err)+"。可在 Arena 官网个人页弃权。");
-      }
       return;
     }
     case "battle-motion":
@@ -2538,6 +2529,16 @@ async function click(id) {
   }
 }
 document.addEventListener("click", async (e) => {
+  const link=e.target.closest?.("a[data-resign-link]");
+  if(link){
+    const c=resignContext;
+    if(busy||!c||!game||demo||replay||game.status==="finished"||game.gameId!==c.gameId||agent?.agentIndex!==c.agentIndex||epoch!==c.stamp){e.preventDefault();close();return;}
+    // Keep native anchor navigation to allow cross-origin text fragments and avoid popup blocking.
+    resignWatch={...c,until:Date.now()+30000};
+    close();
+    resumeResignSync();
+    return;
+  }
   const b = e.target.closest?.("button[data-id]");
   if (!b || !commandParts(b.dataset.id) || busy) return;
   await runCommand(b.dataset.id);

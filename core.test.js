@@ -632,4 +632,10 @@ test("attack prohibition is not confused with false strings or empty-field Rush"
  assert.ok(!cardEffects({...c,cantAttack:"0"}).some(x=>x.label==="无法攻击"));
 });
 
-test("experimental resign submits only expected sequence and action type",()=>{assert.deepEqual(payload(39,{actionType:"resign"}),{expectedSeq:39,actionType:"resign"});});
+test("official resign navigation targets the opponent row without any credentials",async()=>{
+ const {arenaResignUrl}=await import("./public/core.js");
+ assert.equal(arenaResignUrl("tori_royal_13","梦初雪"),"https://sv-ai-arena.dev/my#:~:text=vs%20tori_royal_13%20%C2%B7,%E6%8A%95%E9%99%8D");
+ assert.equal(arenaResignUrl("WB-Lab-Rabbit-v0",""),"https://sv-ai-arena.dev/my#:~:text=vs%20WB%2DLab%2DRabbit%2Dv0%20%C2%B7,%E6%8A%95%E9%99%8D");
+ assert.equal(arenaResignUrl("","梦初雪"),"https://sv-ai-arena.dev/my#:~:text="+encodeURIComponent("梦初雪"));
+ assert.equal(arenaResignUrl(null,null),"https://sv-ai-arena.dev/my");
+});

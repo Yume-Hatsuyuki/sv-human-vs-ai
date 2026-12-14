@@ -24,11 +24,22 @@ export function decodeDeck(text) {
     throw Error("需要 40 张卡，每种最多 3 张。请检查二维码、链接或卡牌 ID。");
   return ids;
 }
+// Text fragment navigation is best effort: the official SPA owns its DOM.
+export function arenaResignUrl(opponentName,agentName){
+ const base="https://sv-ai-arena.dev/my";
+ const encode=text=>encodeURIComponent(text).replace(/-/g,"%2D");
+ const enemy=String(opponentName??"").trim();
+ const own=String(agentName??"").trim();
+ if(enemy)return base+"#:~:text="+encode("vs "+enemy+" ·")+","+encode("投降");
+ if(own)return base+"#:~:text="+encode(own);
+ return base;
+}
+
 export function payload(seq, a, choices = []) {
   const { actionType, moveKind, index, cardId, target, targetCardId } = a;
   const base = { expectedSeq: seq, actionType };
   if (actionType === "mulligan") return { ...base, returnIndices: choices };
-  if (actionType === "end_turn" || actionType === "resign") return base;
+  if (actionType === "end_turn") return base;
   return { ...base, moveKind, index, cardId, target, targetCardId, choices };
 }
 
