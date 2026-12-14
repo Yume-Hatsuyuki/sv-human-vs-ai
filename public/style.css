@@ -1320,3 +1320,9 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 @keyframes cue-dock-in{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:none}}
 @media(max-width:760px) and (orientation:portrait){.reference-board .reference-field{grid-template-columns:minmax(0,20fr) minmax(0,80fr);column-gap:2px;padding-inline:2px}.reference-field>.battle-info-lane{padding:2px 2px 2px 0}.reference-field .slot-grid{gap:2px}#battle-cue-dock .battle-action-cue{flex-direction:column;align-items:flex-start}#battle-cue-dock .battle-action-cue img{width:45%}}
 @media(prefers-reduced-motion:reduce){#battle-cue-dock .cue-motion{animation:none}}
+
+/* Explicit keyword labels complement the low-opacity art tint. */
+.effect-icon.effect-ward{background:#31582f;border-color:#a4d77b;color:#e9ffdb}
+.effect-icon.effect-bane{background:#54356f;border-color:#c4a2ef;color:#f0e4ff}
+.effect-icon.effect-drain{background:#74303f;border-color:#f1a0a8;color:#ffe2e5}
+.reference-board .row .tile .card-effects{max-height:48%;align-content:center}

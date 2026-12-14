@@ -6,16 +6,19 @@ const unit={type:"follower",card:{form:"base"}};
 test("battlefield keyword tints use effective live bitsets, granted and replay keywords",()=>{
  const p=battlefieldStatusPlan({...unit,keywords:1|8,kwMod:16},cat);
  assert.deepEqual(p.masks.map(m=>m.kind),["ward","bane","drain"]);
- assert.deepEqual(p.hiddenLabels,["守护","毁灭","虹吸"]);
+ assert.deepEqual(p.hiddenLabels,[]);
  assert.deepEqual(battlefieldStatusPlan({...unit,keywords:"Ward, Bane, Drain"},cat,"enemy").masks,p.masks);
  assert.equal((battlefieldStatusMarkup(p).match(/battlefield-tint-(ward|bane|drain)/g)||[]).length,3);
 });
-test("only visualized keywords are removed from battle badges, not inspector rows",()=>{
- const c={...unit,keywords:1|4|8|16},p=battlefieldStatusPlan(c,cat);
- const v=statusPresentation(c,cat,"board",p.hiddenLabels);
- assert.deepEqual(v.badges.map(b=>b.label),["突进"]);
- assert.ok(v.rows.some(b=>b.label==="守护"));
- assert.ok(statusPresentation(c,cat).badges.some(b=>b.label==="毁灭"));
+test("tinted keywords remain explicitly labelled, including simultaneous combat abilities",()=>{
+ for(const zone of ["board","enemy"]){
+  for(const [keywords,expected] of [[4|8,["毁灭","突进"]],[4|16,["突进","虹吸"]],[1|2|4|8|16,["毁灭","守护","疾驰","突进","虹吸"]]]){
+   const c={...unit,keywords},p=battlefieldStatusPlan(c,cat,zone);
+   const v=statusPresentation(c,cat,zone,p.hiddenLabels);
+   assert.deepEqual(v.badges.map(b=>b.label),expected);
+   assert.equal(v.overflow,0);
+  }
+ }
 });
 test("native Last Words use a standalone printed heading, including evolved text",()=>{
  const base=[...cat];base[4]="【入场曲】召唤1个随从。\n【谢幕曲】抽1张牌。";

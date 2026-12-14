@@ -601,7 +601,12 @@ export function statusPresentation(c={},catalogue=[],zone="board",hiddenLabels=[
  const rows=effects.map(e=>({...e,source:e.tone==="evo"?"self":e.detail.startsWith("后续赋予")||/^谢幕曲：|^临时|回合结束时/.test(e.detail)?"unknown":null}));
  const badges=effects.filter(e=>!hiddenLabels.includes(e.label)&&e.tone!=="neutral"&&e.tone!=="evo"&&!/^吟唱 |^叠加数 |^身材修正 |^费用修正 |^临时费用 /.test(e.label))
    .map(e=>({...e,short:statusShort[e.label]||(e.label.length<=5?e.label:e.label.startsWith("谢幕曲：")?"追加谢幕":e.label.startsWith("临时攻击")?"临时攻击":e.label.startsWith("关键词：")?"未知词条":"附加能力")}));
- return {stats,rows,badges:badges.slice(0,3),overflow:Math.max(0,badges.length-3)};
+ // Preserve combat keyword names even when multiple statuses coexist.
+ const field=zone==="board"||zone==="enemy";
+ const primary=new Set(["守护","毁灭","虹吸","突进","疾驰"]);
+ const ordered=field?[...badges.filter(e=>primary.has(e.label)),...badges.filter(e=>!primary.has(e.label))]:badges;
+ const limit=field?Math.max(3,ordered.filter(e=>primary.has(e.label)).length):3;
+ return {stats,rows,badges:ordered.slice(0,limit),overflow:Math.max(0,ordered.length-limit)};
 }
 
 export function commandParts(id){
@@ -1027,7 +1032,8 @@ export function battlefieldStatusPlan(c={},catalogue=[],zone="board"){
   const printed=normalForm&&/^[\t ]*[【〖]谢幕曲[】〗]/m.test(abilityText(catalogue,Boolean(c.isEvolved||c.isSuperEvolved)));
   const granted=on(c.grantLastWordSummonSelf)||on(c.grantLastWordDmgOpp2);
   const lastWord=!on(c.abilitiesLost)&&!on(c.lastWordLost)&&(printed||granted);
-  const hiddenLabels=masks.map(m=>m.label);
+  // Tint supplements the text; it does not replace keyword badges.
+  const hiddenLabels=[];
   if(lastWord)hiddenLabels.push(...effects.filter(e=>e.label.startsWith("谢幕曲：")).map(e=>e.label));
   return {masks,lastWord,hiddenLabels};
 }
