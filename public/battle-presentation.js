@@ -24,15 +24,15 @@ function logStep(l,cards,index){
  const d=String(l.description??"").trim();let kind;
  if(/を超進化|超进化(?:$|[ （(。！!])/.test(d))kind="super_evolve";
  else if(/を進化|进化(?:$|[ （(。！!])/.test(d))kind="evolve";
- else if(/をプレイ|を使用|(?:エンハンス|アクセラレート|結晶)で(?:使用|プレイ)|使用(?:$|[ （(。！!])/.test(d))kind="play";
- else if(/に攻撃|を攻撃|で(?:.*)攻撃|攻击(?:主战者|$|[ （(。！!])/.test(d))kind="attack";
+ else if(/をプレイ|を使用|(?:エンハンス|アクセラレート|結晶)で(?:使用|プレイ)|使用(?:$|[ （(。！!])/.test(d)||/^(?:play|playenhanced|playasaccelerate|playasamulet)$/i.test(String(l.moveKind??"")))kind="play";
+ else if(/に攻撃|を攻撃|で(?:.*)攻撃|攻击(?:主战者|$|[ （(。！!])/.test(d)||/^(?:Attack|AttackLeader)$/i.test(String(l.moveKind??"")))kind="attack";
  else if(/を起動|启动(?:$|[ （(。！!])/.test(d))kind="act";
  else if(/を融合|融合(?:$|[ （(。！!])/.test(d))kind="fuse";
  else if(/を召喚|召唤(?:$|[ （(。！!])/.test(d))kind="summon";
  else if(/ターン終了|结束回合|回合结束/.test(d))kind="turn";
  else return null;
  const v=visualLog(l,cards,index),id=l.cardId??v.ids[0]??null;
- const targetLeader=kind==="attack"&&/リーダー|主战者/.test(d)&&v.ids.length<=1;
+ const targetLeader=kind==="attack"&&(l.moveKind==="AttackLeader"||/リーダー|主战者/.test(d)&&v.ids.length<=1);
  const targetId=kind==="attack"&&!targetLeader?(l.targetCardId??(v.ids.length===2?v.ids.find(x=>!same(x,id)):null)):null;
  return {kind,seat:Number(l.seat),id:id==null?null:String(id),sourceIndex:null,sourceZone:kind==="play"||kind==="fuse"?"hand":"board",targetLeader,targetIndex:null,targetId,label:v.text,confirmed:false};
 }

@@ -1013,7 +1013,7 @@ body {
 .battle-recent>small {display:block;color:#c8d8df;font-weight:600;margin-bottom:3px}
 .battle-recent>div {padding:2px 3px 2px 5px;margin-bottom:2px;border-left:2px solid #73c5ed;overflow-wrap:anywhere}
 .battle-recent>div.recent-enemy {border-color:#e38a88;color:#ffe0dc}
-@media(prefers-reduced-motion:reduce){#battle-fx-layer{display:none}}
+@media(prefers-reduced-motion:reduce){html:not(.battle-motion-explicit) #battle-fx-layer{display:none}}
 
 /* Public hand strip and capacity warnings. */
 .reference-top .opponent-hand-wrap {grid-column:1;display:flex;flex-direction:column;gap:2px;height:100%;min-height:0;min-width:0;overflow:hidden}
@@ -1336,3 +1336,7 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 .presentation-skip{display:block;width:100%;min-height:24px;margin:0;padding:3px 5px;border:1px solid #c9a66c;border-radius:4px;background:#423a2e;color:#ffe5b2;font-size:clamp(9px,.8vw,13px)}
 .reference-board.presentation-locked .tile{cursor:wait}
 .reference-board.presentation-locked .tile.ready-blue,.reference-board.presentation-locked .tile.ready-yellow,.reference-board.presentation-locked .tile.ready-gold{outline:none;box-shadow:none}
+
+/* Explicit in-game motion preference overrides only the battle FX layer. */
+html.battle-motion-explicit #battle-fx-layer{display:block}
+.reference-board.presentation-locked .tile{cursor:wait;pointer-events:none}

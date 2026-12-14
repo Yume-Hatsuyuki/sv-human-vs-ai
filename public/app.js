@@ -551,7 +551,10 @@ function settlementLifeHtml(){
  return lastLifeFeedback.length?'<section class="settlement-life"><small>最近一次同步的生命变化</small><div class="life-feedback-rows">'+lifeFeedbackHtml(lastLifeFeedback)+'</div></section>':"";
 }
 function motionEnabled(){
- return read("battle-motion")!==false&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const preference=read("battle-motion");
+ const enabled=preference===true||(preference!==false&&!matchMedia("(prefers-reduced-motion: reduce)").matches);
+ document.documentElement.classList.toggle("battle-motion-explicit",preference===true);
+ return enabled;
 }
 function fxNode(zone,index){
  if(zone==="board"||zone==="enemy"||zone==="hand")
@@ -845,6 +848,13 @@ function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOp
 let presentationActive=false,presentationGeneration=0,presentationQueue=[];
 const presentationAnimations=new Set();
 let presentationScene=null,presentationGhosts=new Set();
+let presentationTrace=[];
+function tracePresentation(event,details={}){
+ presentationTrace.push({time:new Date().toISOString(),event,...details});
+ if(presentationTrace.length>35)presentationTrace.shift();
+ const el=document.querySelector("#presentation-status");
+ if(el)el.textContent=event==="skip"?"演出未启动："+(details.reason||"未知"):event==="plan"?"演出："+details.actions+" 个动作 / "+details.frames+" 个结算局面":event==="error"?"演出异常，已同步":event==="finished"?"演出完成":event==="cancel"?"演出已跳过":"正在演出";
+}
 const sceneAlive=stamp=>presentationActive&&stamp===presentationGeneration;
 const sceneDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function htmlNode(markup){
@@ -890,11 +900,11 @@ function cancelPresentation(sync=false){
  main.querySelectorAll(".presentation-locked").forEach(x=>x.classList.remove("presentation-locked"));
  const field=main.querySelector(".reference-field");if(field){delete field.dataset.presentationPhase;delete field.dataset.presentationSeq;}
  document.getElementById("presentation-skip")?.remove();
- if(was){clearActionCues();if(sync){resetCardVoices();if(game)render(null,true);}}
+ if(was){clearActionCues();if(sync){tracePresentation("cancel");resetCardVoices();if(game)render(null,true);}}
 }
 function sceneAnimate(node,frames,duration,stamp,easing="ease-in-out"){
  if(!node||!sceneAlive(stamp))return Promise.resolve();
- const speed=presentationQueue.length>5?.65:1;
+ const speed=presentationQueue.length>5?.8:1;
  if(typeof node.animate!=="function")return sceneDelay(duration*speed);
  try{
   const a=node.animate(frames,{duration:duration*speed,easing,fill:"forwards"});
@@ -1006,18 +1016,20 @@ async function animateSceneAction(action,step,stamp,commit){
    source.classList.add("presentation-source-hidden");
    const contact=moveTo(vector.x,vector.y,.92);
    const distance=Math.hypot(vector.x,vector.y),back=distance>1?moveTo(-vector.x/distance*9,-vector.y/distance*9,1.02):"none";
-   await sceneAnimate(ghost,[{transform:"none"},{transform:back}],90,stamp,"ease-out");
-   await sceneAnimate(ghost,[{transform:back},{transform:contact}],220,stamp,"ease-in");
+   await sceneAnimate(ghost,[{transform:"none"},{transform:back}],150,stamp,"ease-out");
+   await sceneAnimate(ghost,[{transform:back},{transform:contact}],320,stamp,"ease-in");
    if(!sceneAlive(stamp)){dropSceneGhost(ghost);return;}
    sceneStatus("collision",step.seq);fxImpact(targetRect,"hit");
    void sceneAnimate(target,[{transform:"none"},{transform:"scale(.94)"},{transform:"none"}],160,stamp,"ease-out").then(()=>{if(target.isConnected)target.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());});
    const settle=commit?commitScene(step,stamp,{zone:loc.zone,id:action.id}):Promise.resolve();
+   await sceneDelay(120);
+   if(!sceneAlive(stamp)){dropSceneGhost(ghost);return;}
    // The server's post-action state, not local damage arithmetic, decides
    // whether the attacker returns or vanishes at contact.
    const dest=commit?matchingSceneCard(step.after,loc.zone,action.id):source;
    if(dest)dest.classList.add("presentation-source-hidden");
    const r=fxRect(dest);
-   await sceneAnimate(ghost,r?[{transform:contact},{transform:moveTo(r.left-from.left,r.top-from.top)}]:[{transform:contact,opacity:1},{transform:contact+" scale(.7)",opacity:0}],240,stamp,"ease-out");
+   await sceneAnimate(ghost,r?[{transform:contact},{transform:moveTo(r.left-from.left,r.top-from.top)}]:[{transform:contact,opacity:1},{transform:contact+" scale(.7)",opacity:0}],320,stamp,"ease-out");
    source.classList.remove("presentation-source-hidden");dest?.classList.remove("presentation-source-hidden");dropSceneGhost(ghost);
    await settle;return;
   }
@@ -1039,7 +1051,7 @@ async function animateSceneAction(action,step,stamp,commit){
    if(ghost){
     source?.classList.add("presentation-source-hidden");
     const x=dest.left+dest.width/2-initial.left-initial.width/2,y=dest.top+dest.height/2-initial.top-initial.height/2;
-    await sceneAnimate(ghost,[{opacity:.65,transform:"scale(.8)"},{opacity:1,transform:moveTo(x*.55,y*.55,1.13),offset:.55},{opacity:1,transform:moveTo(x,y)}],340,stamp,"ease-out");
+    await sceneAnimate(ghost,[{opacity:.65,transform:"scale(.8)"},{opacity:1,transform:moveTo(x*.55,y*.55,1.13),offset:.55},{opacity:1,transform:moveTo(x,y)}],480,stamp,"ease-out");
     if(sceneAlive(stamp)&&commit)await commitScene(step,stamp);
     await sceneAnimate(ghost,[{opacity:1,transform:moveTo(x,y)},{opacity:0,transform:moveTo(x,y,.96)}],130,stamp,"ease-out");
     source?.classList.remove("presentation-source-hidden");dropSceneGhost(ghost);return;
@@ -1051,11 +1063,16 @@ async function animateSceneAction(action,step,stamp,commit){
   if(action.kind!=="turn")fxImpact(from,tone);
   await sceneAnimate(source,[{transform:"none",filter:"brightness(1)"},{transform:"scale(1.07)",filter:"brightness(1.3)"},{transform:"none",filter:"brightness(1)"}],270,stamp,"ease-out");
   if(source.isConnected)source.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());
- }else await sceneDelay(action.kind==="turn"?100:150);
+ }else {
+  // Do not flash an unidentifiable card for only 150ms. Keep the actual
+  // action cue visible long enough to read; no guessed attack target.
+  await sceneDelay(action.kind==="turn"?220:500);
+ }
  if(commit&&sceneAlive(stamp))await commitScene(step,stamp);
 }
 function startPresentation(before,after,confirmed=null,info=null){
- if(!motionEnabled()||document.hidden||!before?.battle||!after?.battle||before.gameId!==after.gameId||before.seq==null||after.seq==null||Number(after.seq)<=Number(before.seq)||String(before.phase).startsWith("mulligan")||String(after.phase).startsWith("mulligan")||!main.querySelector(".reference-field"))return false;
+ const reason=!motionEnabled()?"动画已关闭或系统减少动态效果":document.hidden?"页面在后台":!before?.battle||!after?.battle||before.gameId!==after.gameId?"初始局面":String(before.phase).startsWith("mulligan")||String(after.phase).startsWith("mulligan")?"换牌阶段":!main.querySelector(".reference-field")?"战场未挂载":before.seq==null||after.seq==null||!Number.isFinite(Number(before.seq))||!Number.isFinite(Number(after.seq))||Number(after.seq)<=Number(before.seq)?"无递增行动序号":null;
+ if(reason){tracePresentation("skip",{reason,from:before?.seq??null,to:after?.seq??null});return false;}
  // Fetch public frames/logs once per packet, shared with the existing
  // spectate reader. Bound the visual wait; late network never blocks play.
  const needInfo=info==null&&!demo&&!replay&&(!confirmed||Number(after.seq)-Number(before.seq)>1);
@@ -1069,17 +1086,27 @@ function startPresentation(before,after,confirmed=null,info=null){
  const skip=document.createElement("button");skip.id="presentation-skip";skip.dataset.id="presentation-skip";skip.textContent="跳过演出";skip.className="presentation-skip";
  main.querySelector(".battle-info-current")?.prepend(skip);
  sceneStatus("queued",after.seq);
+ tracePresentation("queued",{from:before.seq,to:after.seq,confirmed:confirmed?.moveKind??null});
  void (async()=>{
   try{
    while(sceneAlive(stamp)&&presentationQueue.length){
     const item=presentationQueue.shift();
-    const data=await Promise.race([item.request,sceneDelay(380).then(()=>null)]);
+    // A remote relay can take longer than 380ms even when healthy.
+    // Keep the authoritative clock running, but give real action logs a chance.
+    const data=await Promise.race([item.request,sceneDelay(1500).then(()=>null)]);
     if(!sceneAlive(stamp))return;
     const steps=presentationPlan(item.before,item.after,item.confirmed,data,cards);
+    tracePresentation("plan",{from:item.before.seq,to:item.after.seq,logs:Array.isArray(data?.logs)?data.logs.length:0,frames:steps.filter(s=>s.exact).length,actions:steps.reduce((n,s)=>n+s.actions.length,0),spectate:!!data});
     const voices=voicePlayer.enabled?transitionVoiceEvents(item.before,item.after,item.confirmed,data?.logs||[],cards):[];
     for(const step of steps){
      if(!sceneAlive(stamp))return;
-     if(!step.actions.length){await commitScene(step,stamp);continue;}
+     if(!step.actions.length){
+      // Even when public action logs are absent, observed state transitions
+      // remain visible. Do not invent the attacker or intermediate damage.
+      await commitScene(step,stamp);
+      await sceneDelay(420);
+      continue;
+     }
      for(let i=0;i<step.actions.length;i++){
       const action=step.actions[i];
       const vi=voices.findIndex(v=>v.id===String(action.id)&&v.seat===action.seat&&(v.slot===action.kind||action.kind==="play"&&v.slot.startsWith("play")));
@@ -1090,9 +1117,10 @@ function startPresentation(before,after,confirmed=null,info=null){
     }
     if(voices.length)voicePlayer.enqueue(voices);
    }
-  }catch(e){console.warn("Battle presentation skipped",e?.message);}
+  }catch(e){tracePresentation("error",{message:String(e?.message||"unknown").slice(0,180)});console.warn("Battle presentation skipped",e?.message);}
   finally{
    if(sceneAlive(stamp)){
+    tracePresentation("finished",{seq:game?.seq??null});
     cancelPresentation(false);
     if(game)render(null,true);
    }
@@ -1831,11 +1859,12 @@ function practiceAction(a) {
 let confirmContext=null, turnNoticeKey=null, turnNoticeTimer=null;
 function setting(k){return read("battle-setting:"+k)!==false;}
 function settingsPanel(){
- panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div><section class="voice-settings"><h3>卡牌日语配音</h3><label><span>启用 WBArts 日语语音（实验）</span><input type="checkbox" id="voice-enabled" '+(voicePlayer.enabled?"checked":"")+'></label><label><span>语音音量</span><input type="range" id="voice-volume" min="0" max="100" value="'+Math.round(voicePlayer.volume*100)+'" aria-label="语音音量"></label><p>按需向 WBArts 请求音频，不下载或镜像资源。站外使用许可尚未确认，请在获得必要许可后启用。</p><p id="voice-status" role="status">'+esc(voiceStatus)+'</p>'+btn("voice-preview","试听日语语音")+'</section>'+btn("close","完成","primary"));
+ panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div><section class="voice-settings"><h3>战斗动画</h3><label><span>启用战斗动画</span><input type="checkbox" id="battle-motion-toggle" '+(motionEnabled()?"checked":"")+'></label><p>明确开启后优先于系统减少动态效果设置。</p><p id="presentation-status" role="status">'+esc(presentationTrace.length?presentationTrace.at(-1).event:"暂无演出记录")+'</p>'+btn("presentation-diagnostics","查看演出诊断")+'</section><section class="voice-settings"><h3>卡牌日语配音</h3><label><span>启用 WBArts 日语语音（实验）</span><input type="checkbox" id="voice-enabled" '+(voicePlayer.enabled?"checked":"")+'></label><label><span>语音音量</span><input type="range" id="voice-volume" min="0" max="100" value="'+Math.round(voicePlayer.volume*100)+'" aria-label="语音音量"></label><p>按需向 WBArts 请求音频，不下载或镜像资源。站外使用许可尚未确认，请在获得必要许可后启用。</p><p id="voice-status" role="status">'+esc(voiceStatus)+'</p>'+btn("voice-preview","试听日语语音")+'</section>'+btn("close","完成","primary"));
 }
 document.addEventListener("change",e=>{
  const k=e.target.dataset?.battleSetting;
  if(battleSettings.some(([id])=>id===k))save("battle-setting:"+k,e.target.checked);
+ if(e.target.id==="battle-motion-toggle"){save("battle-motion",e.target.checked);motionEnabled();if(!e.target.checked)cancelPresentation(true);}
  if(e.target.id==="voice-enabled"){
    save("voice-enabled",e.target.checked);resetCardVoices();voicePlayer.setEnabled(e.target.checked);
    if(!e.target.checked){voiceStatus="日语语音未开启";const el=$("#voice-status");if(el)el.textContent=voiceStatus;}
@@ -1994,9 +2023,11 @@ function moveHandDrag(e){
 async function runCommand(id){
  if(busy)return;
  if(presentationActive){
+   // Only an explicit skip (or leaving the board) cancels the animation.
+   // Clicks on stale cards are ignored, not reinterpreted or used to skip.
+   if(id!=="presentation-skip"&&id!=="menu"&&id!=="home")return;
    cancelPresentation(true);
-   // A click on an old card index must never become an action on the new card.
-   if(id!=="menu"&&id!=="home")return;
+   if(id==="presentation-skip")return;
  }
  if(id==="presentation-skip")return;
  busy=true;document.body.classList.add("busy");
@@ -2223,10 +2254,11 @@ async function click(id) {
       if(replay)stopReplay();
       return panel(
         "对局菜单",
-        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${!demo&&!replay?btn("match-intro-show","双方信息"):""} ${btn("battle-settings","对局设置")} ${btn("battle-motion",read("battle-motion")===false?"开启战斗动画":"关闭战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
+        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${!demo&&!replay?btn("match-intro-show","双方信息"):""} ${btn("battle-settings","对局设置")} ${btn("battle-motion",motionEnabled()?"关闭战斗动画":"开启战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
       );
     case "battle-motion":
-      save("battle-motion",read("battle-motion")===false);
+      save("battle-motion",!motionEnabled());
+      motionEnabled();
       document.getElementById("battle-fx-layer")?.remove();
       close();return;
     case "refresh":
@@ -2290,6 +2322,7 @@ async function click(id) {
       return cardCachePanel("已清理卡图缓存。");
     }
     case "battle-settings":return settingsPanel();
+    case "presentation-diagnostics":return panel("演出诊断",'<p>只包含动画开关、行动序号、日志数量及错误，不包含凭据或手牌。</p><pre class="raw-state">'+esc(JSON.stringify({build:new URL(import.meta.url).searchParams.get("v")||"local",enabled:motionEnabled(),systemReduced:matchMedia("(prefers-reduced-motion: reduce)").matches,trace:presentationTrace},null,2))+'</pre>'+btn("battle-settings","返回设置"));
     case "voice-preview":
       if(!voicePlayer.enabled)throw Error("请先启用日语配音");
       resetCardVoices();voicePlayer.enqueue([{id:"10001110",slot:"play"}]);return;

@@ -46,3 +46,9 @@ test("collision stops at contact edge with a small visual overlap, not target ce
  assert.equal(v.x,0);assert.ok(v.y<0&&v.y>-100);
  assert.deepEqual(collisionVector(s,s),{x:0,y:0});
 });
+
+test("structured opponent moves work when localized description is not recognized",()=>{
+ const logs=[{seq:2,seat:1,moveKind:"AttackLeader",cardId:2,description:"action"}];
+ const step=presentationPlan(a,b,null,{logs},cards)[0];
+ assert.equal(step.actions[0].kind,"attack");assert.equal(step.actions[0].targetLeader,true);
+});

@@ -6,4 +6,6 @@ For a confirmed attack: anticipation → edge collision → authoritative settle
 
 Public live spectate availability varies. Missing intermediate frames are not synthesized: actions with identifiable actors/targets animate in order, and actual numeric settlement occurs only at the next known snapshot. Multiple logs with one sequence share that boundary. Ambiguous duplicate actors/targets are not guessed. Audio events are enqueued at corresponding action boundaries when matched; unresolved/death events remain at packet settlement. No local rule simulation.
 
-When the document is hidden, animations are skipped. Reduced-motion settings bypass the sequencer. Optional spectate wait is bounded at 380ms. No server, resource, README or match legality changes.
+When the document is hidden, animations are skipped. Reduced-motion settings bypass the sequencer. Optional spectate wait is bounded at 1500ms. No server, resource, README or match legality changes.
+
+Explicit in-game motion settings override system reduced-motion for the battle FX layer; default follows system preference. Only explicit Skip, Escape, or navigation cancels a playing scene, not stale card clicks. Settings exposes a local, credential-free diagnostic trace. Confirmed snapshots without logs retain visible settlement feedback.
