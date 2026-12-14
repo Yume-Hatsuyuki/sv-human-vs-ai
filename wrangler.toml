@@ -4,5 +4,12 @@ compatibility_date = "2025-10-01"
 workers_dev = true
 preview_urls = false
 
+# ALLOWED_ORIGIN (the front-end origin allowed to call this relay) is not set
+# here on purpose. The Pages workflow derives it from github.repository_owner
+# and passes it with `--var`; override it with a repository variable named
+# PAGES_ORIGIN when the site is served from a custom domain. Manual deploys
+# fall back to the default inside worker.js unless you pass
+# `wrangler deploy --var ALLOWED_ORIGIN:https://your-site.example`
+
 [observability]
 enabled = false

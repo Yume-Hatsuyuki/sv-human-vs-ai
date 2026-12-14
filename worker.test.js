@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import worker from "./worker.js";
 const origin = "https://yume-hatsuyuki.github.io";
 const path = "/api/agent/user-key";
-function call(method, url = path, headers = {}, body) {
+function call(method, url = path, headers = {}, body, env) {
   return worker.fetch(
     new Request("https://relay.example" + url, {
       method,
       headers: { Origin: origin, ...headers },
       body,
     }),
+    env,
   );
 }
 test("CORS preflight only accepts permitted routes and origin", async () => {
@@ -25,6 +26,42 @@ test("CORS preflight only accepts permitted routes and origin", async () => {
   assert.equal((await call("DELETE", path)).status, 404);
   assert.equal((await call("GET", "/api/other")).status, 404);
   assert.equal((await call("GET")).status, 401);
+});
+test("ALLOWED_ORIGIN replaces the built-in origin with a comma-separated list", async () => {
+  const env = { ALLOWED_ORIGIN: " https://fork.example.net , https://team.github.io " };
+  const preflight = await call(
+    "OPTIONS",
+    path,
+    {
+      Origin: "https://team.github.io",
+      "Access-Control-Request-Method": "GET",
+    },
+    undefined,
+    env,
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(
+    preflight.headers.get("Access-Control-Allow-Origin"),
+    "https://team.github.io",
+  );
+  // The old hardcoded origin no longer bypasses the check.
+  assert.equal((await call("GET", path, {}, undefined, env)).status, 403);
+});
+test("a malformed ALLOWED_ORIGIN refuses to serve instead of widening CORS", async () => {
+  for (const value of [
+    "fork.example.net",
+    "http://fork.example.net",
+    "https://fork.example.net/sub",
+    "https://fork.example.net?a=1",
+    "https://user:pw@fork.example.net",
+  ])
+    assert.equal(
+      (await call("GET", path, {}, undefined, { ALLOWED_ORIGIN: value })).status,
+      500,
+    );
+  // An unset or empty variable keeps the default origin working.
+  for (const env of [undefined, {}, { ALLOWED_ORIGIN: " " }])
+    assert.equal((await call("GET", path, {}, undefined, env)).status, 401);
 });
 test("forwards only selected headers, drops returned credentials and prevents caching", async (t) => {
   const body = JSON.stringify({ expectedSeq: 1, actionType: "end_turn" });

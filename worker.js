@@ -1,5 +1,6 @@
 // No stored credentials. Only forward the Arena operations used by the client.
-const origin = "https://yume-hatsuyuki.github.io";
+// Fallback origin for a Worker deployed without ALLOWED_ORIGIN set.
+const DEFAULT_ORIGIN = "https://yume-hatsuyuki.github.io";
 const routes = new Map([
   [
     "DELETE",
@@ -12,21 +13,56 @@ const routes = new Map([
   ],
   ["PUT", /^\/api\/agent\/user-key\/\d+$/],
 ]);
-const cors = {
-  "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
-  "Access-Control-Allow-Headers": "Content-Type, X-Api-Key, X-Agent-Index",
-  "Cache-Control": "no-store",
-  Vary: "Origin",
-};
-const fail = (status, message) =>
-  Response.json({ message }, { status, headers: cors });
+
+// ALLOWED_ORIGIN is a comma-separated allow-list of bare HTTPS origins, so a
+// fork or a custom Pages domain can be configured without touching the source.
+// Malformed values throw instead of silently widening CORS.
+function allowedOrigins(value) {
+  const entries = String(value ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (!entries.length) return [DEFAULT_ORIGIN];
+  return entries.map((entry) => {
+    let url;
+    try {
+      url = new URL(entry);
+    } catch {
+      throw Error("ALLOWED_ORIGIN 必须是 HTTPS 裸源，例如 https://user.github.io");
+    }
+    if (
+      url.protocol !== "https:" ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash ||
+      url.username ||
+      url.password
+    )
+      throw Error("ALLOWED_ORIGIN 必须是 HTTPS 裸源，例如 https://user.github.io");
+    return url.origin;
+  });
+}
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    let origins;
+    try {
+      origins = allowedOrigins(env?.ALLOWED_ORIGIN);
+    } catch (error) {
+      return new Response(error.message, { status: 500 });
+    }
     const { headers, method } = request;
-    if (headers.get("Origin") !== origin)
-      return new Response(null, { status: 403 });
+    const origin = headers.get("Origin");
+    if (!origins.includes(origin)) return new Response(null, { status: 403 });
+    const cors = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
+      "Access-Control-Allow-Headers": "Content-Type, X-Api-Key, X-Agent-Index",
+      "Cache-Control": "no-store",
+      Vary: "Origin",
+    };
+    const fail = (status, message) =>
+      Response.json({ message }, { status, headers: cors });
     const url = new URL(request.url);
     const verb =
       method === "OPTIONS"
