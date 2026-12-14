@@ -1378,23 +1378,36 @@ dialog.deck-dialog[open] {
  padding:clamp(16px,2vw,30px);display:flex;flex-direction:column;overflow:hidden;
 }
 .deck-dialog > h2{flex:none;margin:0 38px 18px 0}
-.deck-workspace{display:grid;grid-template-columns:minmax(300px, min(35%,440px)) minmax(0,1fr);gap:clamp(16px,2vw,30px);flex:1;min-height:0}
-.deck-config-pane,.deck-preview-pane{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 8px 10px 0}
-.deck-config-pane{border-right:1px solid #607e934d;padding-right:clamp(12px,1.7vw,24px)}
+.deck-workspace{display:grid;grid-template-columns:minmax(300px,36%) minmax(0,1fr);gap:clamp(14px,2vw,28px);flex:1;min-height:0}
+.deck-config-pane,.deck-preview-pane{min-width:0;min-height:0}
+.deck-config-pane{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid #607e934d;padding-right:clamp(12px,1.7vw,24px)}
+.deck-config-scroll,.deck-preview-pane{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 8px 10px 0}
+.deck-config-scroll{flex:1}
+.deck-preview-pane{padding-bottom:12px}
+.deck-config-pane button:not(.tile){padding:7px 11px}
+.deck-config-pane .saved-deck{padding:6px 0}
+.deck-config-pane .deck-import{padding:10px}
+.deck-config-pane #hash{min-height:60px;height:70px}
+.deck-config-pane .deck-cloud h3{margin-top:12px}
 .deck-config-pane h3{margin:16px 0 8px}
 .deck-config-pane .deck-import{margin-top:10px}
 .deck-config-pane .deck-import-toolbar button,.deck-config-pane .deck-file{font-size:14px;padding:8px 11px}
-.deck-register{border-top:1px solid #385565;margin-top:14px}
+.deck-register{flex:none;border-top:1px solid #385565;margin-top:8px;padding-top:8px;background:#102539}
+.deck-register h3{margin:0 0 6px}
+.deck-register #deckname{margin:0 0 6px;padding:8px 10px}
+.deck-register button{width:100%;margin:0}
 .deck-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:3;background:#102539;padding:0 0 10px;border-bottom:1px solid #607e934d}
 .deck-preview-heading h3{margin:0}
 .deck-preview-heading strong{color:var(--gold);font-variant-numeric:tabular-nums}
-.deck-preview-grid{grid-template-columns:repeat(auto-fill,minmax(min(105px,100%),1fr));gap:10px;margin-top:12px;align-content:start}
+.deck-preview-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1vw,14px);margin-top:12px;align-content:start}
 .deck-preview-grid .tile{width:100%;min-width:0;margin:0;max-width:none}
 .deck-preview-empty{display:grid;place-items:center;min-height:220px;text-align:center;color:#9ab4c8;border:1px dashed #607e9366;border-radius:8px;margin-top:12px;padding:16px}
 @media(max-width:760px){
  dialog.deck-dialog[open]{width:94vw;height:auto;max-height:90dvh;display:block;overflow:auto;padding:16px}
  .deck-workspace{grid-template-columns:minmax(0,1fr);gap:20px}
  .deck-config-pane,.deck-preview-pane{overflow:visible;padding:0;border:0;scrollbar-gutter:auto}
+ .deck-config-scroll{overflow:visible;padding:0;scrollbar-gutter:auto}
+ .deck-register{background:transparent}
  .deck-preview-heading{position:static}
- .deck-preview-grid{grid-template-columns:repeat(auto-fill,minmax(min(85px,100%),1fr));gap:7px}
+ .deck-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 }

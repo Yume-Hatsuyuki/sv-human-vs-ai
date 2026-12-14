@@ -49,7 +49,7 @@ try{
   assert.equal(await page.locator(".deck-preview-heading strong").textContent(),"40 / 40");
   const deckBounds=await page.evaluate(()=>{
    const box=s=>{const el=document.querySelector(s),r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}};
-   return {dialog:box("dialog"),config:box(".deck-config-pane"),preview:box(".deck-preview-pane"),register:!!document.querySelector(".deck-config-pane #deckname")};
+   return {dialog:box("dialog"),config:box(".deck-config-pane"),preview:box(".deck-preview-pane"),register:!!document.querySelector(".deck-config-pane #deckname"),registerButton:box(".deck-register [data-id='register']"),columns:getComputedStyle(document.querySelector(".deck-preview-grid")).gridTemplateColumns.split(" ").length};
   });
   assert.ok(deckBounds.register,"registration remains on configuration side");
   assert.ok(deckBounds.dialog.x>=0&&deckBounds.dialog.right<=width+1,"deck dialog fits viewport");
@@ -57,7 +57,13 @@ try{
    assert.ok(deckBounds.config.right<=deckBounds.preview.x+1,"configuration and preview do not overlap");
    assert.ok(Math.abs(deckBounds.config.y-deckBounds.preview.y)<2,"desktop panes share top alignment");
    assert.ok(deckBounds.preview.scrollWidth<=deckBounds.preview.clientWidth+2,"preview does not scroll horizontally");
-  }else assert.ok(deckBounds.config.bottom<=deckBounds.preview.y+1,"mobile preview follows configuration");
+   assert.equal(deckBounds.columns,5,"exactly five desktop card columns");
+   assert.ok(deckBounds.registerButton.bottom<=deckBounds.config.bottom+1&&deckBounds.registerButton.y>=deckBounds.config.y,"register button always visible");
+   await page.locator(".deck-config-scroll").evaluate(el=>{const filler=document.createElement("div");filler.style.height="1600px";el.append(filler);el.scrollTop=el.scrollHeight;});
+   const after=await page.locator(".deck-register [data-id=register]").boundingBox();
+   assert.ok(Math.abs(after.y-deckBounds.registerButton.y)<2,"register stays fixed while configuration scrolls");
+   await page.locator(".deck-config-scroll").evaluate(el=>{el.lastElementChild.remove();el.scrollTop=0;});
+  }else {assert.ok(deckBounds.config.bottom<=deckBounds.preview.y+1,"mobile preview follows configuration");assert.equal(deckBounds.columns,3);}
   await page.screenshot({path:"qa-artifacts/deck-layout-"+width+"x"+height+".png"});
   await deckDialog.locator('[data-id="close"]').click();
   await page.locator('[data-id="demo"]').click();

@@ -351,6 +351,7 @@ function deck(message = "") {
     "卡组配置",
     `<div class="deck-workspace">
  <section class="deck-config-pane" aria-label="卡组配置">
+ <div class="deck-config-scroll">
  <a href="https://shadowverse-wb.com/chs/deck/build/" target="_blank" rel="noopener">前往组牌工具 ↗</a>
  <section class="deck-import" aria-label="导入卡组">
  <div class="deck-import-toolbar">${btn("deck-clipboard","从剪贴板导入","primary")}<label class="deck-file">选择二维码图片<input type="file" accept="image/*" id="qr"></label></div>
@@ -361,6 +362,7 @@ function deck(message = "") {
  <section class="deck-cloud"><h3>云端卡组</h3>${message ? `<p role="status">${esc(message)}</p>` : ""}
  ${decks.map((d, i) => `<div class="saved-deck"><div>${btn("load:" + i, esc(d.name))}<small>${esc(usage(d))}</small></div>${btn("remove:" + d.id, "删除", "danger")}</div>`).join("") || "暂无卡组"} ${btn("profile", "身份与绑定")}
  </section>
+ </div>
  ${draft.length ? `<section class="deck-register"><h3>注册卡组</h3><input id="deckname" maxlength="48" placeholder="新卡组名称">${btn("register", "注册到 Arena", "primary")}</section>` : ""}
  </section>
  <section class="deck-preview-pane" aria-label="本机卡组预览">
