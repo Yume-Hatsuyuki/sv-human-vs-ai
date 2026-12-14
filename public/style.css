@@ -866,3 +866,10 @@ body {
  .launcher-center {gap:6px;padding:4px}
  .launcher-title {height:23vh}
 }
+
+.launcher-account .launcher-account-info {display:flex;flex-direction:column;align-items:flex-end;min-width:0;line-height:1.4;gap:2px}
+.launcher-account-info strong,.launcher-account-info small {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.launcher-account-info strong {font-size:inherit;font-weight:600}
+.launcher-account-info small {color:#d0e3f5;font-size:clamp(9px,.75vw,12px)}
+#settlement-status {font-size:clamp(12px,1.3vw,20px);color:#c9dfef;margin:8px 0 12px;letter-spacing:0}
+.account-sync-status {color:#a7d9e8;font-size:13px;margin:6px 0}

@@ -240,3 +240,10 @@ export function playerFacts(p={}){
     fact("可消耗的能量点（重播）",p.availablePp),fact("额外能量点可用（重播）",yes(p.canUseExtraPp))
   ];
 }
+
+// A completed match may update the rating or counters asynchronously.
+export function accountStatsChanged(before,after) {
+  if(!before||!after)return false;
+  return ["rating","wins","losses","draws","gamesPlayed"].some(k=>
+    before[k]!=null&&after[k]!=null&&String(before[k])!==String(after[k]));
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -132,4 +132,12 @@ test("official simplified keywords, additional field states and mask",()=>{
  assert.equal(formName({form:"amulet"}),"结晶");
  assert.equal(playerFacts({maxLife:"25",combo:"0"}).find(x=>x.label==="连击").value,"0");
  assert.equal(readiness("board",{type:"follower",attack:0,keywords:4,playedThisTurn:true},[],true,[]),"ready-yellow");
+});
+
+test("settlement sync detects rating or record changes without mistaking number strings for updates",()=>{
+  const before={rating:1500,wins:3,losses:2};
+  assert.equal(accountStatsChanged(before,{rating:"1500",wins:"3",losses:2}),false);
+  assert.equal(accountStatsChanged(before,{rating:1510,wins:4,losses:2}),true);
+  assert.equal(accountStatsChanged(before,{rating:1500,wins:3,losses:3}),true);
+  assert.equal(accountStatsChanged(before,undefined),false);
 });

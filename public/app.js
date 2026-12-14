@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -27,6 +27,7 @@ let key = read("key") || "",
   busy = false,
   selection = new Set(),
   actions = [],
+  accountRevision=0, accountPending=null, accountStatus="", settlement=null,
   demo = false, historyTab = "logs", historySide = 0, demoLogs = [], attackSource = null, announced = new Set(), resultDismissed = false, focusCard = null, fixture = null, fixtureIndex = 0, replay = null, replayIndex = 0, replaySeat = 1, replayTimer = null, replayPlaying = false, replayList = [];
 const error = (e) => {
   const n = $("#notice");
@@ -46,7 +47,7 @@ function panel(title, html) {
     btn("close", "×", "close") + "<h2>" + title + "</h2>" + html;
   modal.showModal();
 }
-function home() {
+function home(autoSync=true) {
   clearTimeout(timer);
   epoch++;
   game = null;
@@ -66,7 +67,7 @@ function home() {
     <header class="launcher-header">
       <div class="launcher-brand"><img src="${assets}images/header_logo.CJIn198IE9rST1pwiDyw.png" alt="Shadowverse: Worlds Beyond"><span hidden>SHADOWVERSE</span></div>
       <nav aria-label="客户端设置">${btn("profile","个人信息配置")}${btn("deck","卡组配置")}</nav>
-      <div class="launcher-account"><span class="connection-dot ${agent?"connected":""}"></span><span>${agent?esc(agent.name):"尚未连接"}</span></div>
+      <div class="launcher-account" id="launcher-account" aria-live="polite">${accountSummary()}</div>
     </header>
     <div class="launcher-center">
       <div class="launcher-title"><img src="${assets}images/kv_logo.C-tdRdfOe3gL3EeTj8V_.png" alt="Shadowverse: Worlds Beyond"><h1 hidden>影之诗超凡世界</h1></div>
@@ -95,6 +96,7 @@ function home() {
     if(control){control.textContent="背景不可用";control.disabled=true;}
   },{once:true});
   if(motion)playLauncherVideo(video);
+  if(autoSync&&key)void refreshAccount();
 }
 function playLauncherVideo(video){
   if(!video||video.hidden)return;
@@ -156,6 +158,7 @@ function profile() {
   panel(
     "个人信息配置",
     `${cloud ? `<p>云端连接 · 无需安装本机程序</p><small>密钥将经 ${esc(endpoint)} 转发至 Arena。转发程序不保存密钥。</small>` : `<details ${agents.length ? "" : "open"}><summary>本机连接指南</summary><p>Arena 限制跨域请求。安装 <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js 22+</a>，<a href="./arena.mjs" download>下载 arena.mjs</a>，在下载目录运行 <code>node arena.mjs</code>，保持窗口开启。浏览器提示时允许本地网络访问。</p></details>`}
+ <p class="account-sync-status" role="status">${esc(accountStatus||"尚未同步")}</p>
  <label>用户密钥<input id="key" type="password" autocomplete="off" placeholder="sva_user_…" value="${esc(key)}"></label>
  <label><input type="checkbox" id="remember" ${read("key") ? "checked" : ""}> 在此设备记住密钥（同源网页可读取明文）</label>
  ${btn("connect", "连接并同步", "primary")} ${btn("forget", "清除本机数据")}
@@ -168,15 +171,85 @@ function profile() {
  }`,
   );
 }
-async function sync(index) {
+function accountSummary(){
+  const name=agent?agent.name:"尚未连接";
+  const stats=agent?esc(agent.rating??"—")+" 分 · "+esc(agent.wins??"—")+" 胜 "+esc(agent.losses??"—")+" 负":"";
+  return '<span class="connection-dot '+(agent?"connected":"")+'"></span><span class="launcher-account-info"><strong>'+esc(name)+'</strong><small>'+stats+(stats&&accountStatus?' · ':"")+esc(accountStatus)+'</small></span>';
+}
+function updateAccountDisplay(){
+  const el=$("#launcher-account");
+  if(el)el.innerHTML=accountSummary();
+  const result=$("#settlement-status");
+  if(result&&settlement&&game?.gameId===settlement.gameId&&!demo)
+    result.textContent=settlement.label;
+}
+async function sync(index, automatic=false) {
+  const revision=++accountRevision, auth=key;
   const [people, lists] = await Promise.all([
     api("agent/user-key"),
     api("deck/user-key"),
   ]);
-  agents = people;
-  decks = lists;
-  agent = people.find((a) => a.agentIndex == index) || people[0];
+  if(revision!==accountRevision||auth!==key)return false;
+  if(!Array.isArray(people)||!Array.isArray(lists))throw Error("账户同步返回格式异常");
+  // Automatic refresh preserves the currently selected identity, even when
+  // the selection changes while the request is in flight.
+  const selected=automatic?(agent?.agentIndex??read("index")):index;
+  agents=people;decks=lists;
+  agent=people.find(a=>a.agentIndex==selected)||people[0];
+  accountStatus="已同步";
+  updateAccountDisplay();
+  return true;
 }
+function refreshAccount(){
+  if(!key)return Promise.resolve(false);
+  if(accountPending?.auth===key&&accountPending.revision===accountRevision)
+    return accountPending.promise;
+  const auth=key;
+  accountStatus="同步中";
+  updateAccountDisplay();
+  const task=sync(undefined,true);
+  const revision=accountRevision;
+  const request={auth,revision,promise:null};
+  request.promise=task.catch(()=>{
+    if(auth===key&&revision===accountRevision){
+      accountStatus="同步失败 · 可重试";
+      updateAccountDisplay();
+    }
+    return false;
+  }).finally(()=>{if(accountPending===request)accountPending=null;});
+  accountPending=request;
+  return request.promise;
+}
+function refreshAfterGame(data){
+  if(demo||replay||!key||!agent||!data.gameId||data.status!=="finished")return;
+  if(settlement?.gameId===data.gameId&&settlement.auth===key)return;
+  const task={gameId:data.gameId,auth:key,index:agent.agentIndex,before:{...agent},label:"正在同步评分与战绩…"};
+  settlement=task;
+  updateAccountDisplay();
+  const delays=[0,1500,3500,7000];
+  let attempt=0;
+  const run=async()=>{
+    if(settlement!==task||task.auth!==key)return;
+    const ok=await refreshAccount();
+    if(settlement!==task||task.auth!==key)return;
+    const current=agents.find(a=>a.agentIndex==task.index);
+    if(ok&&accountStatsChanged(task.before,current)){
+      const old=Number(task.before.rating),now=Number(current.rating);
+      const delta=Number.isFinite(old)&&Number.isFinite(now)?now-old:null;
+      task.label="评分 "+(current.rating??"—")+(delta==null?"":delta>0?"（+"+delta+"）":delta<0?"（"+delta+"）":"")+" · "+(current.wins??"—")+" 胜 "+(current.losses??"—")+" 负";
+    }else if(++attempt<delays.length){
+      task.label="等待服务器更新战绩…";
+      setTimeout(run,delays[attempt]);
+    }else{
+      task.label=ok?"账户已同步，评分暂未变化":"自动同步失败，返回大厅时会重试";
+    }
+    updateAccountDisplay();
+  };
+  void run();
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&!busy&&$(".launcher")&&key)void refreshAccount();
+});
 function tile(id, action, extra = "", evo = false, cls = "") {
   const [name, , , , , normal, up] = cards[id] || [],
     hash = (evo && up) || normal;
@@ -388,7 +461,7 @@ function render() {
   for(const [kind,label] of [["Evolve","进化解禁"],["SuperEvolve","超进化解禁"]]) {
     if(ownTurn&&evolutions.some(a=>a.moveKind===kind)&&!announced.has(kind)){announced.add(kind);notices.push(label);}
   }
-  const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
+  const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+(!demo&&!replay?'<p id="settlement-status" aria-live="polite">'+esc(settlement?.gameId===game.gameId?settlement.label:"正在同步评分与战绩…")+'</p>':"")+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
@@ -523,6 +596,7 @@ function accept(data) {
   }
   game = data;
   render();
+  if(game.status==="finished")refreshAfterGame(game);
   if (!game.isYourTurn && game.status !== "finished")
     poll("games/" + game.gameId + "/state");
 }
@@ -770,8 +844,10 @@ async function click(id) {
     case "close":
       return close();
     case "profile":
+      if(key)await refreshAccount();
       return profile();
     case "deck":
+      if(key)await refreshAccount();
       return deck();
     case "deck-clipboard":
       return importDeckClipboard();
@@ -816,13 +892,17 @@ async function click(id) {
         throw e;
       }
       save("key", remember ? key : null);
-      home();
+      home(false);
       return profile();
     }
     case "forget":
       for (const k of ["key", "deck", "index"])
         localStorage.removeItem("nova:" + k);
       key = "";
+      accountRevision++;
+      accountPending=null;
+      settlement=null;
+      accountStatus="";
       agents = [];
       agent = null;
       decks = [];
@@ -886,6 +966,7 @@ async function click(id) {
       return profile();
     }
     case "match":
+      if(key)await refreshAccount();
       if (!agent) return profile();
       return panel(
         "匹配对局",
