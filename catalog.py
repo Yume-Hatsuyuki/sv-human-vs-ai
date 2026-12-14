@@ -25,7 +25,10 @@ def fetch_catalog(lang):
             cards[key] = [base['name'], base['cost'], base['atk'], base['life'],
                           re.sub(r'<[^>]+>', '', base['skill_text'] or ''),
                           base['card_image_hash'], evo.get('card_image_hash'),
-                          re.sub(r'<[^>]+>', '', evo.get('skill_text') or '')]
+                          re.sub(r'<[^>]+>', '', evo.get('skill_text') or ''),
+                          None, {'skillText': base.get('skill_text') or '',
+                                 'evoSkillText': evo.get('skill_text') or '',
+                                 'relatedCardIds': detail.get('related_card_ids') or base.get('related_card_ids') or []}]
         size = len(data['sort_card_id_list'])
         if not size:
             raise ValueError('Empty page')
@@ -45,7 +48,7 @@ try:
     matched = 0
     for key, card in cards.items():
         if key in japanese and japanese[key][0]:
-            card.append(japanese[key][0])
+            card[8] = japanese[key][0]
             matched += 1
     print(f'Japanese aliases: {matched}/{len(cards)}')
 except Exception as exc:

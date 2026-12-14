@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -361,4 +361,19 @@ test("match intro preserves rating and unknown fields; only auto-shows for a new
  assert.equal(shouldShowMatchIntro(g,null),true);assert.equal(shouldShowMatchIntro(g,"g"),false);
  assert.equal(shouldShowMatchIntro({...g,phase:"playing"},null),false);
  assert.equal(shouldShowMatchIntro({...g,status:"finished"},null),false);
+});
+
+test("official ability metadata drives conditional highlights without changing legal moves",()=>{
+ const text="【入场曲】召唤。 【协作_20】追加效果。\n【爆能强化_7】强化。";
+ const ops=[{actionType:"move",moveKind:"Play",index:0}];
+ assert.equal(abilityConditions(text,{rally:20,pp:6},ops).active,true);
+ assert.equal(abilityConditions(text,{rally:19,pp:6},ops).active,false);
+ assert.equal(abilityConditions(text,{rally:20,pp:9},[]).active,false);
+ assert.equal(abilityConditions(text,{rally:0,pp:7},ops).enhance,7);
+ assert.equal(abilityConditions(text,{},ops).rows[0].met,null);
+ assert.equal(abilityText(["a",0,0,0,"旧",null,null,"",null,{skillText:"<color=Keyword>【协作_20】</color>效果<hr>下一段"}]),"【协作_20】效果\n下一段");
+ const cat={1:["A",0,0,0,"加入『B』"],2:["B"],3:["C"]};
+ assert.deepEqual(relatedCards("1",cat[1],cat),["2"]);
+ assert.deepEqual(relatedCards("1",[...cat[1],null,null,null,null,{relatedCardIds:["3"]}],cat),["3","2"]);
+ assert.equal(classIcon("Nightmare"),"nightmare");assert.equal(classIcon("超越者"),"nemesis");
 });

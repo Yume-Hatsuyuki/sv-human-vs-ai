@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -759,7 +759,7 @@ function render(confirmed=null) {
     const resource=own?evo:enemyEvo;
     const point=(kind,state,points)=>'<span class="'+(state.lit&&!mull?kind+'-live':"")+'" title="'+esc(!state.unlocked?"第 "+state.threshold+" 回合解禁":Number(points)<=0?"点数已耗尽":state.legal?"有可选随从":own&&ownTurn?"已解禁 · 剩余点数（实际操作以卡牌标记为准）":"已解禁 · 剩余点数")+'">'+kind.toUpperCase()+' '+esc(points)+'</span>';
     const owner=replay?(replayOwners[p.isSecond?1:0]||""):!demo?(own?resolveOwnerName(agent):opponentOwner):"";
-    const leader='<div class="leader-identity"><div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
+    const leader='<div class="leader-identity">'+(!demo&&!replay&&classIcon(own?agent?.deckClass:opponentMeta.deckClass)?officialClassHtml(own?agent?.deckClass:opponentMeta.deckClass):"")+'<div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
       '<span class="evo-points">'+point("ep",resource.ep,p.ep)+point("sep",resource.sep,p.sep)+'</span>'+crestBar(p)+'</div>';
@@ -774,8 +774,9 @@ function render(confirmed=null) {
       const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
       const status=c.type==="follower"||z==="hand"&&(v.atkDelta||v.hpDelta)?stat("attack-stat",v.attack,v.atkTone)+stat("defense-stat",v.hp,v.hpTone):c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"";
       const handCost=z==="hand"&&v.costDelta!=null&&v.costDelta!==0?stat("cost-stat "+(v.costDelta<0?"reduced":"increased"),v.cost,v.costTone):"";
+      const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops):{active:false,enhance:0};
       const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
-      const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
+      const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":special.active?"ready-gold":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
         z==="hand"&&mull&&selection.has(i)?"selected":"",
         z==="board"&&attackSource===i?"attack-source":"",
         z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
@@ -784,7 +785,7 @@ function render(confirmed=null) {
       const summary=presentation.rows.map(x=>x.detail).join(" · ");
       const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
       const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
     const start=Math.max(0,Math.floor((5-tiles.length)/2));
@@ -824,6 +825,30 @@ function render(confirmed=null) {
   else if(lifeEvents.length)showLifePopup(lifeEvents);
 
 }
+function officialClassHtml(value){
+ const icon=classIcon(value);
+ return icon?'<img class="official-class-icon" src="https://shadowverse-wb.com/assets/images/common/common/class/class_'+icon+'.svg" alt="'+esc(value)+'" title="'+esc(value)+'">':'<span class="unknown-class">职业未取得</span>';
+}
+function abilityHtml(id,c,player,ops=[]){
+ const text=abilityText(cards[id],c?.isEvolved||c?.isSuperEvolved);
+ const plan=abilityConditions(text,player,ops);
+ let out="",last=0;
+ for(const m of text.matchAll(/[【〖]([^】〗]+)[】〗]/g)){
+   out+=esc(text.slice(last,m.index));
+   const label=m[1].replace(/_(\d+)$/," $1");
+   const condition=plan.rows.find(r=>r.kind+"_"+r.need===m[1]);
+   out+='<span class="ability-keyword'+(condition?.met===true?" condition-met":"")+'">【'+esc(label)+'】</span>';
+   last=m.index+m[0].length;
+ }
+ out+=esc(text.slice(last));
+ const progress=plan.rows.length?'<div class="ability-progress">'+plan.rows.map(r=>'<span class="'+(r.met===true?"condition-met":"")+'">'+esc(r.kind)+' '+esc(r.current??"—")+'/'+esc(r.need)+(r.met===true?" · 已达条件":r.met===false?" · 未达条件":"")+'</span>').join("")+'</div>':"";
+ return progress+'<div class="ability-copy">'+(out||"暂无卡牌描述")+'</div>';
+}
+function relatedHtml(id){
+ const ids=relatedCards(id,cards[id],cards);
+ return (ids.length?'<div class="related-cards"><small>关联卡牌</small>'+ids.map(k=>btn("history-card:"+k,esc(cards[k][0]),"related-card-link")).join("")+'</div>':"")+
+ (/^\d+$/.test(String(id))?'<a class="official-card-link" href="https://shadowverse-wb.com/chs/deck/cardslist/card/?card_id='+esc(id)+'" target="_blank" rel="noopener noreferrer">官方卡牌详情 / Q&A</a>':"");
+}
 function showInspector(zone,index,pin=false) {
   const node=$("#card-inspector"), effects=$("#effect-info");
   if(!node||!game)return;
@@ -847,7 +872,7 @@ function showInspector(zone,index,pin=false) {
     statToken("费用",zone==="hand"?v.cost:cost,v.costTone)+statToken("攻击",v.attack,v.atkTone)+statToken("生命",v.hp,v.hpTone)+'</div>'+
     (v.max!=null&&v.damage>0?'<small class="inspector-damage">生命上限 '+esc(v.max)+' · 已受伤 '+esc(v.damage)+'</small>':"")+
     (formName(c.card)?'<small class="inspector-form">'+esc(formName(c.card))+'</small>':"")+'</div>'+
-    '<div class="inspector-text">'+esc(((c.isEvolved||c.isSuperEvolved)&&evo)||text||"暂无卡牌描述")+'</div>'+
+    '<div class="inspector-text">'+abilityHtml(id,c,zone==="enemy"?other:me,ops)+'</div>'+relatedHtml(id)+
     (pin?'<div class="inspector-actions">'+buttons+btn("unpin","取消选中","link")+'</div>':"");
   if(effects)effects.innerHTML=total+(effectRows?'<div class="status-list">'+effectRows+'</div>':total?"":'<p class="no-effects">未记录其他生效状态</p>')+
     (ops.length?'<div class="available-ops">可用操作：'+esc([...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"))+'</div>':"")+
@@ -939,7 +964,7 @@ function detail(id, c, ops = []) {
   panel(
     esc(name || ops[0]?.cardName || id),
     `<div class="detail">${tile(id, "close", "", c?.isEvolved || c?.isSuperEvolved)}<div>编号 ${id}　费用 ${cost ?? "—"}　${atk || hp ? atk + " / " + hp : ""}
- <p>${esc(kw.join(" · "))}</p><p>${esc(((c?.isEvolved || c?.isSuperEvolved) && evo) || text || "")}</p>
+ <p>${esc(kw.join(" · "))}</p><div class="inspector-text">${abilityHtml(id,c,{},ops)}</div>${relatedHtml(id)}
  ${c?.costModifier ? "费用修正 " + c.costModifier : ""}
  </div></div>${ops.some(a=>["Attack","AttackLeader"].includes(a.moveKind)) ? btn("aim:"+ops[0].index,"选择攻击目标","primary") : ""}${ops.map((a) => btn("act:" + actions.indexOf(a), verbs[a.moveKind] + (a.target != null ? " → " + (+a.target + 1) + " 号 " + esc(cards[a.targetCardId]?.[0] || a.targetCardName) : ""), "primary")).join(" ")}`,
   );
@@ -973,7 +998,7 @@ function paintMatchIntro(){
  const seat=Number(game.yourSeat),own=matchupProfile(agent||{},seat);
  const enemy=matchupProfile({...opponentMeta,name:matchMeta.name||opponentMeta.name||opponent,
    rating:matchMeta.rating??opponentMeta.rating,isProvisional:matchMeta.isProvisional??opponentMeta.isProvisional},1-seat);
- const profile=(p,side)=>'<div class="match-profile match-'+side+'"><small>'+ (side==="own"?"我方":"对手")+' · '+esc(p.seat)+'</small><strong>'+esc(p.name)+'</strong><span class="match-owner">'+esc(p.ownerName)+'</span><span class="match-class">职业 · '+esc(p.deckClass)+'</span><b class="match-rating">'+esc(p.rating??"—")+(p.rating==null?"":" 分")+(p.provisional===true?" ?":"")+'</b>'+(p.provisional===true?'<small>暂定评分</small>':"")+'</div>';
+ const profile=(p,side)=>'<div class="match-profile match-'+side+'"><small>'+ (side==="own"?"我方":"对手")+' · '+esc(p.seat)+'</small><strong>'+esc(p.name)+'</strong><span class="match-owner">'+esc(p.ownerName)+'</span><span class="match-class">'+officialClassHtml(p.deckClass)+'</span><b class="match-rating">'+esc(p.rating??"—")+(p.rating==null?"":" 分")+(p.provisional===true?" ?":"")+'</b>'+(p.provisional===true?'<small>暂定评分</small>':"")+'</div>';
  el.querySelector(".match-intro-content").innerHTML=profile(own,"own")+'<div class="match-versus">VS</div>'+profile(enemy,"enemy");
 }
 function showMatchIntro(state,manual=false){

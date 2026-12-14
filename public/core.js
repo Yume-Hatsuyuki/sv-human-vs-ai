@@ -605,3 +605,42 @@ export function matchupProfile(meta={},seat, fallback={}){
 export function shouldShowMatchIntro(state,seen){
  return Boolean(state?.gameId&&state.status!=="finished"&&String(state.phase).startsWith("mulligan")&&state.gameId!==seen);
 }
+
+
+// Keep official catalogue markup as data, never inject it as HTML.
+export function abilityText(card=[],evolved=false){
+ const raw=(evolved?(card[9]?.evoSkillText||card[7]):null)||card[9]?.skillText||card[4]||"";
+ return String(raw).replace(/<\s*(?:br\s*\/?|hr\s*\/?)\s*>/gi,"\n").replace(/<[^>]*>/g,"");
+}
+export function abilityConditions(text,player={},ops=[]){
+ const play=ops.some(a=>a.actionType==="move"&&String(a.moveKind||"").startsWith("Play"));
+ const num=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
+ const rows=[];
+ for(const m of String(text||"").matchAll(/[【〖](协作|爆能强化)_(\d+)[】〗]/g)){
+   const kind=m[1],need=Number(m[2]),current=num(kind==="协作"?player.rally:player.pp);
+   rows.push({kind,need,current,met:current==null?null:current>=need});
+ }
+ return {rows,active:play&&rows.some(r=>r.met===true),
+  enhance:play?Math.max(0,...rows.filter(r=>r.kind==="爆能强化"&&r.met).map(r=>r.need)):0};
+}
+export function relatedCards(id,card,catalogue){
+ const ids=new Set(),self=String(id);
+ const official=card?.[9]?.relatedCardIds;
+ if(Array.isArray(official))for(const v of official){
+   const k=String(v?.card_id??v?.cardId??v);
+   if(k!==self&&catalogue[k])ids.add(k);
+ }
+ const names=new Map();
+ for(const [k,c] of Object.entries(catalogue)){
+   const n=c[0];if(n)names.set(n,names.has(n)?null:k);
+ }
+ for(const m of (abilityText(card)+"\n"+abilityText(card,true)).matchAll(/『([^』]+)』/g)){
+   const k=names.get(m[1]);if(k&&k!==self)ids.add(k);
+ }
+ return [...ids];
+}
+export function classIcon(value){
+ const key=String(value||"").trim().toLowerCase();
+ const groups={elf:["elf","forest","forestcraft","精灵"],royal:["royal","sword","swordcraft","皇家护卫"],witch:["witch","rune","runecraft","巫师"],dragon:["dragon","dragoncraft","龙族"],nightmare:["nightmare","nightmarecraft","夜魔","梦魇"],bishop:["bishop","haven","havencraft","主教"],nemesis:["nemesis","portal","portalcraft","复仇者","超越者"]};
+ return Object.keys(groups).find(k=>groups[k].includes(key))||"";
+}
