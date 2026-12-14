@@ -102,11 +102,11 @@ jobs:
           RELAY_URL: ${{ steps.relay.outputs.deployment-url }}
       - run: python3 catalog.py
         continue-on-error: true
-      - name: Generate skill trigger audit
+      - name: Generate skill and choice audits
         run: |
           if [ -f public/cards.json ]; then
             python3 scripts/build-skill-triggers.py
-            python scripts/audit-choices.py public/cards.json public/choice-audit.json
+            python3 scripts/audit-choices.py public/cards.json public/choice-audit.json
           fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

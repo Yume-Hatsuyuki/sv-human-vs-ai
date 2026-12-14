@@ -2033,23 +2033,23 @@ function showTurnNotice(){
  return {unlockShown:unlock&&setting("unlock-notice")};
 }
 let choiceContext=null;
-function choicePanel(a){
+function choicePanel(a,forceRaw=false){
   const v=actions.indexOf(a);
   if(v<0)return;
   const [me,other]=sides();
   const id=a.cardId??(a.moveKind.startsWith("Play")?me.hand:me.board)?.[Number(a.index)]?.card?.cardId;
   const name=cards[id]?.[0]||a.cardName||"卡牌能力", card=cards[id];
   const choices=Array.isArray(a.choices)?a.choices:[];
-  const sequence=sequentialChoicePlan(a,card,me,other);
-  const mode=sequence?null:modeChoicePlan(a,card);
+  const sequence=forceRaw?null:sequentialChoicePlan(a,card,me,other);
+  const mode=forceRaw||sequence?null:modeChoicePlan(a,card);
   const summary='<div class="choice-card-summary">'+historyArt(id,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve")+'<div><strong>'+esc(name)+'</strong><div class="ability-copy">'+esc(abilityText(card,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve"))+'</div></div></div>';
   const options=sequence?'<div id="choice-stages"></div>':mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
     choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"第 "+(i+1)+" 项")).join("")+'</div>':"";
   panel(verbs[a.moveKind]||"使用能力",summary+
     '<p class="choice-help">'+(sequence?"按顺序选择目标；唯一目标由服务器自动确定。":mode?(mode.combinations?"请选择 "+mode.count+" 项不同的能力，结算顺序以卡面为准。":mode.simple?"请选择要发动的能力。":"请选择第一项能力；若还有后续目标或多段选择，请使用高级选择。"):choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
     options+'<div id="choice-selected" class="choice-selected" aria-live="polite">尚未选择</div>'+
-    (mode?.combinations||sequence?'<input id="choices" type="hidden">':'<details '+(!mode&&choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>')+
-    '<div class="choice-footer">'+btn("choice-clear","清空选择")+btn("submit:"+v,"确认操作","primary")+'</div>');
+    (mode?.combinations||sequence?'<input id="choices" type="hidden">':'<details '+(!mode&&(choices.length||forceRaw)?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>')+
+    '<div class="choice-footer">'+(sequence?btn("stage-raw","兼容选择"):"")+btn("choice-clear","清空选择")+btn("submit:"+v,"确认操作","primary")+'</div>');
   choiceContext={action:a,seq:game.seq,gameId:game.gameId,mode,sequence,selectedModes:[],selectedStages:[]};
   displayChoiceSelection();
 }
@@ -2546,6 +2546,9 @@ async function click(id) {
       if(plan?.explicit&&!a.choices?.length)return send(a);
       if((demo&&!fixture)||(["Evolve","SuperEvolve"].includes(a.moveKind)&&!a.choices?.length&&!/选择|【模式】/.test(abilityText(cards[id],true))))return send(a);
       return choicePanel(a);
+    }
+    case "stage-raw": {
+      const c=activeChoiceContext();if(c?.sequence)return choicePanel(c.action,true);return;
     }
     case "stage-pick": {
       const c=activeChoiceContext(),i=Number(v),index=Number(n),s=c?.sequence?.stages[i];
