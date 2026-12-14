@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -1501,8 +1501,32 @@ function showMatchIntro(state,manual=false){
  document.body.append(el);paintMatchIntro();
  introTimer=setTimeout(clearMatchIntro,manual?7000:4200);
 }
+async function recoverMissingMatch() {
+  const stamp=epoch, originalKey=key, originalIndex=agent?.agentIndex;
+  waiting=true;
+  const active=()=>stamp===epoch&&waiting&&key===originalKey&&agent?.agentIndex===originalIndex;
+  console.warn("Arena match response missing path; attempting recovery");
+  const result=await recoverMatch({
+    request:()=>api("join-game", {}, "POST", true),
+    active,
+    wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
+    onAttempt:attempt=>{
+      main.innerHTML='<section class="hero"><h2>正在确认匹配结果…</h2><p>正在恢复可能已建立的对局（'+attempt+' / 3）</p>'+
+        btn("home","停止匹配")+"</section>";
+    }
+  });
+  if (!active() || result.kind==="stopped") return;
+  if (result.kind==="resolved") return joined(result.data);
+  console.warn("Arena match recovery exhausted",{reason:result.reason,httpStatus:result.httpStatus});
+  home(false);
+  error("未能自动恢复匹配，请重新进入匹配以确认是否已有对局。");
+}
 function joined(data, previousPath = "") {
   const result = matchResponse(data, previousPath);
+  if (result.kind === "recover") {
+    void recoverMissingMatch();
+    return;
+  }
   if (result.kind === "ended") {
     home(false);
     error("匹配队列已结束，请重新进入匹配或恢复对局。");

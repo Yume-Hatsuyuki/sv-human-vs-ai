@@ -995,7 +995,8 @@ export function resolveDeckClass(...sources){
 
  
 // Only accept paths supported by both relays. A poll response can omit its
-// unchanged path; do not invent a new token or repeat join-game automatically.
+// unchanged path; never invent a new token. Explicit pathless waiting can
+// enter the bounded join-game recovery below.
 export function matchResponse(data, previousPath = "") {
   const validPath = value => {
     if (typeof value !== "string") return "";
@@ -1019,10 +1020,41 @@ export function matchResponse(data, previousPath = "") {
     const path = validPath(data.pollPath);
     return path ? {kind:"waiting",path} : {kind:"invalid",reason:"poll-path"};
   }
-  return previous ? {kind:"waiting",path:previous} : {kind:"invalid",reason:"missing-path"};
+  if (previous) return {kind:"waiting",path:previous};
+  // Arena can allocate a game while returning waiting without a queue token.
+  if (typeof data?.status === "string" && data.status.toLowerCase() === "waiting")
+    return {kind:"recover"};
+  return {kind:"invalid",reason:"missing-path"};
 }
 export function isTerminalMatchHttp(status) {
   return [401,403,404,410].includes(status);
+}
+
+// Re-enter only after explicit pathless waiting. The server may already have
+// created the game; join-game has been observed to recover that existing game.
+// Never overlap requests or retry indefinitely; cancellation invalidates late replies.
+export async function recoverMatch({request,active,wait,onAttempt=()=>{}}) {
+  let reason="missing-path";
+  for (let attempt=1;attempt<=3;attempt++) {
+    if (!active()) return {kind:"stopped"};
+    onAttempt(attempt);
+    await wait(2000);
+    if (!active()) return {kind:"stopped"};
+    try {
+      const data=await request();
+      if (!active()) return {kind:"stopped"};
+      const result=matchResponse(data);
+      if (["matched","waiting","ended"].includes(result.kind))
+        return {kind:"resolved",data};
+      reason=result.reason||"missing-path";
+    } catch (e) {
+      if (!active()) return {kind:"stopped"};
+      if (isTerminalMatchHttp(e?.httpStatus))
+        return {kind:"failed",reason:"terminal-http",httpStatus:e.httpStatus};
+      reason="request-error";
+    }
+  }
+  return {kind:"failed",reason};
 }
 
 // Official CHS card art is a 530x687 complete card, with printed stats.
