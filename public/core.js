@@ -752,3 +752,18 @@ export function abilityVariables(text,player={},context={},play=false){
  }
  return out;
 }
+
+export function dragPlayActions(actions,hand,index){
+ if(!Array.isArray(hand)||!Number.isInteger(index)||!hand[index])return [];
+ return equivalentHandActions(actions,hand,index).filter(a=>a.actionType==="move"&&typeof a.moveKind==="string"&&a.moveKind.startsWith("Play"));
+}
+export function dragPlayRoute(ops,practice=false){
+ if(!ops.length)return "cancel";
+ if(ops.length!==1)return "choose";
+ // Null choices is ambiguous in Arena; use the existing confirmation flow.
+ return practice||Array.isArray(ops[0].choices)&&ops[0].choices.length===0?"send":"resolve";
+}
+export function dragStateMatches(start,state){
+ return !!start&&!!state&&start.gameId===state.gameId&&String(start.seq)===String(state.seq)&&
+ state.isYourTurn===true&&state.status!=="finished"&&!String(state.phase).startsWith("mulligan");
+}

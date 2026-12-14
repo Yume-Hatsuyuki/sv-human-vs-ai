@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -439,4 +439,23 @@ test("all-class regression: spell thresholds, spellboost, soil, faith, and defer
  assert.equal(catalogueKind("10212310",["未知",2,1,1]),null);
  assert.equal(p("【入场曲】若本回合中自己【启动】过证据·护符，则召唤。",{actedEvidenceThisTurn:true}).active,true);
  assert.equal(p("【协作_3】抽牌。",{rally:5},{...spell,card:{card:{form:"amulet"}}}).active,false);
+});
+
+test("drag to play only routes server-authorized moves and rejects stale or invalid drops",()=>{
+ const card={card:{cardId:1}},hand=[card,{...card}];
+ const a={actionType:"move",moveKind:"Play",index:0,cardId:1,choices:[]};
+ const fuse={...a,moveKind:"Fuse",target:1},enhanced={...a,moveKind:"PlayEnhanced"};
+ assert.deepEqual(dragPlayActions([a,fuse],hand,0),[a]);
+ assert.deepEqual(dragPlayActions([a],hand,1),[a]);
+ assert.deepEqual(dragPlayActions([fuse],hand,0),[]);
+ assert.deepEqual(dragPlayActions([a],hand,-1),[]);
+ assert.equal(dragPlayRoute([a]),"send");
+ assert.equal(dragPlayRoute([{...a,choices:null}]),"resolve");
+ assert.equal(dragPlayRoute([{...a,choices:[0,1]}]),"resolve");
+ assert.equal(dragPlayRoute([a,enhanced]),"choose");
+ assert.equal(dragPlayRoute([]),"cancel");
+ assert.equal(dragPlayRoute([{...a,choices:null}],true),"send");
+ const g={gameId:"g",seq:4,phase:"playing",status:"playing",isYourTurn:true};
+ assert.equal(dragStateMatches(g,g),true);
+ for(const patch of [{seq:5},{gameId:"other"},{isYourTurn:false},{status:"finished"},{phase:"mulligan_first"}])assert.equal(dragStateMatches(g,{...g,...patch}),false);
 });

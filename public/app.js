@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -45,7 +45,7 @@ function close() {
 }
 modal.addEventListener("cancel", close);
 function panel(title, html) {
-  close();
+  cancelHandDrag();close();
   modal.innerHTML =
     btn("close", "×", "close") + "<h2>" + title + "</h2>" + html;
   modal.showModal();
@@ -467,6 +467,7 @@ function collectEvolutionNotices(status,ownTurn){
 }
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
+ cancelHandDrag();
  visualPrevious=null;visualArchive=[];lastLifeFeedback=[];
  clearLifePopup();clearActionCues();
  document.getElementById("battle-fx-layer")?.remove();
@@ -738,6 +739,7 @@ function playBattleVisuals(changes,rects,confirmed){
  }
 }
 function render(confirmed=null) {
+  cancelHandDrag();
 
   const [me, other] = sides(),
     done = game.status === "finished",
@@ -778,9 +780,10 @@ function render(confirmed=null) {
       const status=c.type==="follower"||z==="hand"&&(v.atkDelta||v.hpDelta)?stat("attack-stat",v.attack,v.atkTone)+stat("defense-stat",v.hp,v.hpTone):c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"";
       const handCost=z==="hand"&&v.costDelta!=null&&v.costDelta!==0?stat("cost-stat "+(v.costDelta<0?"reduced":"increased"),v.cost,v.costTone):"";
       const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
+      const draggable=z==="hand"&&ownTurn&&!replay&&!pendingChoice&&dragPlayActions(actions,me.hand,i).length>0;
       const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
       const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":special.active?"ready-gold":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
-        z==="hand"&&mull&&selection.has(i)?"selected":"",
+        draggable?"hand-draggable":"",z==="hand"&&mull&&selection.has(i)?"selected":"",
         z==="board"&&attackSource===i?"attack-source":"",
         z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
       const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
@@ -887,7 +890,7 @@ function showInspector(zone,index,pin=false) {
     (replay?'<small class="effect-note">重播仅展示官方公开字段</small>':"");
 }
 document.addEventListener("pointerover",e=>{
-  if(focusCard||busy||modal.open)return;
+  if(focusCard||busy||modal.open||handDrag)return;
   const b=e.target.closest?.('[data-id^="card:"]');
   if(b){const parts=commandParts(b.dataset.id);if(parts){const [,z,i]=parts;showInspector(z,+i);}}
 });
@@ -1425,6 +1428,91 @@ function choicePanel(a){
     '<details '+(choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入候选序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>'+
     btn("submit:"+v,"确认操作","primary"));
 }
+// Pointer-based dragging works with mouse, pen and touch; no HTML5 ghost image.
+// A drop is a request to use an existing legal action, never a new move.
+let handDrag=null, suppressHandClickUntil=0;
+function canDragHand(){
+ return !!game&&!replay&&!busy&&!modal.open&&!pendingChoice&&!document.getElementById("match-intro")&&game.isYourTurn&&game.status!=="finished"&&!String(game.phase).startsWith("mulligan");
+}
+function clearDragVisual(d,returnCard=false){
+ d.source.classList.remove("hand-drag-source");
+ main.querySelector(".row.board")?.classList.remove("hand-drop-zone","hand-drop-active");
+ if(d.ghost){
+   if(returnCard&&motionEnabled()&&d.source.isConnected){
+     const r=d.source.getBoundingClientRect(),g=d.ghost;
+     const a=g.animate([{opacity:.9},{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",opacity:0}],{duration:150,easing:"ease-out",fill:"forwards"});
+     a.onfinish=()=>g.remove();a.oncancel=()=>g.remove();setTimeout(()=>g.remove(),220);
+   }else d.ghost.remove();
+ }
+ document.body.classList.remove("hand-dragging");
+}
+function cancelHandDrag(returnCard=false){
+ const d=handDrag;if(!d)return;
+ handDrag=null;
+ if(d.active)suppressHandClickUntil=Date.now()+400;
+ clearDragVisual(d,returnCard);
+ try{if(d.source.hasPointerCapture(d.pointerId))d.source.releasePointerCapture(d.pointerId);}catch{}
+}
+function dropZoneAt(x,y){
+ const zone=main.querySelector(".row.board");
+ if(!zone)return false;
+ const r=zone.getBoundingClientRect();
+ return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+}
+function startHandDrag(e){
+ if(e.button!==0||e.isPrimary===false||!canDragHand())return;
+ const source=e.target.closest?.(".hand .hand-draggable");
+ if(!source||!main.contains(source))return;
+ const i=Number(source.dataset.id?.split(":")[2]),[me]=sides();
+ if(!dragPlayActions(actions,me.hand,i).length)return;
+ suppressHandClickUntil=0;
+ handDrag={source,index:i,pointerId:e.pointerId,x:e.clientX,y:e.clientY,active:false,gameId:game.gameId,seq:game.seq,epoch,state:game,card:me.hand[i]};
+}
+function moveHandDrag(e){
+ const d=handDrag;if(!d||d.pointerId!==e.pointerId)return;
+ if(!canDragHand()||!dragStateMatches(d,game)||d.epoch!==epoch||d.state!==game||!d.source.isConnected){cancelHandDrag();return;}
+ if(!d.active){
+   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;
+   const r=d.source.getBoundingClientRect();
+   d.active=true;d.ghost=d.source.cloneNode(true);d.ghost.removeAttribute("data-id");d.ghost.removeAttribute("id");d.ghost.tabIndex=-1;d.ghost.setAttribute("aria-hidden","true");d.ghost.disabled=true;
+   d.ghost.className="tile hand-drag-ghost";
+   Object.assign(d.ghost.style,{width:r.width+"px",height:r.height+"px"});
+   d.offsetX=r.width/2;d.offsetY=r.height*.7;
+   document.body.append(d.ghost);d.source.classList.add("hand-drag-source");document.body.classList.add("hand-dragging");
+   main.querySelector(".row.board")?.classList.add("hand-drop-zone");
+   try{d.source.setPointerCapture(e.pointerId);}catch{}
+ }
+ e.preventDefault();
+ Object.assign(d.ghost.style,{left:e.clientX-d.offsetX+"px",top:e.clientY-d.offsetY+"px"});
+ main.querySelector(".row.board")?.classList.toggle("hand-drop-active",dropZoneAt(e.clientX,e.clientY));
+}
+async function runCommand(id){
+ if(busy)return;
+ busy=true;document.body.classList.add("busy");
+ try{await click(id);}catch(err){error(err);}finally{busy=false;document.body.classList.remove("busy");}
+}
+function finishHandDrag(e){
+ const d=handDrag;if(!d||d.pointerId!==e.pointerId)return;
+ if(!d.active){cancelHandDrag();return;}
+ e.preventDefault();
+ const drop=canDragHand()&&dragStateMatches(d,game)&&d.epoch===epoch&&d.state===game&&dropZoneAt(e.clientX,e.clientY);
+ cancelHandDrag(!drop);
+ if(!drop)return;
+ const [me]=sides();
+ if(me.hand[d.index]!==d.card)return;
+ void runCommand("drag-play:"+d.index);
+}
+document.addEventListener("pointerdown",startHandDrag);
+document.addEventListener("pointermove",moveHandDrag,{passive:false});
+document.addEventListener("pointerup",finishHandDrag);
+document.addEventListener("pointercancel",e=>{if(handDrag?.pointerId===e.pointerId)cancelHandDrag(true);});
+document.addEventListener("lostpointercapture",e=>{if(handDrag?.pointerId===e.pointerId)cancelHandDrag(true);});
+document.addEventListener("dragstart",e=>{if(e.target.closest?.(".hand .tile"))e.preventDefault();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&handDrag)cancelHandDrag(true);});
+window.addEventListener("blur",()=>cancelHandDrag());
+document.addEventListener("click",e=>{
+ if(Date.now()<suppressHandClickUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressHandClickUntil=0;}
+},true);
 async function click(id) {
   const parts=commandParts(id);
   if(!parts)return;
@@ -1622,6 +1710,17 @@ async function click(id) {
     case "refresh":
       close();
       return poll("games/" + game.gameId + "/state", 0);
+    case "drag-play": {
+      if(!game||replay||modal.open||pendingChoice||!game.isYourTurn||game.status==="finished"||String(game.phase).startsWith("mulligan"))return;
+      const [me]=sides(),ops=dragPlayActions(actions,me.hand,Number(v));
+      const route=dragPlayRoute(ops,demo&&!fixture);
+      if(route==="cancel")return;
+      if(route==="choose"){
+        return panel("选择使用方式",'<p>'+esc(cards[idOf(me.hand[Number(v)])]?.[0]||"卡牌")+'</p>'+ops.map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join(""));
+      }
+      if(route==="send")return send(ops[0]);
+      return click("act:"+actions.indexOf(ops[0]));
+    }
     case "card": {
       const [m, o] = sides(),
         c = (v === "enemy" ? o.board : m[v])[n];
@@ -1696,16 +1795,7 @@ async function click(id) {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("button[data-id]");
   if (!b || !commandParts(b.dataset.id) || busy) return;
-  busy = true;
-  document.body.classList.add("busy");
-  try {
-    await click(b.dataset.id);
-  } catch (err) {
-    error(err);
-  } finally {
-    busy = false;
-    document.body.classList.remove("busy");
-  }
+  await runCommand(b.dataset.id);
 });
 home();
 fetch("./cards.json")

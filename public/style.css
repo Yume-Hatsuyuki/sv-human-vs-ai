@@ -1180,3 +1180,17 @@ body {
 .key-field>.key-eye[aria-pressed=true]{background:#315c72;color:#f8df9b}
 .faith-count {color:#f8de9a;font-variant-numeric:tabular-nums}
 .reference-board .tile .boost-counter {position:absolute;right:3%;bottom:24%;z-index:4;padding:2px 4px;border:1px solid #b4d9ee;border-radius:4px;background:#153e65ee;color:#fff;font-size:clamp(9px,.75vw,13px);line-height:1.2;pointer-events:none}
+
+/* Drag-to-play: the source stays in its hand slot until the server confirms. */
+.reference-board .hand .hand-draggable{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.reference-board .hand .tile img{-webkit-user-drag:none;user-select:none}
+.reference-board .hand .hand-drag-source{opacity:.3;transform:none!important;pointer-events:none}
+body.hand-dragging,body.hand-dragging *{cursor:grabbing!important}
+.hand-drag-ghost{position:fixed!important;z-index:40!important;pointer-events:none!important;margin:0!important;padding:0!important;box-sizing:border-box;display:block;overflow:visible;transform:scale(1.06) rotate(-2deg);transform-origin:center;opacity:.96!important;background:#152b35;border:2px solid #b5e8ff;border-radius:9px;box-shadow:0 0 22px #91dfffbb!important}
+.hand-drag-ghost img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.hand-drag-ghost .card-effects,.hand-drag-ghost .boost-counter,.hand-drag-ghost .card-form,.hand-drag-ghost .enhance-cost,.hand-drag-ghost .cost-stat{display:none}
+.reference-board .row.board.hand-drop-zone{position:relative;outline:2px dashed #81d9ef;outline-offset:-3px;border-radius:7px;background:#83c9f016}
+.reference-board .row.board.hand-drop-active{outline:2px solid #ffe09b;background:#e1b74728;box-shadow:inset 0 0 26px #ffcf6877}
+.reference-board .row.board.hand-drop-zone::after{content:"拖至此处使用卡牌";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 14px;border:1px solid #91d5e8;border-radius:5px;background:#142a3bea;color:#e4f7ff;font-weight:700;white-space:nowrap;pointer-events:none;z-index:10}
+.reference-board .row.board.hand-drop-active::after{content:"松开使用";border-color:#ffe09b;color:#ffedb4;background:#4f3b20ed}
+@media(prefers-reduced-motion:reduce){.hand-drag-ghost{transform:none}}
