@@ -1,0 +1,176 @@
+import { historyNameIndex,visualLog } from "./core.js";
+const ORIGIN="https://sva.hypd.asia/data/audio/jpn/";
+const pathOK=/^[0-9]+\/[a-zA-Z0-9_-]+\.mp3$/;
+const cardId=c=>c?.card?.cardId??c?.cardId;
+const on=v=>v===true||v===1||v==="1"||v==="true";
+const evo=c=>on(c?.isEvolved)||on(c?.isSuperEvolved);
+const player=(s,seat)=>seat===0?s?.battle?.first:s?.battle?.second;
+const board=(s,seat)=>player(s,seat)?.board;
+const moveSlots={Play:"play",PlayEnhanced:"play_enhance",PlayAsAccelerate:"play_accelerate",PlayAsAmulet:"play_crystallize",Attack:"attack",AttackLeader:"attack",Evolve:"evolve",SuperEvolve:"super_evolve",Act:"act"};
+function context(s,seat){
+ const own=board(s,seat),enemy=board(s,1-seat);
+ if(!Array.isArray(own)||!Array.isArray(enemy))return null;
+ return {own:own.map(c=>String(cardId(c))),enemy:enemy.map(c=>String(cardId(c)))};
+}
+function knownUnit(s,seat,id){
+ const matches=(board(s,seat)||[]).filter(c=>String(cardId(c))===String(id));
+ return matches.length===1?matches[0]:null;
+}
+export function confirmedVoiceEvent(before,action){
+ const slot=moveSlots[action?.moveKind];
+ if(action?.actionType!=="move"||!slot||![0,1].includes(Number(before?.yourSeat)))return null;
+ const seat=Number(before.yourSeat),p=player(before,seat);
+ const source=(slot.startsWith("play")?p?.hand:p?.board)?.[Number(action.index)];
+ const id=action.cardId??cardId(source);
+ if(id==null)return null;
+ return {id:String(id),seat,slot,evolved:evo(source),context:slot==="play"?context(before,seat):null};
+}
+function logVoiceEvent(l,catalogue,index,before,precise){
+ const d=String(l.description??"").trim(),seat=Number(l.seat);
+ if(l.seat==null||![0,1].includes(seat))return null;
+ let slot;
+ // Arena's public action descriptions, not card ability text or arbitrary
+ // mentions of "attack power". Explicit destruction is handled separately.
+ if(/を超進化|超进化(?:$|[ （(。！!])/.test(d))slot="super_evolve";
+ else if(/を進化|进化(?:$|[ （(。！!])/.test(d))slot="evolve";
+ else if(/エンハンスで(?:使用|プレイ)|爆能强化(?:使用|打出|$)/.test(d))slot="play_enhance";
+ else if(/アクセラレートで(?:使用|プレイ)|激奏(?:使用|打出|$)/.test(d))slot="play_accelerate";
+ else if(/結晶で(?:使用|プレイ)|结晶(?:使用|打出|$)/.test(d))slot="play_crystallize";
+ else if(/をプレイ|を使用|使用(?:$|[ （(。！!])/.test(d))slot="play";
+ else if(/に攻撃|を攻撃|攻击(?:主战者|$|[ （(。！!])/.test(d))slot="attack";
+ else if(/を起動|启动(?:$|[ （(。！!])/.test(d))slot="act";
+ else if(/(?:が破壊された|が破壊|を破壊|被破坏|破坏(?:$|[。！!]))/.test(d))slot="destroy";
+ else return null;
+ const v=visualLog(l,catalogue,index);
+ // Destruction may mention both the actor and target. Without a single
+ // identified card, leave it to the server's cumulative destroyed list.
+ if(slot==="destroy"&&v.ids.length!==1)return null;
+ const id=slot==="destroy"?v.ids[0]:l.cardId??v.ids[0];
+ if(id==null)return null;
+ return {id:String(id),seat,slot,evolved:precise&&evo(knownUnit(before,seat,id)),
+  context:slot==="play"&&precise?context(before,seat):null};
+}
+function destroyedDelta(before,after,seat){
+ const a=player(before,seat)?.destroyedFollowers,b=player(after,seat)?.destroyedFollowers;
+ if(!Array.isArray(a)||!Array.isArray(b))return null;
+ const counts=list=>{const m=new Map();for(const c of list){const id=cardId(c)??(typeof c==="string"||typeof c==="number"?c:null);if(id==null)return null;const k=String(id);m.set(k,(m.get(k)||0)+1);}return m;};
+ const old=counts(a),fresh=counts(b);
+ if(!old||!fresh||[...old].some(([id,n])=>(fresh.get(id)||0)<n))return null;
+ const events=[];
+ for(const [id,n] of fresh){
+  const amount=n-(old.get(id)||0),units=(board(before,seat)||[]).filter(c=>String(cardId(c))===id);
+  const current=(board(after,seat)||[]).filter(c=>String(cardId(c))===id);
+  // Only identify the old instance's evolved state when unambiguous.
+  const evolved=amount===1&&units.length===1&&current.length===0&&evo(units[0]);
+  for(let i=0;i<amount;i++)events.push({id,seat,slot:"destroy",evolved,context:null});
+ }
+ return events;
+}
+export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={}){
+ const from=Number(before?.seq),to=Number(after?.seq);
+ if(!before||!after||before.gameId!==after.gameId||Number(before.yourSeat)!==Number(after.yourSeat)||before.seq==null||after.seq==null||!Number.isFinite(from)||!Number.isFinite(to)||to<=from||String(after.phase).startsWith("mulligan")||String(before.phase).startsWith("mulligan"))return [];
+ const own=confirmedVoiceEvent(before,confirmed),out=own?[own]:[];
+ const deaths=[destroyedDelta(before,after,0),destroyedDelta(before,after,1)];
+ const index=historyNameIndex(catalogue),seen=new Set();
+ for(const l of (Array.isArray(logs)?[...logs]:[]).sort((a,b)=>Number(a.seq)-Number(b.seq))){
+  if(l.seq==null||!Number.isFinite(Number(l.seq))||Number(l.seq)<=from||Number(l.seq)>to)continue;
+  const ev=logVoiceEvent(l,catalogue,index,before,to-from===1);
+  if(!ev)continue;
+  if(ev.slot==="destroy"&&deaths[ev.seat]!==null)continue;
+  // A confirmed local move is authoritative. Do not replay its log.
+  if(own&&ev.seat===own.seat&&ev.slot!=="destroy")continue;
+  const key=JSON.stringify([l.seq,l.seat,l.description,ev.id,ev.slot]);
+  if(seen.has(key))continue;
+  seen.add(key);out.push(ev);
+ }
+ for(const d of deaths)if(d)out.push(...d);
+ return out;
+}
+export function resolveCardVoice(index,event){
+ if(index?.schema!==1||index.language!=="jpn"||index.baseUrl!==ORIGIN||!event||!Object.hasOwn(index.cards||{},String(event.id)))return null;
+ // Current client uses the official base art; a skin is never selected by
+ // guessing its numeric suffix. Explicitly supplied known variants are allowed.
+ const variant=event.variant||"base",variants=index.cards[String(event.id)];
+ const slots=Object.hasOwn(variants,variant)?variants[variant]:null;
+ if(!slots)return null;
+ const valid=slot=>Object.hasOwn(slots,slot)&&Array.isArray(slots[slot])&&typeof slots[slot][0]==="string"&&pathOK.test(slots[slot][0]);
+ const result=slot=>({slot,url:ORIGIN+slots[slot][0],id:String(event.id),variant});
+ if(event.slot==="play"&&event.context&&Array.isArray(event.context.own)&&Array.isArray(event.context.enemy)){
+  const {own,enemy}=event.context,eligible=[];
+  for(const slot of Object.keys(slots)){
+   if(!/^play_(?:pair|cross|token)_/.test(slot)||!valid(slot))continue;
+   const t=slots[slot][1];
+   if(!t||!["pair","cross","token"].includes(t.kind)||typeof t.self!=="boolean"||!Array.isArray(t.partners)||!t.partners.length||!Array.isArray(t.excluded))continue;
+   // Arena currently does not expose trustworthy skin IDs for partners.
+   if(t.excluded.length)continue;
+   const field=t.self?own:[...own,...enemy];
+   if(t.partners.every(id=>field.includes(String(id))))eligible.push(slot);
+  }
+  // The index does not document game-internal priority. Never pick at random
+  // when multiple special lines are simultaneously eligible.
+  if(eligible.length===1)return result(eligible[0]);
+ }
+ const choices=event.evolved&&["attack","destroy","skill"].includes(event.slot)?["evo_"+event.slot,event.slot]:
+  /^play_(?:enhance|accelerate|crystallize)$/.test(event.slot)?[event.slot,"play"]:[event.slot];
+ for(const slot of choices)if(valid(slot))return result(slot);
+ return null;
+}
+
+// Only one voice plays at a time. No prefetch of audio, no automatic retries,
+// no service-worker changes. A stale queue is dropped rather than lagging play.
+export class CardVoicePlayer{
+ constructor({loadIndex,makeAudio=()=>new Audio(),status=()=>{},now=()=>Date.now()}){
+  Object.assign(this,{loadIndex,makeAudio,status,now,enabled:false,volume:.7,index:null,indexRequest:null,queue:[],running:false,generation:0,audio:null,finish:null});
+ }
+ setEnabled(value){this.enabled=!!value;if(!this.enabled)this.reset();else this.status("日语语音已开启");}
+ setVolume(value){const n=Number(value);if(Number.isFinite(n))this.volume=Math.min(1,Math.max(0,n));if(this.audio)this.audio.volume=this.volume;}
+ reset(){this.generation++;this.queue=[];if(this.finish)this.finish();if(this.audio){try{this.audio.pause();this.audio.removeAttribute("src");this.audio.load();}catch{}}this.audio=null;this.running=false;this.finish=null;}
+ async getIndex(){
+  if(this.index)return this.index;
+  if(!this.indexRequest)this.indexRequest=Promise.resolve().then(this.loadIndex).then(x=>{
+   if(x?.schema!==1||x.language!=="jpn"||x.baseUrl!==ORIGIN||!x.cards)throw Error("语音索引无效");
+   return this.index=x;
+  });
+  return this.indexRequest;
+ }
+ enqueue(events){
+  if(!this.enabled||!Array.isArray(events)||!events.length)return;
+  this.queue.push(...events.map(event=>({event,at:this.now()})));
+  if(this.queue.length>12)this.queue=this.queue.slice(-12);
+  if(!this.running)void this.pump();
+ }
+ async pump(){
+  const stamp=this.generation;this.running=true;
+  try{
+   const index=await this.getIndex();
+   while(this.enabled&&stamp===this.generation&&this.queue.length){
+    const {event,at}=this.queue.shift();if(this.now()-at>9000)continue;
+    const voice=resolveCardVoice(index,event);if(!voice)continue;
+    const state=await this.play(voice,stamp);
+    if(state==="blocked"){this.queue=[];this.status("浏览器阻止自动播放，请在对局设置中试听后继续。");break;}
+    if(state==="error")this.status("部分语音暂不可用，已跳过。");
+   }
+  }catch{if(stamp===this.generation){this.queue=[];this.status("语音索引加载失败，可关闭后重新开启。");this.indexRequest=null;}}
+  finally{if(stamp===this.generation){this.running=false;if(this.enabled&&this.queue.length)void this.pump();}}
+ }
+ play(voice,stamp){
+  return new Promise(resolve=>{
+   if(!this.enabled||stamp!==this.generation)return resolve("cancel");
+   const audio=this.makeAudio();this.audio=audio;
+   let done=false,timer;
+   const finish=state=>{
+    if(done)return;done=true;clearTimeout(timer);
+    audio.onended=audio.onerror=null;
+    try{audio.pause();audio.removeAttribute("src");audio.load();}catch{}
+    if(this.audio===audio)this.audio=null;
+    if(this.finish===cancel)this.finish=null;
+    resolve(state);
+   };
+   const cancel=()=>finish("cancel");this.finish=cancel;
+   audio.crossOrigin="anonymous";audio.preload="none";audio.volume=this.volume;
+   audio.onended=()=>finish("ended");audio.onerror=()=>finish("error");
+   timer=setTimeout(()=>finish("error"),12000);
+   try{audio.src=voice.url;Promise.resolve(audio.play()).catch(e=>finish(e?.name==="NotAllowedError"?"blocked":"error"));}catch(e){finish(e?.name==="NotAllowedError"?"blocked":"error");}
+  });
+ }
+}
