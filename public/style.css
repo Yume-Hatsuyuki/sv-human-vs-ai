@@ -1265,3 +1265,9 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 .reference-board .row.board .tile.attack-source {outline:3px solid #fff}
 .reference-board .row.board .tile.drag-attack-target {outline:3px solid #e6c0ff;box-shadow:0 0 17px #c99dff}
 .reference-board .row.board .tile.drag-attack-hover {outline:3px solid #fff1ca;box-shadow:0 0 24px #e3c2ff}
+
+/* Pixel-aligned live numbers on the official complete card image.
+   No WBArts assets, no new card frames, no overlay for unchanged stats. */
+.tile .official-stat-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible}
+.official-stat-overlay text{font-family:Georgia,"Times New Roman",serif;font-weight:700}
+.hand-drag-ghost .official-stat-overlay{display:block}
