@@ -49,7 +49,16 @@ export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
   if (card.type === "amulet") return ops.some(a => a.moveKind === "Act") ? "ready-gold" : "";
   if (card.type !== "follower") return "";
   if (ops.some(a => a.moveKind === "AttackLeader")) return "ready-blue";
-  if (ops.some(a => a.moveKind === "Attack")) return "ready-yellow";
+  if (ops.some(a => a.moveKind === "Attack")) {
+    // Readiness describes the follower's attack capability, not a temporary
+    // Ward target restriction. Actual targets still come from legalActions.
+    const keywords = c => [...readKeywords(c.keywords).ids,...readKeywords(c.kwMod).ids];
+    const ward = Array.isArray(enemyBoard) && enemyBoard.some(c => c.type === "follower" && keywords(c).includes(0));
+    const established = [false,0,"0","false"].includes(card.playedThisTurn);
+    const storm = keywords(card).includes(1);
+    if (ward && (established || storm)) return "ready-blue";
+    return "ready-yellow";
+  }
   return "";
 }
 export function originalCosts(mask) {

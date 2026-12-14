@@ -581,3 +581,19 @@ test("only currently actionable friendly amulets receive gold readiness",()=>{
   assert.equal(readiness("board",{type:"follower"},[{moveKind:"AttackLeader"}],true),"ready-blue");
   assert.equal(readiness("board",{type:"follower"},[{moveKind:"Attack"}],true),"ready-yellow");
 });
+
+test("Ward does not turn leader-capable followers yellow; actual targets stay restricted",()=>{
+ const ward=[{type:"follower",keywords:1}];
+ const attack={actionType:"move",moveKind:"Attack",index:0,target:0};
+ const follower={type:"follower",playedThisTurn:false};
+ assert.equal(readiness("board",follower,[attack],true,ward),"ready-blue");
+ assert.equal(readiness("board",{...follower,playedThisTurn:true,keywords:2},[attack],true,ward),"ready-blue");
+ assert.equal(readiness("board",{...follower,playedThisTurn:true,kwMod:"Storm"},[attack],true,ward),"ready-blue");
+ assert.equal(readiness("board",{...follower,playedThisTurn:true,keywords:4},[attack],true,ward),"ready-yellow");
+ assert.equal(readiness("board",{...follower,playedThisTurn:true,isEvolved:true},[attack],true,ward),"ready-yellow");
+ assert.equal(readiness("board",follower,[],true,ward),"");
+ assert.equal(readiness("board",follower,[attack],true,[]),"ready-yellow");
+ assert.equal(readiness("board",follower,[attack],false,ward),"");
+ assert.equal(readiness("board",{type:"follower"},[attack],true,ward),"ready-yellow");
+ assert.equal(dragAttackAction([attack],[follower],ward,0,"leader",null),null);
+});
