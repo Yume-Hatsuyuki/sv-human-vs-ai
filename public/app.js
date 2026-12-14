@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, layeredCardPlan, indexedArtwork, renderLayeredFace } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -89,7 +89,7 @@ function home(autoSync=true) {
     </div>
     <footer class="launcher-footer">
       <span class="launcher-disclaimer">非官方客户端 · 原作素材 © Cygames</span>
-      <div class="launcher-links">${btn("demo","本地调试","launcher-link")}${btn("card-cache","卡图缓存","launcher-link")}${btn("launcher-motion",motion?"暂停背景":"播放背景","launcher-link")}<a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener noreferrer">Arena 文档</a><a href="https://github.com/Yume-Hatsuyuki/sv-human-vs-ai" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+      <div class="launcher-links">${btn("demo","本地调试","launcher-link")}${btn("card-cache","卡图缓存","launcher-link")}${btn("card-render-mode",cardRenderMode()==="layered"?"卡面：分层预览":"卡面：原版","launcher-link")}${btn("launcher-motion",motion?"暂停背景":"播放背景","launcher-link")}<a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener noreferrer">Arena 文档</a><a href="https://github.com/Yume-Hatsuyuki/sv-human-vs-ai" target="_blank" rel="noopener noreferrer">GitHub</a></div>
     </footer>
   </section>`;
   main.querySelectorAll(".launcher-brand img,.launcher-title img").forEach(img=>{
@@ -281,14 +281,19 @@ function refreshAfterGame(data){
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&!busy&&$(".launcher")&&key)void refreshAccount();
 });
-function tile(id, action, extra = "", evo = false, cls = "") {
+let artworkIndex=null,artworkPolicy={enabled:false};
+function cardRenderMode(){return read("card-render-mode")==="layered"?"layered":"legacy";}
+function tile(id, action, extra = "", evo = false, cls = "", context=null) {
   const [name, , , , , normal, up] = cards[id] || [],
     hash = (evo && up) || normal;
-  return btn(
-    action,
-    `${hash ? `<img loading="lazy" alt="${esc(name)}" src="https://shadowverse-wb.com/uploads/card_image/chs/card/${esc(hash)}.png">` : `<span>${esc(name || id)}</span>`}${extra}`,
-    "tile " + cls,
-  );
+  const legacy=(hash?'<img loading="lazy" alt="'+esc(name)+'" src="https://shadowverse-wb.com/uploads/card_image/chs/card/'+esc(hash)+'.png">':'<span>'+esc(name||id)+'</span>')+extra;
+  const plan=cardRenderMode()==="layered"&&context?layeredCardPlan(id,cards[id],context.card,context.zone,evo):null;
+  if(!plan)return btn(action,legacy,"tile "+cls);
+  const approved=artworkPolicy.enabled===true&&typeof artworkPolicy.permissionNote==="string"&&artworkPolicy.permissionNote.trim();
+  const url=indexedArtwork(artworkIndex,id,evo,"base",artworkPolicy);
+  if(approved&&!url)return btn(action,legacy,"tile "+cls);
+  const classes="layered-tile layer-"+plan.shape+" layer-kind-"+plan.kind;
+  return '<button data-id="'+esc(action)+'" class="tile '+esc(cls+" "+classes)+'" aria-label="'+esc(plan.name)+'"'+(url?' data-layer-fallback="'+esc(legacy)+'"':"")+'>'+renderLayeredFace(plan,url)+(context.overlay??extra)+'</button>';
 }
 function usage(d) {
   const signature = (ids) => ids.map(String).sort().join(",");
@@ -320,7 +325,7 @@ function deck(message = "") {
  ${
    draft.length
      ? `<input id="deckname" maxlength="48" placeholder="新卡组名称">${btn("register", "注册到 Arena", "primary")}
- <div class="grid">${ids.map((id) => tile(id, "info:" + id, "<b>×" + draft.filter((x) => x === id).length + "</b>")).join("")}</div>`
+ <div class="grid">${ids.map((id) => tile(id, "info:" + id, "<b>×" + draft.filter((x) => x === id).length + "</b>",false,"",{card:{},zone:"deck"})).join("")}</div>`
      : ""
  }`,
   );
@@ -802,7 +807,8 @@ function render(confirmed=null) {
       const summary=presentation.rows.map(x=>x.detail).join(" · ");
       const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
       const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
+      const overlay=(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges;
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+overlay,c.isSuperEvolved||c.isEvolved,classes,{card:c,zone:z,overlay});
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
     const start=Math.max(0,Math.floor((5-tiles.length)/2));
@@ -1587,6 +1593,7 @@ function moveHandDrag(e){
    const r=d.source.getBoundingClientRect();
    d.active=true;d.ghost=d.source.cloneNode(true);d.ghost.removeAttribute("data-id");d.ghost.removeAttribute("id");d.ghost.tabIndex=-1;d.ghost.setAttribute("aria-hidden","true");d.ghost.disabled=true;
    d.ghost.className=d.zone==="evo"?"evo-orb evo-ghost hand-drag-ghost "+(d.evoKind==="Evolve"?"ep-live":"sep-live"):"tile hand-drag-ghost"+(d.zone==="board"?" attack-drag-ghost":"");
+   if(d.zone!=="evo")for(const cls of d.source.classList)if(cls==="layered-tile"||cls.startsWith("layer-"))d.ghost.classList.add(cls);
    Object.assign(d.ghost.style,{width:r.width+"px",height:r.height+"px"});
    d.offsetX=r.width/2;d.offsetY=r.height*.7;
    document.body.append(d.ghost);d.source.classList.add("hand-drag-source");document.body.classList.add("hand-dragging");
@@ -1887,6 +1894,7 @@ async function click(id) {
       const [me]=sides();
       return send({actionType:"mulligan"},[...selection].filter(i=>Number.isInteger(i)&&i>=0&&i<me.hand.length).sort((a,b)=>a-b));
     }
+    case "card-render-mode":save("card-render-mode",cardRenderMode()==="layered"?"legacy":"layered");close();if(game)render();else home(false);return;
     case "card-cache":return cardCachePanel();
     case "card-cache-clear": {
       const result=await cardCacheMessage("card-art-clear");
@@ -1988,8 +1996,21 @@ async function cardCachePanel(message=""){
  const data=await cardCacheMessage("card-art-stats");
  panel("卡图缓存",'<p>按需保存官方卡牌图片，刷新或重新打开客户端时优先读取本地缓存。</p><p role="status">'+esc(message|| (data.ok?"已缓存 "+data.count+" / "+data.limit+" 张卡图":"持久缓存尚未就绪或浏览器不支持；仍使用普通浏览器缓存。"))+'</p><small>达到上限时自动淘汰较早写入的图片。清理只影响卡图，不会删除密钥、卡组或战绩。</small><p>'+(data.ok?btn("card-cache-clear","清理卡图缓存"):"")+' '+btn("close","关闭","primary")+'</p>');
 }
+document.addEventListener("error",event=>{
+ const img=event.target;
+ if(!img?.classList?.contains("layer-art"))return;
+ const tile=img.closest(".layered-tile");
+ if(!tile?.dataset.layerFallback)return;
+ const html=tile.dataset.layerFallback;delete tile.dataset.layerFallback;
+ for(const c of [...tile.classList])if(c==="layered-tile"||c.startsWith("layer-"))tile.classList.remove(c);
+ tile.innerHTML=html;
+},true);
 initCardCache();
 home();
+Promise.all([fetch("./artworks.json").then(r=>{if(!r.ok)throw Error("art index");return r.json();}),fetch("./artwork-policy.json").then(r=>r.json())]).then(([idx,policy])=>{
+ artworkIndex=idx;artworkPolicy=policy;
+ if(game&&cardRenderMode()==="layered")render();
+}).catch(()=>{});
 fetch("./cards.json")
   .then((r) => r.json())
   .then((d) => {

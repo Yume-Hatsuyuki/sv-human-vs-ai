@@ -1265,3 +1265,35 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 .reference-board .row.board .tile.attack-source {outline:3px solid #fff}
 .reference-board .row.board .tile.drag-attack-target {outline:3px solid #e6c0ff;box-shadow:0 0 17px #c99dff}
 .reference-board .row.board .tile.drag-attack-hover {outline:3px solid #fff1ca;box-shadow:0 0 24px #e3c2ff}
+
+/* Layered cards: independent art, frame, name and live numbers. */
+.layered-tile{container-type:inline-size;background:transparent;overflow:visible;isolation:isolate}
+.layered-tile .layer-frame{position:absolute;inset:0;display:block;box-sizing:border-box;background:linear-gradient(125deg,#f0d9aa,#796443 28%,#c4aa7a 50%,#403729 80%,#b8a07d);border:1px solid #bca886;border-radius:inherit;pointer-events:none}
+.layered-tile .layer-window{position:absolute;inset:4%;overflow:hidden;border-radius:inherit;background:#193343}
+.layered-tile .layer-window .layer-art{width:100%;height:100%;object-fit:cover;object-position:center 38%;border-radius:inherit}
+.layered-tile .layer-placeholder{display:grid;place-items:center;position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,#5c8095 0%,#27495c 42%,#142733 80%);color:#b5cbd8}
+.layered-tile .layer-placeholder i{width:43%;aspect-ratio:1;border:1px solid #b1cbdc99;transform:rotate(45deg);background:linear-gradient(135deg,#c2d7e74d,#2a4c6330);box-shadow:0 0 18px #9ed5f155}
+.layered-tile .layer-placeholder small{position:absolute;bottom:25%;font-size:9cqw;text-shadow:0 1px 3px #000}
+.layered-tile .layer-name{position:absolute;left:6%;right:6%;bottom:13%;padding:3% 1%;color:#f6ecd9;background:linear-gradient(90deg,#101b27f2,#273546ed,#101b27f2);border-block:1px solid #b3a17d;text-shadow:0 1px 3px #000;text-align:center;font-size:10cqw;font-weight:700;line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.layered-tile.layer-hand .layer-name{top:5%;bottom:auto;left:24%;right:5%;font-size:10cqw}
+.layered-tile .rarity-1{background:linear-gradient(125deg,#c69b72,#6e4b34,#c69b72)}
+.layered-tile .rarity-2{background:linear-gradient(125deg,#e0e6ea,#697d8e,#cddce5)}
+.layered-tile .rarity-3{background:linear-gradient(125deg,#ffe5a0,#987032,#f2d690)}
+.layered-tile .rarity-4{background:linear-gradient(125deg,#b5e5e8,#9d8fc5,#ffe0b6,#719caf)}
+.reference-board .board-slot .tile.layer-follower,.tile.layer-follower{border-radius:47% 47% 9% 9% / 36% 36% 9% 9%}
+.reference-board .board-slot .tile.layer-amulet,.tile.layer-amulet{border-radius:20% 20% 13% 13%}
+.layered-tile.layer-amulet .layer-frame{background:linear-gradient(125deg,#a7dfdf,#365c73,#a5bcc9)}
+.layered-tile.evo-frame .layer-frame{border:2px solid #f2cf79}
+.layered-tile.super-frame .layer-frame{border:2px solid #d5b6f7}
+.layered-tile .cost-stat,.layered-tile .attack-stat,.layered-tile .defense-stat,.reference-board .hand .layered-tile .cost-stat{position:absolute;box-sizing:border-box;display:grid;place-items:center;min-width:0;width:25%;aspect-ratio:1;padding:0;line-height:1;font-size:19cqw;font-weight:850;border:1.5px solid #dcc7a0;box-shadow:0 2px 4px #0009;z-index:3}
+.layered-tile .cost-stat,.reference-board .hand .layered-tile .cost-stat{inset:-2% auto auto -2%;background:radial-gradient(circle at 35% 25%,#619e49,#235a34)}
+.layered-tile .attack-stat{left:-2%;bottom:0;border-radius:30% 30% 15% 15%;background:linear-gradient(#397cc9,#143d79)}
+.layered-tile .defense-stat{right:-2%;bottom:0;border-radius:20% 20% 45% 45%;background:linear-gradient(#cc565a,#7b2232)}
+.layered-tile .layer-countdown,.layered-tile .layer-stack{position:absolute;bottom:0;min-width:24%;padding:3%;font-size:17cqw;line-height:1.05;background:#23566b;border-radius:50%;z-index:3}
+.layered-tile .layer-countdown{right:0}.layered-tile .layer-stack{left:0;background:#785a32}
+.layered-tile .stat-up{color:#a3ff5f}.layered-tile .stat-down,.layered-tile .stat-damaged{color:#ff9c91}
+.reference-board .row .layered-tile .card-effects{bottom:29%;max-height:34%}
+.reference-board .row .layered-tile .evo-badge{inset:0 0 auto auto}
+.reference-board .row .layered-tile em{inset:22% 0 auto auto}
+.hand-drag-ghost.layered-tile .cost-stat{display:grid}
+.layered-tile .layer-frame,.layered-tile .layer-frame *{pointer-events:none}

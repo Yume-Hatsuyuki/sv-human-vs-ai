@@ -22,7 +22,7 @@ createServer(async (req, res) => {
     if (!req.url.startsWith("/api/")) {
       const file = req.url === "/" ? "index.html" : req.url.slice(1);
       if (
-        !/^(index.html|style.css|app.js|core.js|cards.json|qr.js|arena.mjs|card-cache-sw.js)$/.test(
+        !/^(index.html|style.css|app.js|core.js|cards.json|artworks.json|artwork-policy.json|qr.js|arena.mjs|card-cache-sw.js)$/.test(
           file,
         )
       )

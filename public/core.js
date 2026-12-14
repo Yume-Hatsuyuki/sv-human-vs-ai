@@ -923,3 +923,37 @@ export function resolveDeckClass(...sources){
  }
  return "";
 }
+
+
+// Presentation only; no rule or legal action changes.
+export function layeredCardPlan(id,card,instance={},zone="hand",evolved=false){
+ if(!card||!["hand","board","enemy","deck"].includes(zone))return null;
+ const hand=zone==="hand"||zone==="deck";
+ if(instance.card?.form&&instance.card.form!=="base")return null;
+ const kind=hand?catalogueKind(id,card):instance.type;
+ if(!["follower","amulet","spell"].includes(kind)||!hand&&kind==="spell")return null;
+ const v=visualCardStats(instance,card,hand?"hand":"board");
+ const attack=kind==="follower"?v.attack:null,hp=kind==="follower"?v.hp:null,cost=hand?v.cost:null;
+ if(hand&&cost==null||kind==="follower"&&(attack==null||hp==null))return null;
+ const rarity=String(id)[4];
+ return {name:String(card[0]||id),kind,shape:hand?"hand":kind,rarity:["1","2","3","4"].includes(rarity)?rarity:"0",
+ cost,attack,hp,countdown:kind==="amulet"&&!hand?resourceNumber(instance.countdown):null,
+ stack:kind==="amulet"&&!hand?resourceNumber(instance.stackCount):null,atkTone:v.atkTone,hpTone:v.hpTone,costTone:v.costTone,evolved:!!evolved};
+}
+export function indexedArtwork(index,id,evolved=false,skin="base",policy={}){
+ if(policy.enabled!==true||typeof policy.permissionNote!=="string"||!policy.permissionNote.trim())return null;
+ const key=String(id),entry=index?.cards?.[key];
+ if(!entry||String(entry.base_card_id)!==key)return null;
+ const digits={base:0,evo:1,skin1:2,skin1e:3,skin2:4,skin2e:5};
+ const variant=skin==="skin1"||skin==="skin2"?skin+(evolved?"e":""):evolved?"evo":"base";
+ const url=entry.textures?.[variant]?.url;
+ return /^\d{8}$/.test(key)&&url==="https://sva.hypd.asia/data/textures/"+key+digits[variant]+".png"?url:null;
+}
+export function renderLayeredFace(plan,url=null){
+ const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+ const stat=(cls,v,tone="",title="")=>v==null?"":'<b class="'+cls+' '+esc(tone)+'" title="'+esc(title)+'">'+esc(v)+'</b>';
+ const art=url?'<img class="layer-art" loading="lazy" crossorigin="anonymous" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">':'<span class="layer-placeholder" aria-hidden="true"><i></i><small>原画占位</small></span>';
+ return '<span class="layer-frame rarity-'+esc(plan.rarity)+'"><span class="layer-window">'+art+'</span><span class="layer-name">'+esc(plan.name)+'</span></span>'+
+ stat("cost-stat",plan.cost,plan.costTone,"费用")+stat("attack-stat",plan.attack,plan.atkTone,"攻击力")+stat("defense-stat",plan.hp,plan.hpTone,"生命值")+
+ stat("layer-countdown",plan.countdown,"","吟唱")+stat("layer-stack",plan.stack!=null&&plan.stack>0?plan.stack:null,"","叠加数");
+}
