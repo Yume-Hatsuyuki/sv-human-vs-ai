@@ -37,6 +37,29 @@ try{
    return r.abort();
   });
   await Promise.all([page.waitForResponse(r=>r.url().includes("/cards.json")),page.goto(origin)]);
+  // Import a local draft, then verify settings and preview are visible side by side.
+  await page.locator('[data-id="deck"]').click();
+  const deckDialog=page.locator("dialog.deck-dialog");
+  await deckDialog.waitFor();
+  const ids=Array.from({length:40},(_,i)=>10751110+Math.floor(i/3)*10);
+  await page.locator("#hash").fill(ids.join(","));
+  await page.locator('[data-id="decode"]').click();
+  await page.locator(".deck-preview-grid .tile").first().waitFor();
+  assert.equal(await page.locator(".deck-preview-grid .tile").count(),14);
+  assert.equal(await page.locator(".deck-preview-heading strong").textContent(),"40 / 40");
+  const deckBounds=await page.evaluate(()=>{
+   const box=s=>{const el=document.querySelector(s),r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}};
+   return {dialog:box("dialog"),config:box(".deck-config-pane"),preview:box(".deck-preview-pane"),register:!!document.querySelector(".deck-config-pane #deckname")};
+  });
+  assert.ok(deckBounds.register,"registration remains on configuration side");
+  assert.ok(deckBounds.dialog.x>=0&&deckBounds.dialog.right<=width+1,"deck dialog fits viewport");
+  if(width>760){
+   assert.ok(deckBounds.config.right<=deckBounds.preview.x+1,"configuration and preview do not overlap");
+   assert.ok(Math.abs(deckBounds.config.y-deckBounds.preview.y)<2,"desktop panes share top alignment");
+   assert.ok(deckBounds.preview.scrollWidth<=deckBounds.preview.clientWidth+2,"preview does not scroll horizontally");
+  }else assert.ok(deckBounds.config.bottom<=deckBounds.preview.y+1,"mobile preview follows configuration");
+  await page.screenshot({path:"qa-artifacts/deck-layout-"+width+"x"+height+".png"});
+  await deckDialog.locator('[data-id="close"]').click();
   await page.locator('[data-id="demo"]').click();
   await page.locator(".battle-info-lane").waitFor();
   const measure=()=>page.evaluate(()=>{

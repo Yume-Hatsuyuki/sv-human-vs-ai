@@ -1371,3 +1371,30 @@ html.battle-motion-explicit #battle-fx-layer{display:block}
 .battle-menu-main{display:grid;gap:12px;max-width:420px;margin:18px auto 20px}.battle-menu-main button{width:100%;min-height:54px;margin:0;font-size:clamp(18px,2.3vw,24px);letter-spacing:.12em;border:2px solid #c9ad79;border-radius:9px;box-shadow:inset 0 0 0 3px #10182780,inset 0 0 18px #ffffff10,0 3px 8px #0007;color:#fff3d2;background:linear-gradient(140deg,#163c56,#225f7c,#102d48)}.battle-menu-main .battle-menu-resign{background:linear-gradient(140deg,#562b3a,#9d414e,#562b3a);color:#fff3d2;border-color:#e1bf8d}.battle-menu-extra{border-top:1px solid #c9ad7944;padding-top:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.battle-menu-extra button{margin:0}.resign-confirm{text-align:center}.resign-confirm p:first-child{font-size:1.2em;color:#fff0cd}.resign-note{font-size:.85em;color:#adc2d0}.resign-confirm .choice-footer{justify-content:center;margin-top:20px}
 
 .resign-official-link{display:inline-flex;align-items:center;justify-content:center;padding:9px 15px;border:1px solid #c9ad79;border-radius:6px;background:linear-gradient(140deg,#562b3a,#9d414e);color:#fff3d2;text-decoration:none;font-weight:600}.resign-official-link:hover,.resign-official-link:focus-visible{filter:brightness(1.18);color:#fff3d2;outline:2px solid #e1bf8d;outline-offset:2px}
+
+/* Card management: settings and card art have independent scrolling on desktop. */
+dialog.deck-dialog[open] {
+ width:min(1480px,94vw);height:min(90dvh,1000px);max-height:90dvh;
+ padding:clamp(16px,2vw,30px);display:flex;flex-direction:column;overflow:hidden;
+}
+.deck-dialog > h2{flex:none;margin:0 38px 18px 0}
+.deck-workspace{display:grid;grid-template-columns:minmax(300px, min(35%,440px)) minmax(0,1fr);gap:clamp(16px,2vw,30px);flex:1;min-height:0}
+.deck-config-pane,.deck-preview-pane{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 8px 10px 0}
+.deck-config-pane{border-right:1px solid #607e934d;padding-right:clamp(12px,1.7vw,24px)}
+.deck-config-pane h3{margin:16px 0 8px}
+.deck-config-pane .deck-import{margin-top:10px}
+.deck-config-pane .deck-import-toolbar button,.deck-config-pane .deck-file{font-size:14px;padding:8px 11px}
+.deck-register{border-top:1px solid #385565;margin-top:14px}
+.deck-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:3;background:#102539;padding:0 0 10px;border-bottom:1px solid #607e934d}
+.deck-preview-heading h3{margin:0}
+.deck-preview-heading strong{color:var(--gold);font-variant-numeric:tabular-nums}
+.deck-preview-grid{grid-template-columns:repeat(auto-fill,minmax(min(105px,100%),1fr));gap:10px;margin-top:12px;align-content:start}
+.deck-preview-grid .tile{width:100%;min-width:0;margin:0;max-width:none}
+.deck-preview-empty{display:grid;place-items:center;min-height:220px;text-align:center;color:#9ab4c8;border:1px dashed #607e9366;border-radius:8px;margin-top:12px;padding:16px}
+@media(max-width:760px){
+ dialog.deck-dialog[open]{width:94vw;height:auto;max-height:90dvh;display:block;overflow:auto;padding:16px}
+ .deck-workspace{grid-template-columns:minmax(0,1fr);gap:20px}
+ .deck-config-pane,.deck-preview-pane{overflow:visible;padding:0;border:0;scrollbar-gutter:auto}
+ .deck-preview-heading{position:static}
+ .deck-preview-grid{grid-template-columns:repeat(auto-fill,minmax(min(85px,100%),1fr));gap:7px}
+}

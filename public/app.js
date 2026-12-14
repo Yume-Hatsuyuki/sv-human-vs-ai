@@ -73,12 +73,14 @@ function close() {
   choiceContext=null;confirmContext=null;resignContext=null;
   document.body.append($("#notice"));
   modal.close();
+  modal.classList.remove("deck-dialog");
 }
 modal.addEventListener("cancel", close);
-function panel(title, html) {
+function panel(title, html, wideDeck=false) {
   cancelHandDrag();close();
   modal.innerHTML =
     btn("close", "×", "close") + "<h2>" + title + "</h2>" + html;
+  modal.classList.toggle("deck-dialog",wideDeck);
   modal.showModal();
 }
 function home(autoSync=true) {
@@ -347,22 +349,26 @@ function deck(message = "") {
   );
   panel(
     "卡组配置",
-    `<a href="https://shadowverse-wb.com/chs/deck/build/" target="_blank" rel="noopener">前往组牌工具 ↗</a>
+    `<div class="deck-workspace">
+ <section class="deck-config-pane" aria-label="卡组配置">
+ <a href="https://shadowverse-wb.com/chs/deck/build/" target="_blank" rel="noopener">前往组牌工具 ↗</a>
  <section class="deck-import" aria-label="导入卡组">
  <div class="deck-import-toolbar">${btn("deck-clipboard","从剪贴板导入","primary")}<label class="deck-file">选择二维码图片<input type="file" accept="image/*" id="qr"></label></div>
  <textarea id="hash" rows="3" placeholder="Ctrl+V 粘贴二维码截图、分享链接、Hash 或 40 个卡牌 ID"></textarea>
  <small>支持直接粘贴图片或文本。二维码在本机识别，不上传图片。</small>
  ${btn("decode", "解析并保存到本机")}
  </section>
- <h3>云端卡组</h3>${message ? `<p role="status">${esc(message)}</p>` : ""}
+ <section class="deck-cloud"><h3>云端卡组</h3>${message ? `<p role="status">${esc(message)}</p>` : ""}
  ${decks.map((d, i) => `<div class="saved-deck"><div>${btn("load:" + i, esc(d.name))}<small>${esc(usage(d))}</small></div>${btn("remove:" + d.id, "删除", "danger")}</div>`).join("") || "暂无卡组"} ${btn("profile", "身份与绑定")}
- <h3>本机预览 · ${draft.length} / 40</h3>
- ${
-   draft.length
-     ? `<input id="deckname" maxlength="48" placeholder="新卡组名称">${btn("register", "注册到 Arena", "primary")}
- <div class="grid">${ids.map((id) => tile(id, "info:" + id, "<b>×" + draft.filter((x) => x === id).length + "</b>")).join("")}</div>`
-     : ""
- }`,
+ </section>
+ ${draft.length ? `<section class="deck-register"><h3>注册卡组</h3><input id="deckname" maxlength="48" placeholder="新卡组名称">${btn("register", "注册到 Arena", "primary")}</section>` : ""}
+ </section>
+ <section class="deck-preview-pane" aria-label="本机卡组预览">
+ <div class="deck-preview-heading"><h3>本机预览</h3><strong>${draft.length} / 40</strong></div>
+ ${draft.length ? `<div class="grid deck-preview-grid">${ids.map((id) => tile(id, "info:" + id, "<b>×" + draft.filter((x) => x === id).length + "</b>")).join("")}</div>` : '<div class="deck-preview-empty">导入卡组或选择已有卡组后，在此预览卡图。</div>'}
+ </section>
+ </div>`,
+    true,
   );
 }
 function load(ids) {
