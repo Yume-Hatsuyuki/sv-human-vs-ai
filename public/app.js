@@ -2324,7 +2324,12 @@ document.addEventListener("pointerdown",startHandDrag);
 document.addEventListener("pointermove",moveHandDrag,{passive:false});
 document.addEventListener("pointerup",finishHandDrag);
 document.addEventListener("pointercancel",e=>{if(handDrag?.pointerId===e.pointerId)cancelHandDrag(true);});
-document.addEventListener("lostpointercapture",e=>{if(handDrag?.pointerId===e.pointerId)cancelHandDrag(true);});
+// Touch implicitly captures the original child (usually the card image).
+// Transferring capture to the drag button releases the child, not the drag.
+document.addEventListener("lostpointercapture",e=>{
+ const d=handDrag;
+ if(d?.pointerId===e.pointerId&&e.target===d.source&&!d.source.hasPointerCapture(e.pointerId))cancelHandDrag(true);
+});
 document.addEventListener("dragstart",e=>{if(e.target.closest?.(".hand .tile,.row.board .tile"))e.preventDefault();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&handDrag)cancelHandDrag(true);});
 window.addEventListener("blur",()=>cancelHandDrag());

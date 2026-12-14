@@ -26,7 +26,8 @@ const browser=await chromium.launch({headless:true});
 try{
  await mkdir("qa-artifacts",{recursive:true});
  for(const [width,height] of [[1920,1080],[1600,900],[1280,720],[2560,1080],[390,844],[320,568],[360,640],[412,915]]){
-  const page=await browser.newPage({viewport:{width,height},serviceWorkers:"block"});
+  const portrait=width<=900&&height>width;
+  const page=await browser.newPage({viewport:{width,height},serviceWorkers:"block",hasTouch:portrait,isMobile:portrait});
   await page.route("**/*",r=>{
    const url=r.request().url();
    if(url.startsWith(origin+"/"))return r.continue();
@@ -90,6 +91,23 @@ try{
    assert.ok(inside(b.history,b.lane)&&inside(b.dock,b.lane),"information contained");
   };
   verify(await measure());
+  if(portrait){
+   const source=page.locator(".row.hand .hand-draggable").first();
+   await source.waitFor();
+   const a=await source.boundingBox(),z=await page.locator(".own-field-half .slot-grid").boundingBox();
+   const x=a.x+a.width/2,y=a.y+a.height/2,ex=z.x+z.width/2,ey=z.y+z.height/2;
+   const count=await page.locator(".row.hand .tile").count();
+   const cdp=await page.context().newCDPSession(page);
+   await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+   for(let i=1;i<=10;i++)await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+(ex-x)*i/10,y:y+(ey-y)*i/10}]});
+   await page.locator(".hand-drag-ghost").waitFor();
+   assert.equal(await page.locator(".row.board.hand-drop-active").count(),1,"touch capture survives image-to-button transfer");
+   await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+   await page.waitForFunction(n=>document.querySelectorAll(".row.hand .tile").length===n,count-1);
+   await cdp.detach();
+   await page.locator('[data-id="menu"]').click();
+   await page.locator('dialog [data-id="demo"]').click();
+  }
   if(width<=900&&height>width){
    await page.locator('[data-id="fixture-panel"]').click();
    const state=JSON.parse(await page.locator("#fixture-json").inputValue());

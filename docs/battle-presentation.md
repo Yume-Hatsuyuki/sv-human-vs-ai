@@ -35,3 +35,5 @@ Explicit account/deck mutation responses also avoid reopening a dismissed dialog
 
 ## Portrait layout
 Chromium measured the previous successful Pages artifact (53b1fea) offline, then reflowed CSS: a 12-column portrait grid gives the battlefield both full-width rows, puts hand cards in a centered 5+4 layout, keeps PP/turn controls by the leaders, and reserves bottom panels for details and status. At 390x844, board slots grew from 169px to 374px total, seven-card width from 27px to 52px. At 320x568 nine cards are about 40px wide; details may be expanded on demand. Compact landscape controls are scaled independently. The local browser used the built JS and catalogue with external images blocked, not a live Arena match; CI covers current source, geometry, full hand, and expansion. The new layout keeps real card proportions and action indices.
+
+Touch drag: ignore lostpointercapture emitted by the child image when capture transfers to the drag button. Native Chromium touch at 390x844 and 320x568 reproduced the failure and validated the fix (hand count 7 to 6). Regression uses native CDP touch events.
