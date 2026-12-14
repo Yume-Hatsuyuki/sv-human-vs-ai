@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -1004,7 +1004,12 @@ function poll(path, delay = 2300) {
       const data = await api(path, waiting ? {} : undefined, undefined, true);
       if (stamp !== epoch) return;
       if (waiting) joined(data);
-      else accept(data);
+      else {
+        // No visual rebuild, image DOM churn or metadata fetch for identical states.
+        const status=pollSnapshotStatus(game,data);
+        if(status==="changed")accept(data);
+        else if(game?.status!=="finished"&&!game?.isYourTurn)poll(path);
+      }
     } catch (e) {
       if (stamp === epoch) {
         error(e);
@@ -1165,10 +1170,17 @@ async function send(a, choices = []) {
     throw e;
   }
 }
-async function publicReplayApi(path) {
-  const response=await fetch(endpoint+"/api/"+path,{method:"GET",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(20000)});
-  if(!response.ok)throw Error("公开重播请求失败 "+response.status);
-  return response.json();
+const publicReadsInFlight=new Map();
+function publicReplayApi(path) {
+  const url=endpoint+"/api/"+path;
+  if(publicReadsInFlight.has(url))return publicReadsInFlight.get(url);
+  const request=(async()=>{
+    const response=await fetch(url,{method:"GET",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(20000)});
+    if(!response.ok)throw Error("公开重播请求失败 "+response.status);
+    return response.json();
+  })().finally(()=>publicReadsInFlight.delete(url));
+  publicReadsInFlight.set(url,request);
+  return request;
 }
 // Optional public identity metadata must never block play or replace the board.
 function paintLeaderClass(own,value){
@@ -1482,7 +1494,7 @@ function choicePanel(a){
   const options=mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
     choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"第 "+(i+1)+" 项")).join("")+'</div>':"";
   panel(verbs[a.moveKind]||"使用能力",summary+
-    '<p class="choice-help">'+(mode?"请选择要发动的能力。":choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
+    '<p class="choice-help">'+(mode?(mode.simple?"请选择要发动的能力。":"请选择第一项能力；若还有后续目标或多段选择，请使用高级选择。"):choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
     options+'<div id="choice-selected" class="choice-selected" aria-live="polite">尚未选择</div>'+
     '<details '+(!mode&&choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>'+
     '<div class="choice-footer">'+btn("choice-clear","清空选择")+btn("submit:"+v,"确认操作","primary")+'</div>');

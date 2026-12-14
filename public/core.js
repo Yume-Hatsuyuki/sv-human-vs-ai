@@ -790,29 +790,64 @@ export function dragStateMatches(start,state){
 
 // Arena choice numbers are relative, not catalogue ridx values. Map a
 // complete, single immediate mode list only when all branches are present.
+// Read the official ridx blocks by ability, not by a per-card lookup table.
 export function modeChoicePlan(action,card){
  const choices=action?.choices,kind=action?.moveKind;
  if(!card||!["Play","PlayEnhanced","Act","Evolve","SuperEvolve"].includes(kind)||!Array.isArray(choices)||!choices.length||!choices.every((v,i)=>String(v)===String(i)))return null;
  const evolved=kind==="Evolve"||kind==="SuperEvolve";
- const raw=(evolved?card[9]?.evoSkillText:card[9]?.skillText)||"";
+ const raw=(evolved?card[9]?.evoSkillText||card[9]?.skillText:card[9]?.skillText)||"";
  if(!raw)return null;
- const text=abilityText(card,evolved);
- const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
- const heads=lines.filter(l=>/【模式】选择1个能力发动。/.test(l));
- if(heads.length!==1)return null;
- const head=heads[0];
- if(!/^(?:【入场曲】|【启动】|【进化时】|【超进化时】)?(?:破坏本卡牌。)?【模式】选择1个能力发动。$/.test(head))return null;
- if(kind==="PlayEnhanced"&&/【爆能强化/.test(text))return null;
- if(kind==="Act"&&!head.startsWith("【启动】"))return null;
- if(evolved&&!head.startsWith(kind==="Evolve"?"【进化时】":"【超进化时】"))return null;
- if(kind.startsWith("Play")&&/^(?:【启动】|【进化时】|【超进化时】)/.test(head))return null;
- const modes=[...raw.matchAll(/<ridx=(\d+)>([\s\S]*?)<\/ridx>/g)].map(m=>({index:Number(m[1]),text:m[2].replace(/<[^>]*>/g,"").replace(/^（\d+）\s*/,"").trim()}));
- if(modes.length!==choices.length||!modes.every((m,i)=>m.index===i&&m.text))return null;
- // Single-mode list can still contain an extra target choice. In that case
- // show descriptive buttons but retain manual sequential selection.
- const simple=modes.every(m=>!/选择|【模式】|进化|融合|启动|亡者召还/.test(m.text))&&
-  lines.filter(l=>!/^（\d+）/.test(l)&&l!==head).every(l=>/^(?:【守护】|【疾驰】|【突进】|【毁灭】|【虹吸】|【潜行】)$/.test(l));
- return {options:modes.map(m=>({ordinal:m.index,text:m.text})),simple};
+ const plain=s=>s.replace(/<[^>]+>/g,"").trim();
+ const sections=raw.split(/<\s*hr\s*\/?\s*>/i).map(s=>s.trim()).filter(Boolean);
+ const groups=[];
+ const trigger=s=>{const m=s.match(/^(?:费用\d+)?【(入场曲|启动|进化时|超进化时)】/);return m?.[1]||""};
+ const modeHead=/【模式】选择([1-9]\d*)个能力发动。/;
+ const safePrefix=s=>{
+   s=s.replace(/^(?:费用\d+)?【(?:入场曲|启动|进化时|超进化时)】/,"").replace(/^(?:【(?:土之秘术|唤灵|连击|协作)[_ ]\d+】)+/,"");
+   return !s||/^(?:(?:召唤\d+个『[^』]+』(?:和\d+个『[^』]+』)*|破坏本卡牌|舍弃自己的所有手牌)。)+$/.test(s);
+ };
+ for(const section of sections){
+   const matches=[...section.matchAll(/<ridx=(\d+)>([\s\S]*?)<\/ridx>/g)];
+   if(!matches.length)continue;
+   const before=plain(section.slice(0,matches[0].index));
+   const h=before.match(modeHead);
+   if(!h||[...before.matchAll(/【模式】/g)].length!==1)continue;
+   const prefix=before.slice(0,h.index),suffix=before.slice(h.index+h[0].length).trim();
+   if(!safePrefix(prefix))continue;
+   // Conditional "all modes" and other suffixes are not assumed to be single mode.
+   if(suffix&&!/^(?:对本随从造成\d+点伤害。|破坏对手的战场上的随机1个攻击力最大的随从。)$/.test(suffix))continue;
+   const modes=matches.map(m=>({index:Number(m[1]),text:plain(m[2]).replace(/^[（(]\d+[）)]\s*/,"")}));
+   if(!modes.every((m,i)=>m.index===i&&m.text))continue;
+   // Do not hide effects after the mode list in the same ability segment.
+   const tail=plain(section.slice(matches.at(-1).index+matches.at(-1)[0].length));
+   if(tail)continue;
+   groups.push({trigger:trigger(before),modes,count:Number(h[1]),section});
+ }
+ const wanted=kind==="Act"?"启动":kind==="Evolve"?"进化时":kind==="SuperEvolve"?"超进化时":"入场曲";
+ const alias=sections.filter(s=>trigger(plain(s))===wanted&&plain(s).includes("发动与【入场曲】相同的能力。"));
+ let relevant=groups.filter(g=>g.trigger===wanted||kind.startsWith("Play")&&!g.trigger);
+ if(kind==="SuperEvolve"){
+   const ordinary=sections.filter(s=>trigger(plain(s))==="进化时");
+   const sup=sections.filter(s=>trigger(plain(s))==="超进化时");
+   if(ordinary.length&&sup.length)return null;
+   if(!sup.length)relevant=groups.filter(g=>g.trigger==="进化时");
+ }
+ if(!relevant.length&&(alias.length===1||kind==="SuperEvolve"&&!sections.some(s=>trigger(plain(s))==="超进化时")&&sections.some(s=>trigger(plain(s))==="进化时"&&plain(s).includes("发动与【入场曲】相同的能力。"))))relevant=groups.filter(g=>g.trigger==="入场曲");
+ if(relevant.length!==1)return null;
+ const g=relevant[0];
+ if(kind==="PlayEnhanced"&&/【爆能强化/.test(plain(raw)))return null;
+ if(g.modes.length!==choices.length||g.count>g.modes.length)return null;
+ // The first relative index is known; extra target/multiple mode resolution
+ // still needs the existing sequential choice UI.
+ const simple=g.count===1&&g.modes.every(m=>!/选择|【模式】|进化|融合|启动|亡者召还/.test(m.text));
+ return {options:g.modes.map(m=>({ordinal:m.index,text:m.text})),simple};
+}
+
+export function pollSnapshotStatus(previous,next){
+ if(!previous||!next||previous.gameId!==next.gameId)return "changed";
+ const a=previous.seq,b=next.seq;
+ if(a!=null&&b!=null&&Number.isFinite(Number(a))&&Number.isFinite(Number(b))&&Number(b)<Number(a))return "stale";
+ return JSON.stringify(previous)===JSON.stringify(next)?"unchanged":"changed";
 }
 
  // Attack targets come exclusively from the current authoritative legal actions.

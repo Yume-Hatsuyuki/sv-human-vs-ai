@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -532,4 +532,30 @@ test("class icons survive absent class labels and exact deck fallback",()=>{
  assert.equal(resolveDeckClass({deckCards:[{cardId:10824110}]}),"royal");
  assert.equal(classIcon(matchupProfile({deckCardIds:[10824110]},1).deckClass),"royal");
  assert.equal(classIcon(matchupProfile({deckClass:"Nightmare"},1).deckClass),"nightmare");
+});
+
+test("mode labels support automatic prefixes, repeated fanfares and separate evolution sections",()=>{
+ const a={moveKind:"Play",choices:[0,1]},raw="【<color=Keyword>入场曲</color>】召唤3个『<color=Keyword>骑士</color>』。【<color=Keyword>模式</color>】选择1个能力发动。\n<ridx=0>（1）使自己的战场上的其他所有随从+1/+0且获得【<color=Keyword>突进</color>】。</ridx>\n<ridx=1>（2）使自己的战场上的其他所有随从+0/+1且获得【<color=Keyword>守护</color>】。</ridx>";
+ const c=["响爪分队长",5,3,2,"",null,null,"",null,{skillText:raw,evoSkillText:raw}];
+ const p=modeChoicePlan(a,c);
+ assert.equal(p.simple,true);assert.equal(p.options[0].text,"使自己的战场上的其他所有随从+1/+0且获得【突进】。");assert.equal(p.options[1].text,"使自己的战场上的其他所有随从+0/+1且获得【守护】。");
+ const withRaw=s=>[...c.slice(0,9),{skillText:s,evoSkillText:s}];
+ assert.equal(modeChoicePlan(a,withRaw(raw.replace("召唤3个『<color=Keyword>骑士</color>』。","选择对手的战场上的1个随从，破坏该随从。"))),null);
+ const alias=withRaw(raw+"\n<hr><ev>【进化时】发动与【入场曲】相同的能力。</ev>");
+ assert.equal(modeChoicePlan({...a,moveKind:"Evolve"},alias).simple,true);
+ assert.equal(modeChoicePlan({...a,moveKind:"SuperEvolve"},alias).simple,true);
+ const evo=raw+"\n<hr><ev>【进化时】【模式】选择1个能力发动。\n<ridx=0>（1）抽取2张卡牌。</ridx>\n<ridx=1>（2）回复自己2点能量点。</ridx></ev>";
+ assert.equal(modeChoicePlan(a,withRaw(evo)).options[0].text,p.options[0].text);
+ assert.equal(modeChoicePlan({...a,moveKind:"Evolve"},withRaw(evo)).options[0].text,"抽取2张卡牌。");
+ assert.equal(modeChoicePlan(a,withRaw(raw.replace("选择1个能力","选择2个能力"))).simple,false);
+ assert.equal(modeChoicePlan(a,withRaw(raw.replace("选择1个能力发动。","选择1个能力发动。若条件满足，则改为发动所有能力。"))),null);
+ assert.equal(modeChoicePlan(a,withRaw(raw.replace("召唤3个『<color=Keyword>骑士</color>』。","【土之秘术_1】"))).simple,true);
+});
+test("identical polls are skipped but same-sequence changes are not",()=>{
+ const g={gameId:"g",seq:4,isYourTurn:false,battle:{a:1}};
+ assert.equal(pollSnapshotStatus(g,JSON.parse(JSON.stringify(g))),"unchanged");
+ assert.equal(pollSnapshotStatus(g,{...g,isYourTurn:true}),"changed");
+ assert.equal(pollSnapshotStatus(g,{...g,seq:3}),"stale");
+ assert.equal(pollSnapshotStatus(g,{...g,seq:5}),"changed");
+ assert.equal(pollSnapshotStatus(g,{...g,gameId:"new"}),"changed");
 });
