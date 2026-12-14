@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -23,7 +23,7 @@ let key = read("key") || "",
   waiting = false,
   epoch = 0,
   timer,
-  clockTimer, turnClock=null, clockChecked=null,
+  clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
   msgTimer,
   busy = false,
   selection = new Set(),
@@ -49,6 +49,7 @@ function panel(title, html) {
   modal.showModal();
 }
 function home(autoSync=true) {
+  pendingChoice=null;
   stopTurnClock();
   clearTimeout(timer);
   epoch++;
@@ -414,6 +415,7 @@ function render() {
     mull = game.phase.startsWith("mulligan"),
     ownTurn = game.isYourTurn && !done && !mull;
   actions = game.isYourTurn && !done ? (game.legalActions || []) : [];
+  if(pendingChoice&&(pendingChoice.gameId!==game.gameId||String(pendingChoice.seq)!==String(game.seq)||!ownTurn))pendingChoice=null;
   const evolutions = actions.filter(a => a.moveKind === "Evolve" || a.moveKind === "SuperEvolve");
   const attackOps = attackSource == null ? [] : valid("board", attackSource).filter(a => ["Attack","AttackLeader"].includes(a.moveKind));
   function stats(p,name,own) {
@@ -434,7 +436,8 @@ function render() {
       const cost=cards[idOf(c)]?.[1];
       const delta=replay&&c.cost!=null&&cost!=null?Number(c.cost)-Number(cost):Number(c.costModifier||0)+Number(c.tempCostDelta||0);
       const handCost=z==="hand" && cost!=null && delta!==0 ? '<b class="cost-stat '+(delta<0?'reduced':'increased')+'">'+Math.max(0,Number(cost)+delta)+'</b>' : "";
-      const classes=[signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
+      const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
+      const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
         z==="hand"&&mull&&selection.has(i)?"selected":"",
         z==="board"&&attackSource===i?"attack-source":"",
         z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
@@ -446,7 +449,7 @@ function render() {
       const visible=ordered.filter(x=>x.label.length<=4&&x.tone!=="neutral"), summary=ordered.map(x=>x.detail).join(" · ");
       const badges=ordered.length?'<span class="card-effects" title="'+esc(summary)+'">'+visible.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(ordered.length>visible.length?'<span class="effect-icon effect-neutral">更多</span>':"")+'</span>':"";
       const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+redrawMarker+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
     const start=Math.max(0,Math.floor((5-tiles.length)/2));
@@ -454,7 +457,7 @@ function render() {
   }
   const result = replay&&done&&game.battle.winner==null ? "对局结束" : game.battle.isBothLose ? "双方落败" : game.battle.isDraw ? "平局" : game.battle.winner == game.yourSeat ? "胜利" : "败北";
   const turnText=done?result:mull?"开局重新抽取": "第 "+esc(me.turnCount)+" 回合"+(game.battle.totalTurns!=null?" · 总回合 "+esc(game.battle.totalTurns)+(game.battle.turnLimit!=null?"/"+esc(game.battle.turnLimit):""):"");
-  const prompt=replay?(replay.replayFrames[replayIndex].description||"重播"):done?"对局结束":!game.isYourTurn?"等待对手":mull?"选择要换掉的卡":attackSource!=null?"选择攻击目标": "我方行动";
+  const prompt=replay?(replay.replayFrames[replayIndex].description||"重播"):done?"对局结束":!game.isYourTurn?"等待对手":mull?"选择要换掉的卡":pendingChoice?"选择能力目标":attackSource!=null?"选择攻击目标": "我方行动";
   const extra=replay?{available:me.canUseExtraPp===true,label:me.canUseExtraPp?"可用 · 重播记录":"不可用 · 重播记录"}:extraPpStatus(me,ownTurn);
   function pp(p,own) {
     const max=Number(p.maxPp)||0, now=Number(p.pp)||0;
@@ -473,11 +476,11 @@ function render() {
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
     (!demo&&!replay&&!done?'<div id="turn-clock" class="turn-clock" role="timer" aria-label="行动超时倒计时"><small>行动剩余 · 估算</small><strong>--:--</strong><span class="clock-track"><span></span></span><small class="clock-hint"></small></div>':"")+
-    (attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
+    (pendingChoice?'<div class="choice-controls"><small>'+esc(pendingChoice.name)+' · 选择目标</small>'+btn("cancel-choice","取消选择")+btn("choice-advanced","兼容选择")+"</div>":attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
     (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外能量点 +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
     (notices.length?'<div class="unlock-toast" role="status">'+esc(notices.join("　·　"))+'</div>':"")+resultHtml+'</section>';
-  if(focusCard)showInspector(focusCard.zone,focusCard.index,true);
+  if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
 
 }
@@ -643,6 +646,7 @@ function paintTurnClock(){
 }
 document.addEventListener("visibilitychange",paintTurnClock);
 function accept(data, submittedAt=null) {
+  if(game?.gameId!==data.gameId||String(game?.seq)!==String(data.seq)||!data.isYourTurn||data.status==='finished')pendingChoice=null;
   if (game?.seq !== data.seq) {
     selection.clear();
     attackSource = null;
@@ -658,6 +662,7 @@ function accept(data, submittedAt=null) {
 }
 async function send(a, choices = []) {
   if(replay)throw Error("真实重播为只读，不提交操作");
+  pendingChoice=null;
   attackSource = null;
   focusCard = null;
   if (demo) {
@@ -714,6 +719,7 @@ async function openReplay(i) {
   close();showReplayFrame(0);
 }
 function showReplayFrame(index) {
+  pendingChoice=null;
   if(!replay)return;
   replayIndex=index;game=replayState(replay,index,replaySeat);
   opponent=(replaySeat?replay.firstAgentName:replay.secondAgentName);
@@ -743,6 +749,7 @@ function fixturePanel() {
   panel("JSON 局面调试",'<p>仅本地运行，不向 Arena 发送操作。可导入单个 state、局部字段覆盖，或连续 frames。数组完整替换。配置 action 后点击相应操作即可跳至下一帧。</p><label>JSON 文件<input type="file" id="fixture-file" accept=".json,application/json"></label><textarea id="fixture-json" rows="14" spellcheck="false">'+esc(JSON.stringify(game,null,2))+'</textarea>'+btn("fixture-load","载入局面","primary")+'<details><summary>连续局面格式示例</summary><pre>'+esc(JSON.stringify(example,null,2))+'</pre></details>');
 }
 function showFixtureFrame(index) {
+  pendingChoice=null;
   if(!demo||!fixture)return;
   clearTimeout(timer); epoch++; waiting=false;
   fixtureIndex=index;
@@ -760,6 +767,7 @@ document.addEventListener("change",async e=>{
   }catch(err){error(err);}
 });
 function practice() {
+  pendingChoice=null;
   stopTurnClock();
   stopReplay(); replay=null;
   clearTimeout(timer);
@@ -893,6 +901,20 @@ function practiceAction(a) {
   render();
 }
 
+function choicePanel(a){
+  const v=actions.indexOf(a);
+  if(v<0)return;
+  const [me,other]=sides();
+  const id=a.cardId??(a.moveKind.startsWith("Play")?me.hand:me.board)?.[Number(a.index)]?.card?.cardId;
+  const name=cards[id]?.[0]||a.cardName||"卡牌能力";
+  const choices=Array.isArray(a.choices)?a.choices:[];
+  // A null candidate list is ambiguous: automatic or not yet determined.
+  // Keep confirmation and advanced manual selection instead of guessing.
+  panel(verbs[a.moveKind]||"使用能力",'<p>'+esc(name)+'</p><p>'+ (choices.length?"此能力的候选范围无法可靠对应棋盘，暂时使用兼容选择。":"如无需指定目标，可直接确认。")+'</p>'+
+    (choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"候选 "+(i+1))).join("")+'</div>':"")+
+    '<details '+(choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入候选序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>'+
+    btn("submit:"+v,"确认操作","primary"));
+}
 async function click(id) {
   const [cmd, v, n] = id.split(":");
   switch (cmd) {
@@ -1053,6 +1075,11 @@ async function click(id) {
       historySide=+v; return history();
     case "history-card":
       return detail(v);
+    case "cancel-choice":
+      pendingChoice=null;focusCard=null;return render();
+    case "choice-advanced": {
+      const a=pendingChoice?.action;pendingChoice=null;render();if(a)return choicePanel(a);return;
+    }
     case "cancel-attack":
       attackSource=null; return render();
     case "attack-leader": {
@@ -1082,6 +1109,14 @@ async function click(id) {
         selection.has(+n) ? selection.delete(+n) : selection.add(+n);
         return render();
       }
+      if(pendingChoice){
+        if(pendingChoice.plan.zone!==v)return;
+        const t=pendingChoice.plan.targets.find(x=>x.index===+n);
+        if(!t)return;
+        const a=pendingChoice.action;
+        if(!game.isYourTurn||String(game.seq)!==String(pendingChoice.seq)||game.gameId!==pendingChoice.gameId)return;
+        return send(a,t.ordinal==null?[]:[t.ordinal]);
+      }
       if (v==="enemy"&&attackSource!=null) {
         const a=valid("board",attackSource).find(a=>a.moveKind==="Attack"&&+a.target===+n);
         if(a)return send(a);
@@ -1094,23 +1129,31 @@ async function click(id) {
       return send({actionType:"mulligan"},[...selection].filter(i=>Number.isInteger(i)&&i>=0&&i<me.hand.length).sort((a,b)=>a-b));
     }
     case "end":
+      if(pendingChoice)throw Error("请先选择目标或取消");
       return send({ actionType: "end_turn" });
     case "extra":
       return;
     case "aim":
+      pendingChoice=null;
       attackSource=+v; focusCard=null; close(); return render();
     case "act": {
-      const a = actions[v];
-      if(!a)return;
-      if ((demo && (!fixture || !a.choices?.length)) || ["Attack", "AttackLeader"].includes(a.moveKind) || (["Evolve","SuperEvolve"].includes(a.moveKind) && !a.choices?.length))
-        return send(a);
-      panel(
-        verbs[a.moveKind],
-        `<p>${esc(cards[a.cardId]?.[0] || a.cardName)} · ${esc(a.label)}</p><p>按效果结算顺序输入候选序号，从 0 开始，多项用逗号分隔。自动结算时留空。</p>${(a.choices || []).map((x, i) => btn("pick:" + i, "选择第 " + (i+1) + " 项（接口位置 " + esc(x) + "）")).join(" ")}<input id="choices" placeholder="例如 0,1 或留空">${btn("submit:" + v, "确认操作", "primary")}`,
-      );
-      return;
+      const a=actions[v];
+      if(!a||!game.isYourTurn||replay)return;
+      if (["Attack","AttackLeader"].includes(a.moveKind))return send(a);
+      const [me,other]=sides(), source=(a.moveKind.startsWith("Play")||a.moveKind==="Fuse"?me.hand:me.board)?.[Number(a.index)];
+      const id=a.cardId??source?.card?.cardId;
+      const plan=directChoicePlan(a,cards[id],me,other);
+      if(plan&&!plan.explicit){
+        attackSource=null;pendingChoice={action:a,plan,seq:game.seq,gameId:game.gameId,name:cards[id]?.[0]||a.cardName||"卡牌能力"};
+        focusCard={zone:a.moveKind.startsWith("Play")?"hand":"board",index:Number(a.index)};
+        close();return render();
+      }
+      if(plan?.explicit&&!a.choices?.length)return send(a);
+      if((demo&&!fixture)||(["Evolve","SuperEvolve"].includes(a.moveKind)&&!a.choices?.length))return send(a);
+      return choicePanel(a);
     }
     case "pick":
+      $("#choices").closest("details").open=true;
       $("#choices").value += ($("#choices").value ? "," : "") + v;
       return;
     case "submit": {

@@ -900,3 +900,14 @@ body {
 .turn-clock.clock-critical .clock-track>span {background:#ff8378}
 .reference-controls .turn-control:has(.turn-clock) .orb {width:min(100%,12vh)}
 @media(max-height:560px){.turn-clock {padding:2px;gap:1px}.turn-clock>strong {font-size:16px}.turn-clock>small {font-size:9px}.reference-controls .turn-control:has(.turn-clock) .orb {width:min(100%,10vh)}}
+
+/* Ability targeting remains inside the actual battlefield. */
+.reference-board .row .tile.choice-target {outline:3px solid #ffc477;outline-offset:2px;box-shadow:0 0 16px 4px #ffb55d;cursor:crosshair;z-index:7}
+.reference-board .row .tile.choice-muted {filter:brightness(.68);box-shadow:none}
+.reference-board .row .tile.choice-muted:hover {filter:brightness(.86)}
+.choice-target-label {position:absolute;left:6%;right:6%;bottom:26%;z-index:9;pointer-events:none;text-align:center;color:#fff7dc;background:#80501de8;border:1px solid #ffdba3;border-radius:4px;font-size:clamp(10px,1vw,16px);line-height:1.4}
+.choice-controls {display:grid;gap:3px;width:100%;text-align:center}
+.choice-controls small {color:#ffe0a8;line-height:1.25;overflow-wrap:anywhere}
+.choice-controls button {margin:0;padding:3px 6px;font-size:clamp(10px,.9vw,14px)}
+.compat-choices {display:flex;flex-wrap:wrap;gap:5px}
+.reference-controls .turn-control:has(.choice-controls) .orb {width:min(100%,8vh);font-size:clamp(10px,1vw,16px)}

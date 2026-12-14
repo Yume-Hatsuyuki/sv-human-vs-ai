@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -159,4 +159,19 @@ test("inactivity countdown keeps the same deadline on refresh and failed actions
  assert.equal(clockLogStart([{seq:2,createdAt:"1970-01-01T00:00:05Z"}],3,10000),null);
  const m=clockStart({...state,phase:"mulligan"},null,10000);
  assert.equal(clockStart({...state,phase:"mulligan",seq:4},m,90000).start,10000);
+});
+
+test("single-target ability maps candidate ordinal to visible board position",()=>{
+ const cat=["猫咪走绳师",5,4,5,"【入场曲】选择对手的战场上的1个随从，对其造成3点伤害。召唤1个『骸骨士兵』。\n【进化时】发动与【入场曲】相同的能力。"];
+ const other={board:[{type:"amulet"},{type:"follower",keywords:0},{type:"follower",keywords:"0"}]};
+ const a={actionType:"move",moveKind:"Play",index:0,choices:[0,"1"]};
+ const me={board:[],hand:[]};
+ const p=directChoicePlan(a,cat,me,other);
+ assert.deepEqual(p.targets,[{index:1,ordinal:0},{index:2,ordinal:1}]);
+ assert.deepEqual(payload(7,a,[p.targets[1].ordinal]).choices,[1]);
+ assert.equal(directChoicePlan({...a,choices:[0]},cat,me,other),null);
+ assert.equal(directChoicePlan({...a,choices:[0,1]},cat,me,{board:[{type:"follower"},{type:"follower",keywords:128}]}),null);
+ assert.equal(directChoicePlan(a,["x",1,1,1,"【入场曲】选择对手的战场上的1个随从，破坏该随从。选择自己的1张手牌，舍弃该手牌。"],me,other),null);
+ assert.deepEqual(directChoicePlan({...a,moveKind:"Evolve"},cat,me,other).targets,p.targets);
+ assert.equal(directChoicePlan({...a,moveKind:"SuperEvolve"},["x",1,1,1,cat[4]+"\n【超进化时】选择2个随从。"],me,other),null);
 });

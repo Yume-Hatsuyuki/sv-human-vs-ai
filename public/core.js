@@ -275,3 +275,50 @@ export function clockStart(state,previous,now,submittedAt=null){
     start:carry?previous.start:Number.isFinite(submittedAt)?Math.min(submittedAt,now):now,
     source:carry?previous.source:Number.isFinite(submittedAt)?"submit":"observed"};
 }
+
+
+// The API exposes candidate ordinals, not target locations. Only enable the
+// board picker when an explicit, single-target ability matches the full
+// visible candidate set. Leave conditional/multi-stage/ambiguous effects to
+// the compatibility panel. Board order is the engine's public board array.
+export function directChoicePlan(action, card, me, other) {
+  if(action?.actionType!=="move"||!card)return null;
+  const kind=action.moveKind;
+  if(kind==="Fuse"&&action.target!=null&&action.targetCardId!=null){
+    const index=Number(action.target), c=me.hand?.[index];
+    if(c&&String(c.card?.cardId)===String(action.targetCardId))return {zone:"hand",targets:[{index,ordinal:null}],explicit:true};
+    return null;
+  }
+  if(!["Play","Evolve","SuperEvolve","Act"].includes(kind))return null;
+  const choices=action.choices;
+  if(!Array.isArray(choices)||choices.length<2||!choices.every((v,i)=>String(v)===String(i)))return null;
+  const text=String((kind==="Evolve"||kind==="SuperEvolve"?card[7]||card[4]:card[4])||"");
+  const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const get=tag=>lines.find(s=>s.startsWith("【"+tag+"】"))?.slice(tag.length+2);
+  let effect;
+  if(kind==="Play"){
+    effect=get("入场曲");
+    // Spells begin with the actual effect; never assume another trigger is play.
+    if(effect==null&&lines[0]?.startsWith("选择"))effect=lines[0];
+    if(/【爆能强化|【激奏|【结晶|【模式/.test(text))return null;
+  }else if(kind==="Act")effect=get("启动");
+  else {
+    if(kind==="SuperEvolve"&&get("超进化时")!=null)return null;
+    effect=get("进化时");
+    if(effect==="发动与【入场曲】相同的能力。")effect=get("入场曲");
+  }
+  if(!effect)return null;
+  // No preceding random effects, conditional target constraints, mode choices,
+  // or additional selections. Reject multiline unclassified continuation.
+  const match=effect.match(/^选择(对手|自己)的战场上的1[个张](其他)?(随从|卡牌)[，,]/);
+  if(!match||/选择|【模式】/.test(effect.slice(match[0].length)))return null;
+  const zone=match[1]==="对手"?"enemy":"board", board=(zone==="enemy"?other:me).board||[];
+  // We deliberately do not guess which candidates were excluded by engine
+  // targeting rules. Map only when the entire matching board set agrees.
+  const targets=board.map((c,index)=>({c,index})).filter(({c,index})=>
+    (match[3]==="卡牌"||c.type==="follower")&&(!match[2]||(kind!=="Play"&&index!==Number(action.index))));
+  if(targets.length!==choices.length)return null;
+  // If targetability is not a simple visible set, do not infer its order.
+  if(zone==="enemy"&&targets.some(({c})=>!Number.isFinite(Number(c.keywords??0))||((Number(c.keywords||0)&(128|512|65536))!==0)||c.tempStealth))return null;
+  return {zone,targets:targets.map(({index},ordinal)=>({index,ordinal})),explicit:false};
+}
