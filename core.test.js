@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -474,4 +474,25 @@ test("enhanced target selection and official mode labels use relative choices",(
  assert.equal(modeChoicePlan({...move,choices:[0]},gold),null);
  assert.equal(modeChoicePlan({...move,choices:[1,2]},gold),null);
  assert.equal(modeChoicePlan(move,gold.slice(0,9)),null);
+});
+
+test("drag attacks respect exact server targets, rush, guard, and slot indexes",()=>{
+ const own=[{type:"amulet"},{type:"follower",keywords:4},{type:"follower"}];
+ const enemy=[{type:"amulet"},{type:"follower"},{type:"follower"}];
+ const hit={actionType:"move",moveKind:"Attack",index:1,target:2};
+ const face={actionType:"move",moveKind:"AttackLeader",index:2};
+ const other={...hit,index:2,target:1};
+ const ops=[hit,face,other,{...hit,target:0},{...hit,target:99},{...hit,target:null},{...hit,moveKind:"Evolve"}];
+ assert.deepEqual(dragAttackTargets(ops,own,enemy,1),[{zone:"enemy",index:2,action:hit}]);
+ assert.equal(dragAttackAction(ops,own,enemy,1,"enemy",2),hit);
+ assert.equal(dragAttackAction(ops,own,enemy,1,"leader",null),null);
+ assert.equal(dragAttackAction(ops,own,enemy,1,"enemy",1),null);
+ assert.equal(dragAttackAction(ops,own,enemy,1,"enemy",0),null);
+ assert.equal(dragAttackAction(ops,own,enemy,2,"leader",null),face);
+ assert.equal(dragAttackAction(ops,own,enemy,2,"enemy",1),other);
+ assert.deepEqual(dragAttackTargets([{...hit,index:0}],own,enemy,0),[]);
+ assert.deepEqual(dragAttackTargets([hit,{...hit}],own,enemy,1),[]);
+ assert.deepEqual(dragAttackTargets([],own,enemy,1),[]);
+ assert.equal(dragAttackAction([],own,enemy,2,"leader",null),null);
+ assert.deepEqual(payload(9,hit),{expectedSeq:9,actionType:"move",moveKind:"Attack",index:1,cardId:undefined,target:2,targetCardId:undefined,choices:[]});
 });

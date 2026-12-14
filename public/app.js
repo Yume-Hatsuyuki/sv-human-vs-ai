@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -782,9 +782,10 @@ function render(confirmed=null) {
       const handCost=z==="hand"&&v.costDelta!=null&&v.costDelta!==0?stat("cost-stat "+(v.costDelta<0?"reduced":"increased"),v.cost,v.costTone):"";
       const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
       const draggable=z==="hand"&&ownTurn&&!replay&&!pendingChoice&&dragPlayActions(actions,me.hand,i).length>0;
+      const attackDraggable=z==="board"&&ownTurn&&!replay&&!pendingChoice&&dragAttackTargets(actions,me.board,other.board,i).length>0;
       const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
       const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":special.active?"ready-gold":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
-        draggable?"hand-draggable":"",z==="hand"&&mull&&selection.has(i)?"selected":"",
+        draggable?"hand-draggable":"",attackDraggable?"attack-draggable":"",z==="hand"&&mull&&selection.has(i)?"selected":"",
         z==="board"&&attackSource===i?"attack-source":"",
         z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
       const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
@@ -1455,6 +1456,9 @@ function canDragHand(){
 }
 function clearDragVisual(d,returnCard=false){
  d.source.classList.remove("hand-drag-source");
+ d.line?.remove();
+ for(const el of d.targets||[])el.node.classList.remove("drag-attack-target","drag-attack-hover");
+ document.body.classList.remove("attack-dragging");
  main.querySelector(".row.board")?.classList.remove("hand-drop-zone","hand-drop-active");
  if(d.ghost){
    if(returnCard&&motionEnabled()&&d.source.isConnected){
@@ -1478,17 +1482,36 @@ function dropZoneAt(x,y){
  const r=zone.getBoundingClientRect();
  return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
 }
+function attackDropAt(d,x,y){
+ // Use hit testing rather than slot indexes; centered slots are not API indexes.
+ const hits=document.elementsFromPoint(x,y);
+ return (d.targets||[]).find(t=>hits.some(el=>el===t.node||t.node.contains(el)))||null;
+}
+function markAttackTargets(d){
+ const [me,other]=sides();
+ d.targets=dragAttackTargets(actions,me.board,other.board,d.index).map(t=>({...t,node:main.querySelector(t.zone==="leader"?".enemy-leader":'[data-id="card:enemy:'+t.index+'"]')})).filter(t=>t.node);
+ for(const t of d.targets)t.node.classList.add("drag-attack-target");
+ d.line=document.createElement("div");d.line.className="drag-attack-line";document.body.append(d.line);
+ document.body.classList.add("attack-dragging");
+}
+function drawAttackLine(d,x,y,valid){
+ const r=d.source.getBoundingClientRect(),sx=r.left+r.width/2,sy=r.top+r.height/2,dx=x-sx,dy=y-sy;
+ Object.assign(d.line.style,{left:sx+"px",top:sy+"px",width:Math.hypot(dx,dy)+"px",transform:"rotate("+Math.atan2(dy,dx)+"rad)"});
+ d.line.classList.toggle("drag-line-valid",valid);
+}
 function startHandDrag(e){
  if(e.button!==0||e.isPrimary===false)return;
  // A new genuine pointer gesture must not inherit the prior drag click guard.
  suppressHandClickUntil=0;
  if(!canDragHand())return;
- const source=e.target.closest?.(".hand .hand-draggable");
+ if(handDrag)return;
+ const source=e.target.closest?.(".hand .hand-draggable,.row.board .attack-draggable");
  if(!source||!main.contains(source))return;
- const i=Number(source.dataset.id?.split(":")[2]),[me]=sides();
- if(!dragPlayActions(actions,me.hand,i).length)return;
+ const [,zone,raw]=commandParts(source.dataset.id)||[];
+ const i=Number(raw),[me,other]=sides();
+ if(zone==="hand"?!dragPlayActions(actions,me.hand,i).length:zone!=="board"||!dragAttackTargets(actions,me.board,other.board,i).length)return;
  suppressHandClickUntil=0;
- handDrag={source,index:i,pointerId:e.pointerId,x:e.clientX,y:e.clientY,active:false,gameId:game.gameId,seq:game.seq,epoch,state:game,card:me.hand[i]};
+ handDrag={source,zone,index:i,pointerId:e.pointerId,x:e.clientX,y:e.clientY,active:false,gameId:game.gameId,seq:game.seq,epoch,state:game,card:me[zone][i]};
 }
 function moveHandDrag(e){
  const d=handDrag;if(!d||d.pointerId!==e.pointerId)return;
@@ -1497,16 +1520,20 @@ function moveHandDrag(e){
    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;
    const r=d.source.getBoundingClientRect();
    d.active=true;d.ghost=d.source.cloneNode(true);d.ghost.removeAttribute("data-id");d.ghost.removeAttribute("id");d.ghost.tabIndex=-1;d.ghost.setAttribute("aria-hidden","true");d.ghost.disabled=true;
-   d.ghost.className="tile hand-drag-ghost";
+   d.ghost.className="tile hand-drag-ghost"+(d.zone==="board"?" attack-drag-ghost":"");
    Object.assign(d.ghost.style,{width:r.width+"px",height:r.height+"px"});
    d.offsetX=r.width/2;d.offsetY=r.height*.7;
    document.body.append(d.ghost);d.source.classList.add("hand-drag-source");document.body.classList.add("hand-dragging");
-   main.querySelector(".row.board")?.classList.add("hand-drop-zone");
+   if(d.zone==="board")markAttackTargets(d);else main.querySelector(".row.board")?.classList.add("hand-drop-zone");
    try{d.source.setPointerCapture(e.pointerId);}catch{}
  }
  e.preventDefault();
  Object.assign(d.ghost.style,{left:e.clientX-d.offsetX+"px",top:e.clientY-d.offsetY+"px"});
- main.querySelector(".row.board")?.classList.toggle("hand-drop-active",dropZoneAt(e.clientX,e.clientY));
+ if(d.zone==="board"){
+   const target=attackDropAt(d,e.clientX,e.clientY);
+   for(const t of d.targets)t.node.classList.toggle("drag-attack-hover",t===target);
+   drawAttackLine(d,e.clientX,e.clientY,!!target);
+ }else main.querySelector(".row.board")?.classList.toggle("hand-drop-active",dropZoneAt(e.clientX,e.clientY));
 }
 async function runCommand(id){
  if(busy)return;
@@ -1517,19 +1544,24 @@ function finishHandDrag(e){
  const d=handDrag;if(!d||d.pointerId!==e.pointerId)return;
  if(!d.active){cancelHandDrag();return;}
  e.preventDefault();
- const drop=canDragHand()&&dragStateMatches(d,game)&&d.epoch===epoch&&d.state===game&&dropZoneAt(e.clientX,e.clientY);
+ const fresh=canDragHand()&&dragStateMatches(d,game)&&d.epoch===epoch&&d.state===game&&d.source.isConnected;
+ const target=fresh&&d.zone==="board"?attackDropAt(d,e.clientX,e.clientY):null;
+ const drop=fresh&&(d.zone==="board"?!!target:dropZoneAt(e.clientX,e.clientY));
  cancelHandDrag(!drop);
  if(!drop)return;
- const [me]=sides();
- if(me.hand[d.index]!==d.card)return;
- void runCommand("drag-play:"+d.index);
+ const [me,other]=sides();
+ if(me[d.zone][d.index]!==d.card)return;
+ if(d.zone==="board"){
+   const a=dragAttackAction(actions,me.board,other.board,d.index,target.zone,target.index);
+   if(a&&a===target.action)void runCommand("drag-attack:"+d.index+":"+(target.zone==="leader"?"leader":target.index));
+ }else void runCommand("drag-play:"+d.index);
 }
 document.addEventListener("pointerdown",startHandDrag);
 document.addEventListener("pointermove",moveHandDrag,{passive:false});
 document.addEventListener("pointerup",finishHandDrag);
 document.addEventListener("pointercancel",e=>{if(handDrag?.pointerId===e.pointerId)cancelHandDrag(true);});
 document.addEventListener("lostpointercapture",e=>{if(handDrag?.pointerId===e.pointerId)cancelHandDrag(true);});
-document.addEventListener("dragstart",e=>{if(e.target.closest?.(".hand .tile"))e.preventDefault();});
+document.addEventListener("dragstart",e=>{if(e.target.closest?.(".hand .tile,.row.board .tile"))e.preventDefault();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&handDrag)cancelHandDrag(true);});
 window.addEventListener("blur",()=>cancelHandDrag());
 document.addEventListener("click",e=>{
@@ -1732,6 +1764,13 @@ async function click(id) {
     case "refresh":
       close();
       return poll("games/" + game.gameId + "/state", 0);
+    case "drag-attack": {
+      if(!game||replay||modal.open||pendingChoice||!game.isYourTurn||game.status==="finished"||String(game.phase).startsWith("mulligan"))return;
+      const [me,other]=sides(),leader=n==="leader";
+      const a=dragAttackAction(actions,me.board,other.board,Number(v),leader?"leader":"enemy",leader?null:Number(n));
+      if(a)return send(a);
+      return;
+    }
     case "drag-play": {
       if(!game||replay||modal.open||pendingChoice||!game.isYourTurn||game.status==="finished"||String(game.phase).startsWith("mulligan"))return;
       const [me]=sides(),ops=dragPlayActions(actions,me.hand,Number(v));

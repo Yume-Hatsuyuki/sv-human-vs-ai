@@ -1213,3 +1213,16 @@ body.hand-dragging,body.hand-dragging *{cursor:grabbing!important}
 .choice-selected{min-height:1.6em;margin:8px 0;color:#f6d997;font-size:.9em;overflow-wrap:anywhere}
 .choice-footer{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;margin-top:8px}
 .choice-footer button{margin:0}
+
+/* Drag attacks share the hand drag lifecycle and only mark legal destinations. */
+.reference-board .row.board .attack-draggable{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.reference-board .row.board .tile img{-webkit-user-drag:none;user-select:none}
+.reference-board .row.board .hand-drag-source{opacity:.35;transform:none!important;pointer-events:none}
+.attack-drag-ghost{transform:scale(.78) rotate(-3deg);transform-origin:center;opacity:.8!important}
+.drag-attack-line{position:fixed;height:3px;z-index:39;pointer-events:none;transform-origin:0 50%;background:linear-gradient(90deg,#f7cb87aa,#f5c16b);box-shadow:0 0 8px #ffb769;border-radius:2px}
+.drag-attack-line:after{content:"";position:absolute;right:-2px;top:-6px;border-left:12px solid #f5c16b;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.drag-attack-line.drag-line-valid{background:#ff9677;box-shadow:0 0 12px #ff655b;height:4px}
+.drag-attack-line.drag-line-valid:after{border-left-color:#ff9677}
+.reference-board .row.enemy .tile.drag-attack-target,.reference-board .enemy-leader.drag-attack-target{outline:3px solid #ffb46e;outline-offset:1px;box-shadow:0 0 16px #ff995a99}
+.reference-board .row.enemy .tile.drag-attack-hover,.reference-board .enemy-leader.drag-attack-hover{outline:3px solid #ffedb5;box-shadow:0 0 22px #ff685e,inset 0 0 12px #ffd09c77}
+@media(prefers-reduced-motion:reduce){.attack-drag-ghost{transform:none}}

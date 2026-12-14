@@ -802,3 +802,21 @@ export function modeChoicePlan(action,card){
   lines.filter(l=>!/^（\d+）/.test(l)&&l!==head).every(l=>/^(?:【守护】|【疾驰】|【突进】|【毁灭】|【虹吸】|【潜行】)$/.test(l));
  return {options:modes.map(m=>({ordinal:m.index,text:m.text})),simple};
 }
+
+ // Attack targets come exclusively from the current authoritative legal actions.
+export function dragAttackTargets(actions,board,enemy,index){
+ if(!Array.isArray(board)||!Number.isInteger(index)||board[index]?.type!=="follower")return [];
+ const ops=cardActions(actions,"board",index),targets=[];
+ for(const a of ops){
+   if(a.moveKind==="AttackLeader"){targets.push({zone:"leader",index:null,action:a});continue;}
+   if(a.moveKind!=="Attack"||a.target==null||a.target===""||typeof a.target==="boolean")continue;
+   const i=Number(a.target);
+   if(!Number.isInteger(i)||i<0||enemy?.[i]?.type!=="follower")continue;
+   targets.push({zone:"enemy",index:i,action:a});
+ }
+ // An ambiguous destination must not silently select one of several actions.
+ return targets.filter(t=>targets.filter(x=>x.zone===t.zone&&x.index===t.index).length===1);
+}
+export function dragAttackAction(actions,board,enemy,index,zone,target){
+ return dragAttackTargets(actions,board,enemy,index).find(t=>t.zone===zone&&t.index===target)?.action??null;
+}
