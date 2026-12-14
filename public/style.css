@@ -1411,3 +1411,5 @@ dialog.deck-dialog[open] {
  .deck-preview-heading{position:static}
  .deck-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 }
+
+.mode-options .mode-option:disabled{opacity:.5;cursor:default;filter:none;box-shadow:none}.choice-footer button:disabled{opacity:.45;cursor:default;filter:none;box-shadow:none}

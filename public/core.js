@@ -864,6 +864,24 @@ export function dragStateMatches(start,state){
 // Arena choice numbers are relative, not catalogue ridx values. Map a
 // complete, single immediate mode list only when all branches are present.
 // Read the official ridx blocks by ability, not by a per-card lookup table.
+// Enumerate unordered mode combinations in catalogue order, not click order.
+export function modeCombinations(n,k,limit=256){
+ if(!Number.isInteger(n)||!Number.isInteger(k)||k<1||k>n||n>16)return null;
+ const out=[];
+ function visit(start,prefix){
+  if(out.length>limit)return;
+  if(prefix.length===k){out.push(prefix);return;}
+  for(let i=start;i<=n-(k-prefix.length)&&out.length<=limit;i++)visit(i+1,[...prefix,i]);
+ }
+ visit(0,[]);
+ return out.length<=limit?out:null;
+}
+export function modeCombinationOrdinal(plan,picks){
+ if(!plan?.combinations||!Array.isArray(picks)||picks.length!==plan.count||new Set(picks).size!==picks.length||!picks.every(Number.isInteger))return null;
+ const sorted=[...picks].sort((a,b)=>a-b);
+ const i=plan.combinations.findIndex(c=>c.every((v,j)=>v===sorted[j]));
+ return i<0?null:i;
+}
 export function modeChoicePlan(action,card){
  const choices=action?.choices,kind=action?.moveKind;
  if(!card||!["Play","PlayEnhanced","Act","Evolve","SuperEvolve"].includes(kind)||!Array.isArray(choices)||!choices.length||!choices.every((v,i)=>String(v)===String(i)))return null;
@@ -909,11 +927,21 @@ export function modeChoicePlan(action,card){
  if(relevant.length!==1)return null;
  const g=relevant[0];
  if(kind==="PlayEnhanced"&&/【爆能强化/.test(plain(raw)))return null;
- if(g.modes.length!==choices.length||g.count>g.modes.length)return null;
- // The first relative index is known; extra target/multiple mode resolution
- // still needs the existing sequential choice UI.
+ if(g.count>g.modes.length)return null;
+ const options=g.modes.map(m=>({ordinal:m.index,text:m.text}));
+ const automatic=g.modes.every(m=>!/选择|【模式】|进化|融合|启动|亡者召还|若|如果|否则|(?:指定|选取|挑选)/.test(m.text));
+ // Arena exposes C(n,k) ordinals for independent multi-mode effects.
+ // The real 11043310 four-choose-two action confirms ordinal 1 = modes 1+3.
+ // A complete contiguous set plus a single unconditional immediate mode list
+ // is required; ambiguous or target-dependent branches stay in the raw UI.
+ if(g.count>1&&g.count<g.modes.length&&automatic){
+   const combinations=modeCombinations(g.modes.length,g.count,choices.length);
+   if(combinations?.length===choices.length)return {options,simple:true,count:g.count,combinations};
+ }
+ if(g.modes.length!==choices.length)return null;
+ // Preserve the existing sequential choice UI for other ability shapes.
  const simple=g.count===1&&g.modes.every(m=>!/选择|【模式】|进化|融合|启动|亡者召还/.test(m.text));
- return {options:g.modes.map(m=>({ordinal:m.index,text:m.text})),simple};
+ return {options,simple};
 }
 
 export function pollSnapshotStatus(previous,next){

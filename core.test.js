@@ -645,3 +645,23 @@ test("resign text fragment matches the invariant link in each supported locale",
  const needle=decodeURIComponent(arenaResignUrl("tori_royal_13","").split("text=")[1]);
  for(const row of ["vs tori_royal_13 · 上午2:26:37 投降","vs tori_royal_13 · 2:26:37 降参","vs tori_royal_13 · 2:26:37 AM Resign"])assert.ok(row.includes(needle));
 });
+
+test("11043310 real four-choose-two choices are a single combination ordinal",async()=>{
+ const {modeCombinationOrdinal,modeCombinations}=await import("./public/core.js");
+ const raw="【<color=Keyword>模式</color>】选择2个能力发动。\n<ridx=0>（1）召唤1个『<color=Keyword>好奇的老鼠</color>』。</ridx>\n<ridx=1>（2）使自己的战场上的从左起的2个随从+1/+0。</ridx>\n<ridx=2>（3）将3张『<color=Keyword>神域的物证</color>』加入手牌。</ridx>\n<ridx=3>（4）对对手的战场上的随机1个随从造成4点伤害。</ridx>";
+ const card=["俯瞰的目光",3,0,0,"",null,null,"","俯瞰の眼差し",{skillText:raw}];
+ const a={actionType:"move",moveKind:"Play",index:0,cardId:11043310,target:null,targetCardId:null,choices:[0,1,2,3,4,5]};
+ const plan=modeChoicePlan(a,card);
+ assert.equal(plan.count,2);
+ assert.equal(plan.options.length,4);
+ assert.deepEqual(plan.combinations,[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]);
+ assert.equal(modeCombinationOrdinal(plan,[2,0]),1);
+ assert.equal(modeCombinationOrdinal(plan,[0,3]),2);
+ assert.equal(modeCombinationOrdinal(plan,[0,0]),null);
+ assert.equal(modeCombinationOrdinal(plan,[0]),null);
+ assert.equal(modeCombinationOrdinal(plan,[0,4]),null);
+ assert.deepEqual(payload(19,a,[modeCombinationOrdinal(plan,[0,3])]),{expectedSeq:19,actionType:"move",moveKind:"Play",index:0,cardId:11043310,target:null,targetCardId:null,choices:[2]});
+ assert.equal(modeChoicePlan({...a,choices:[0,1,2,3,4]},card),null);
+ assert.equal(modeChoicePlan(a,[...card.slice(0,9),{skillText:raw.replace("对对手的战场上的随机1个随从造成4点伤害。","选择对手的1个随从。")}]),null);
+ assert.equal(modeCombinations(5,3).length,10);
+});
