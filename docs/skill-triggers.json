@@ -1,0 +1,1227 @@
+{
+  "schema": 1,
+  "source": "public/voices.json",
+  "catalogue": "public/cards.json (generated from official card list)",
+  "note": "Audio slots identify assets, not their exact engine trigger. Only reviewed rules may drive runtime. Candidate categories from card text are separate.",
+  "stats": {
+    "cards": 126,
+    "baseSkill": 109,
+    "skillAny": 111,
+    "actOnly": 15,
+    "implemented": 1
+  },
+  "cards": {
+    "10031210": {
+      "slots": {
+        "skin1": {
+          "act": "100312102/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10062120": {
+      "slots": {
+        "base": {
+          "skill": "10062120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10113210": {
+      "slots": {
+        "base": {
+          "skill": "10113210/skill.mp3",
+          "act": "10113210/act.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10121130": {
+      "slots": {
+        "base": {
+          "skill": "10121130/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10122110": {
+      "slots": {
+        "base": {
+          "skill": "10122110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10122120": {
+      "slots": {
+        "base": {
+          "skill": "10122120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10122130": {
+      "slots": {
+        "base": {
+          "skill": "10122130/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10123140": {
+      "slots": {
+        "base": {
+          "skill": "10123140/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10151110": {
+      "slots": {
+        "base": {
+          "skill": "10151110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10152210": {
+      "slots": {
+        "base": {
+          "act": "10152210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10153110": {
+      "slots": {
+        "base": {
+          "skill": "10153110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "101531102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10153130": {
+      "slots": {
+        "base": {
+          "skill": "10153130/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10161140": {
+      "slots": {
+        "base": {
+          "skill": "10161140/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10161210": {
+      "slots": {
+        "skin1": {
+          "act": "101612102/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10162110": {
+      "slots": {
+        "base": {
+          "skill": "10162110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10162210": {
+      "slots": {
+        "base": {
+          "act": "10162210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10162220": {
+      "slots": {
+        "base": {
+          "act": "10162220/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10171140": {
+      "slots": {
+        "base": {
+          "skill": "10171140/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10174120": {
+      "slots": {
+        "base": {
+          "skill": "10174120/skill.mp3"
+        },
+        "skin1": {
+          "skill": "101741202/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10222110": {
+      "slots": {
+        "base": {
+          "skill": "10222110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10224110": {
+      "slots": {
+        "base": {
+          "skill": "10224110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "102241102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10224120": {
+      "slots": {
+        "base": {
+          "skill": "10224120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10252110": {
+      "slots": {
+        "base": {
+          "skill": "10252110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10254120": {
+      "slots": {
+        "base": {
+          "skill": "10254120/skill.mp3"
+        },
+        "skin1": {
+          "skill": "102541202/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10274110": {
+      "slots": {
+        "base": {
+          "skill": "10274110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10311120": {
+      "slots": {
+        "base": {
+          "skill": "10311120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10314110": {
+      "slots": {
+        "base": {
+          "skill": "10314110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10323110": {
+      "slots": {
+        "base": {
+          "skill": "10323110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10341110": {
+      "slots": {
+        "base": {
+          "skill": "10341110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10342110": {
+      "slots": {
+        "base": {
+          "skill": "10342110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10342120": {
+      "slots": {
+        "base": {
+          "skill": "10342120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10343110": {
+      "slots": {
+        "base": {
+          "skill": "10343110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10344110": {
+      "slots": {
+        "base": {
+          "skill": "10344110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10344120": {
+      "slots": {
+        "base": {
+          "skill": "10344120/skill.mp3"
+        },
+        "skin1": {
+          "skill": "103441202/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10361120": {
+      "slots": {
+        "base": {
+          "skill": "10361120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10363210": {
+      "slots": {
+        "base": {
+          "act": "10363210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10402110": {
+      "slots": {
+        "base": {
+          "skill": "10402110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10411120": {
+      "slots": {
+        "base": {
+          "skill": "10411120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10431120": {
+      "slots": {
+        "base": {
+          "skill": "10431120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10441120": {
+      "slots": {
+        "base": {
+          "skill": "10441120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10443110": {
+      "slots": {
+        "base": {
+          "skill": "10443110/skill.mp3",
+          "evo_skill": "10443110/evo_skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10452110": {
+      "slots": {
+        "base": {
+          "skill": "10452110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10454110": {
+      "slots": {
+        "base": {
+          "skill": "10454110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "104541102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10461110": {
+      "slots": {
+        "base": {
+          "skill": "10461110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10461120": {
+      "slots": {
+        "base": {
+          "evo_skill": "10461120/evo_skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10461210": {
+      "slots": {
+        "base": {
+          "act": "10461210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10462210": {
+      "slots": {
+        "base": {
+          "act": "10462210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10463110": {
+      "slots": {
+        "base": {
+          "skill": "10463110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10464110": {
+      "slots": {
+        "base": {
+          "skill": "10464110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "104641102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10503210": {
+      "slots": {
+        "skin1": {
+          "skill": "105032102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10511120": {
+      "slots": {
+        "base": {
+          "skill": "10511120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10522120": {
+      "slots": {
+        "base": {
+          "skill": "10522120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10523110": {
+      "slots": {
+        "base": {
+          "skill": "10523110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10524110": {
+      "slots": {
+        "base": {
+          "skill": "10524110/skill.mp3",
+          "evo_skill": "10524110/evo_skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10533110": {
+      "slots": {
+        "base": {
+          "skill": "10533110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10541120": {
+      "slots": {
+        "base": {
+          "skill": "10541120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10542120": {
+      "slots": {
+        "base": {
+          "skill": "10542120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10544110": {
+      "slots": {
+        "base": {
+          "skill": "10544110/skill.mp3",
+          "evo_skill": "10544110/evo_skill.mp3"
+        },
+        "skin1": {
+          "skill": "105441102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10553110": {
+      "slots": {
+        "base": {
+          "skill": "10553110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10561120": {
+      "slots": {
+        "base": {
+          "skill": "10561120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10562120": {
+      "slots": {
+        "base": {
+          "skill": "10562120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10562210": {
+      "slots": {
+        "base": {
+          "act": "10562210/act.mp3"
+        },
+        "skin1": {
+          "act": "105622102/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10563110": {
+      "slots": {
+        "base": {
+          "skill": "10563110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10563210": {
+      "slots": {
+        "base": {
+          "act": "10563210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10564110": {
+      "slots": {
+        "base": {
+          "evo_skill": "10564110/evo_skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10571120": {
+      "slots": {
+        "base": {
+          "skill": "10571120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10572120": {
+      "slots": {
+        "base": {
+          "skill": "10572120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10574110": {
+      "slots": {
+        "base": {
+          "skill": "10574110/skill.mp3",
+          "skill_crest": "10574112/skill.mp3",
+          "evo_skill": "10574110/evo_skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10574120": {
+      "slots": {
+        "base": {
+          "evo_skill": "10574120/evo_skill.mp3"
+        },
+        "skin1": {
+          "evo_skill": "105741202/evo_skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10613110": {
+      "slots": {
+        "base": {
+          "skill": "10613110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10632110": {
+      "slots": {
+        "base": {
+          "skill": "10632110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10642120": {
+      "slots": {
+        "base": {
+          "skill": "10642120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10664120": {
+      "slots": {
+        "base": {
+          "skill": "10664120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10673110": {
+      "slots": {
+        "base": {
+          "skill": "10673110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10674110": {
+      "slots": {
+        "base": {
+          "skill": "10674110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10704120": {
+      "slots": {
+        "base": {
+          "skill": "10704120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10713110": {
+      "slots": {
+        "base": {
+          "skill": "10713110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10714120": {
+      "slots": {
+        "base": {
+          "skill": "10714120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10724110": {
+      "slots": {
+        "base": {
+          "skill": "10724110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "107241102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10742120": {
+      "slots": {
+        "base": {
+          "skill": "10742120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10753110": {
+      "slots": {
+        "base": {
+          "skill": "10753110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10754110": {
+      "slots": {
+        "base": {
+          "skill": "10754110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "107541102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10754120": {
+      "slots": {
+        "base": {
+          "skill": "10754120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10761210": {
+      "slots": {
+        "base": {
+          "act": "10761210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10762210": {
+      "slots": {
+        "base": {
+          "act": "10762210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10763210": {
+      "slots": {
+        "base": {
+          "act": "10763210/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10771110": {
+      "slots": {
+        "base": {
+          "skill": "10771110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10773110": {
+      "slots": {
+        "base": {
+          "skill": "10773110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10774120": {
+      "slots": {
+        "base": {
+          "skill": "10774120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10812110": {
+      "slots": {
+        "base": {
+          "skill": "10812110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10814120": {
+      "slots": {
+        "base": {
+          "skill": "10814120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10822110": {
+      "slots": {
+        "base": {
+          "skill": "10822110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10824120": {
+      "slots": {
+        "base": {
+          "skill": "10824120/skill.mp3"
+        },
+        "skin1": {
+          "skill": "108241202/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10834120": {
+      "slots": {
+        "base": {
+          "skill": "10834120/skill.mp3"
+        },
+        "skin1": {
+          "skill": "108341202/skill.mp3"
+        },
+        "skin2": {
+          "skill": "108341204/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10842110": {
+      "slots": {
+        "base": {
+          "skill": "10842110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10852110": {
+      "slots": {
+        "base": {
+          "skill": "10852110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10854120": {
+      "slots": {
+        "base": {
+          "skill": "10854120/skill.mp3"
+        },
+        "skin1": {
+          "skill": "108541202/skill.mp3"
+        }
+      },
+      "status": "implemented",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "source_on_board_before_and_after",
+            "own_leader_life_increased"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "observed_rule"
+        }
+      ]
+    },
+    "10863210": {
+      "slots": {
+        "base": {
+          "skill": "10863210/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10961110": {
+      "slots": {
+        "base": {
+          "skill": "10961110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10962110": {
+      "slots": {
+        "base": {
+          "skill": "10962110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10963110": {
+      "slots": {
+        "base": {
+          "skill": "10963110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10963210": {
+      "slots": {
+        "base": {
+          "act": "10963210/act.mp3"
+        },
+        "skin1": {
+          "act": "109632102/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "10964120": {
+      "slots": {
+        "base": {
+          "skill": "10964120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10972120": {
+      "slots": {
+        "base": {
+          "skill": "10972120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "10974120": {
+      "slots": {
+        "base": {
+          "skill": "10974120/skill.mp3"
+        },
+        "skin1": {
+          "skill": "109741202/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11003210": {
+      "slots": {
+        "skin1": {
+          "act": "110032102/act.mp3"
+        }
+      },
+      "status": "explicit_act",
+      "rules": []
+    },
+    "11012120": {
+      "slots": {
+        "base": {
+          "skill": "11012120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11021120": {
+      "slots": {
+        "base": {
+          "skill": "11021120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11031110": {
+      "slots": {
+        "base": {
+          "skill": "11031110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11032110": {
+      "slots": {
+        "base": {
+          "skill": "11032110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11032120": {
+      "slots": {
+        "base": {
+          "skill": "11032120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11033110": {
+      "slots": {
+        "base": {
+          "skill": "11033110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11034110": {
+      "slots": {
+        "base": {
+          "skill": "11034110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "110341102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11052110": {
+      "slots": {
+        "base": {
+          "skill": "11052110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11053110": {
+      "slots": {
+        "base": {
+          "skill": "11053110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11054110": {
+      "slots": {
+        "base": {
+          "skill": "11054110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11064120": {
+      "slots": {
+        "base": {
+          "skill": "11064120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11072110": {
+      "slots": {
+        "base": {
+          "skill": "11072110/skill.mp3"
+        },
+        "skin1": {
+          "skill": "110721102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11073110": {
+      "slots": {
+        "base": {
+          "skill": "11073110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "11074120": {
+      "slots": {
+        "base": {
+          "skill": "11074120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "90011120": {
+      "slots": {
+        "base": {
+          "skill": "90011120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "90021210": {
+      "slots": {
+        "skin1": {
+          "skill": "900212102/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "90064210": {
+      "slots": {
+        "base": {
+          "skill": "90064210/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "90073110": {
+      "slots": {
+        "base": {
+          "skill": "90073110/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "90073120": {
+      "slots": {
+        "base": {
+          "skill": "90073120/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    },
+    "90073130": {
+      "slots": {
+        "base": {
+          "skill": "90073130/skill.mp3"
+        }
+      },
+      "status": "needs_review",
+      "rules": []
+    }
+  }
+}
