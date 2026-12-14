@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -291,4 +291,11 @@ test("hand visibility detects duplicate gains and preserves unknown public data"
  assert.deepEqual(publicHandGroups([card(2),{cardId:2},card(3)]),[{id:"2",count:2},{id:"3",count:1}]);
  assert.equal(publicHandGroups(null),null);
  assert.equal(handCapacity(8).tone,"warn");assert.equal(handCapacity(9).tone,"full");
+});
+
+test("hand flights group duplicate gains without exposing hidden cards or duplicating counts",()=>{
+ const plan=handFlightPlan([{kind:"handNew",zone:"hand",id:"1",count:2,index:null},{kind:"handCount",zone:"board",delta:2},{kind:"publicHandNew",zone:"enemy",id:"2",count:1},{kind:"handCount",zone:"enemy",delta:3}]);
+ assert.deepEqual(plan,[{zone:"own",id:"1",count:2,index:null},{zone:"enemy",id:"2",count:1,index:null},{zone:"enemy",id:null,count:2,index:null}]);
+ assert.deepEqual(handFlightPlan([{kind:"handCount",zone:"enemy",delta:-2},{kind:"handFull",zone:"board"}]),[]);
+ assert.deepEqual(handFlightPlan([{kind:"publicHandNew",zone:"enemy",id:"2",count:1},{kind:"handCount",zone:"enemy",delta:0}]),[{zone:"enemy",id:"2",count:1,index:null}]);
 });

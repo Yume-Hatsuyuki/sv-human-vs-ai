@@ -503,3 +503,19 @@ export function publicHandGroups(list){
  for(const c of list){const id=fxCardId(c);if(id!=null)map.set(String(id),(map.get(String(id))||0)+1);}
  return [...map].map(([id,count])=>({id,count}));
 }
+
+export function handFlightPlan(changes){
+ const flights=[];
+ for(const e of changes){
+   if(!["handNew","publicHandNew"].includes(e.kind))continue;
+   const count=Math.max(0,Math.floor(Number(e.count)||0));
+   if(count&&e.id!=null)flights.push({zone:e.kind==="handNew"?"own":"enemy",id:String(e.id),count,index:e.index??null});
+ }
+ for(const zone of ["board","enemy"]){
+   const net=changes.find(e=>e.kind==="handCount"&&e.zone===zone)?.delta||0;
+   const side=zone==="board"?"own":"enemy";
+   const known=flights.filter(e=>e.zone===side).reduce((n,e)=>n+e.count,0);
+   if(net>known)flights.push({zone:side,id:null,count:net-known,index:null});
+ }
+ return flights;
+}

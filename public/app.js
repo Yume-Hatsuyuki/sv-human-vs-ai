@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -25,7 +25,7 @@ let key = read("key") || "",
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
   msgTimer, evoToastTimer, evoToastQueue=[],
-  visualPrevious=null, visualRecent=[], handRecent=[],
+  visualPrevious=null, visualArchive=[],
   busy = false,
   selection = new Set(),
   actions = [],
@@ -462,7 +462,7 @@ function collectEvolutionNotices(status,ownTurn){
 }
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
- visualPrevious=null;visualRecent=[];handRecent=[];
+ visualPrevious=null;visualArchive=[];
  document.getElementById("battle-fx-layer")?.remove();
 }
 function motionEnabled(){
@@ -563,16 +563,41 @@ function publicHandHtml(p){
  '<div class="public-hand-title">公开手牌'+(items==null?" · 未提供":items.length?"":" · 无")+'</div>'+
  (items?.length?'<div class="public-hand-list">'+items.map(c=>handMini(c.id,c.count)).join("")+'</div>':"")+'</section>';
 }
-function handRecentHtml(){
- return handRecent.length?'<div class="hand-recent" aria-label="最近手牌变化"><small>最近手牌变化</small>'+handRecent.map(e=>
- '<div class="hand-event '+(e.zone==="enemy"?"hand-event-enemy":"")+(["handFull","overflowRisk"].includes(e.kind)?" hand-event-alert":"")+'">'+
- (e.id?'<small>'+esc(e.zone==="enemy"?"对手公开手牌新增":"我方手牌新增")+'</small>'+handMini(e.id,e.count||1):esc(describeVisual(e)))+'</div>').join("")+'</div>':"";
-}
-function visualRecentHtml(){
- return visualRecent.length?'<div class="battle-recent" aria-label="最近局面变化"><small>最近变化 · 净变化</small>'+visualRecent.map(e=>'<div class="recent-'+(e.zone==="enemy"?"enemy":"own")+'">'+esc(describeVisual(e))+'</div>').join("")+'</div>':"";
+// Nonblocking hand additions: only reveal own or explicitly public cards.
+function flyHandCards(changes){
+ const flights=handFlightPlan(changes);
+ let n=0;
+ for(const e of flights){
+   const enemy=e.zone==="enemy",known=e.id!=null;
+   const hand=main.querySelector(enemy?".opponent-cards":".row.hand");
+   const target=enemy&&known?Array.from(main.querySelectorAll(".public-hand-list .hand-mini")).find(x=>x.dataset.id==="hand-info:"+e.id):
+     !enemy&&e.index!=null?fxNode("hand",e.index):null;
+   const dest=fxRect(target)||fxRect(hand);
+   const source=fxRect(main.querySelector(enemy?".enemy-counts .deck-count":".own-counts .deck-count"));
+   const field=fxRect(main.querySelector(".reference-field"));
+   if(!dest||!source||!field)continue;
+   const w=Math.max(42,Math.min(108,field.height*.23)),h=w*687/530;
+   const cx=dest.left+dest.width/2,cy=dest.top+dest.height/2;
+   const startX=known?field.left+field.width*.86:source.left+source.width/2;
+   const startY=known?field.top+field.height*(enemy ? .23 : .77):source.top+source.height/2;
+   const el=document.createElement("div");el.className="draw-flight "+(enemy?"draw-enemy":"draw-own");
+   Object.assign(el.style,{left:(startX-w/2)+"px",top:(startY-h/2)+"px",width:w+"px",height:h+"px"});
+   const back=document.createElement("div");back.className="draw-back";back.textContent="◇";el.append(back);
+   const hash=known?cards[e.id]?.[5]:null;
+   if(hash){
+     const img=document.createElement("img");img.alt="";img.src="https://shadowverse-wb.com/uploads/card_image/chs/card/"+hash+".png";el.append(img);
+   }
+   const label=document.createElement("span");label.className="draw-label";label.textContent=(known?(cards[e.id]?.[0]||e.id):"手牌增加")+(e.count>1?" ×"+e.count:"");el.append(label);
+   fxLayer().append(el);
+   const dx=cx-startX,dy=cy-startY,delay=Math.min(n++,8)*160;
+   fxAnimate(el,[{opacity:0,transform:"translate(0,0) scale(.55) rotate(-8deg)"},{opacity:1,transform:"translate("+dx*.28+"px,"+dy*.15+"px) scale(1.12)",offset:.25},{opacity:1,transform:"translate("+dx*.38+"px,"+dy*.28+"px) scale(1.12)",offset:.62},{opacity:.9,transform:"translate("+dx+"px,"+dy+"px) scale(.48)",offset:.92},{opacity:0,transform:"translate("+dx+"px,"+dy+"px) scale(.4)"}],{duration:880,delay,easing:"ease-out",fill:"both"},true);
+   if(hash)fxAnimate(el.querySelector("img"),[{opacity:0,offset:0},{opacity:0,offset:.15},{opacity:1,offset:.27},{opacity:1,offset:1}],{duration:880,delay,fill:"both"});
+   if(target)fxPulse(target,"enter",delay+650);
+ }
 }
 function playBattleVisuals(changes,rects,confirmed){
  if(!motionEnabled())return;
+ flyHandCards(changes);
  let hitDelay=0;
  if(confirmed&&["Attack","AttackLeader"].includes(confirmed.moveKind)){
    const from=rects.get("board:"+confirmed.index),to=rects.get("target:0");
@@ -584,7 +609,7 @@ function playBattleVisuals(changes,rects,confirmed){
    }
  }
  // Cap effects per packet: a fast AI may finish several moves between polls.
- for(const e of changes.filter(e=>!["pp","copies"].includes(e.kind)).sort((a,b)=>(["handNew","publicHandNew","handFull","overflowRisk"].includes(b.kind)?1:0)-(["handNew","publicHandNew","handFull","overflowRisk"].includes(a.kind)?1:0)).slice(0,20)){
+ for(const e of changes.filter(e=>!["pp","copies","handNew","publicHandNew","handCount"].includes(e.kind)).sort((a,b)=>(["handNew","publicHandNew","handFull","overflowRisk"].includes(b.kind)?1:0)-(["handNew","publicHandNew","handFull","overflowRisk"].includes(a.kind)?1:0)).slice(0,20)){
    const node=fxNode(e.zone,e.index),r=fxRect(node);
    if(e.kind==="turn"){
      const bar=main.querySelector(".reference-field .turn");
@@ -592,13 +617,6 @@ function playBattleVisuals(changes,rects,confirmed){
    }else if(e.kind==="life"){
      const leader=fxLeader(e.zone);fxPulse(leader,e.delta<0?"hit":"heal",hitDelay);
      fxText(fxRect(leader),fxSigned(e.delta),e.delta<0?"hit":"heal",hitDelay);
-   }else if(e.kind==="handNew"||e.kind==="publicHandNew"){
-     const anchor=e.kind==="publicHandNew"?main.querySelector(".public-hand-list"):(e.index==null?null:node)||main.querySelector(".row.hand");
-     fxPulse(anchor,"enter");fxText(fxRect(anchor),(cards[e.id]?.[0]||e.id)+" ×"+(e.count||1),"enter");
-   }else if(e.kind==="handCount"&&e.delta>0){
-     const anchor=main.querySelector(e.zone==="enemy"?".opponent-cards":".own-counts .hand-capacity");
-     fxPulse(anchor,"enter");
-     if(!changes.some(x=>x.kind===(e.zone==="enemy"?"publicHandNew":"handNew")))fxText(fxRect(anchor),"手牌 "+fxSigned(e.delta),"enter");
    }else if(["handWarn","handFull","overflowRisk"].includes(e.kind)){
      const anchor=main.querySelector((e.zone==="enemy"?".enemy-counts":".own-counts")+" .hand-capacity");
      fxPulse(anchor,e.kind==="handWarn"?"evolve":"hit");
@@ -628,14 +646,12 @@ function render(confirmed=null) {
     ownTurn = game.isYourTurn && !done && !mull;
   const nextVisual=battleVisualSnapshot(game);
   const sameVisual=visualPrevious&&nextVisual&&visualPrevious.gameId===nextVisual.gameId&&visualPrevious.seat===nextVisual.seat;
-  if(!sameVisual){visualRecent=[];handRecent=[];document.getElementById("battle-fx-layer")?.remove();}
+  if(!sameVisual){visualArchive=[];document.getElementById("battle-fx-layer")?.remove();}
   const changes=battleVisualDiff(visualPrevious,nextVisual);
   const fxConfirmed=sameVisual?confirmed:null;
   const rects=motionEnabled()?captureBattleVisuals(changes,fxConfirmed):new Map();
   visualPrevious=nextVisual;
-  const handChanges=changes.filter(e=>["handNew","publicHandNew","handWarn","handFull","overflowRisk"].includes(e.kind)||(e.kind==="handCount"&&e.delta>0));
-  if(handChanges.length)handRecent=[...handChanges,...handRecent].slice(0,7);
-  if(changes.length)visualRecent=changes.filter(e=>!handChanges.includes(e)).sort((a,b)=>(["pp","handCount"].includes(a.kind)?1:0)-(["pp","handCount"].includes(b.kind)?1:0)).slice(0,5);
+  if(changes.length)visualArchive=[...changes,...visualArchive].slice(0,80);
   actions = game.isYourTurn && !done ? (game.legalActions || []) : [];
   if(pendingChoice&&(pendingChoice.gameId!==game.gameId||String(pendingChoice.seq)!==String(game.seq)||!ownTurn))pendingChoice=null;
   const evo=evolutionStatus(me,actions,ownTurn&&!replay,Number(game.yourSeat)===1);
@@ -651,7 +667,7 @@ function render(confirmed=null) {
       '<span class="evo-points">'+point("ep",resource.ep,p.ep)+point("sep",resource.sep,p.sep)+'</span>'+crestBar(p)+'</div>';
   }
   function counters(p,own) {
-    return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b>'+(p.banishedCount!=null?'　消失 <b>'+esc(p.banishedCount)+'</b>':"")+'</span><span class="hand-capacity '+(handCapacity(p.handCount).tone?'hand-'+handCapacity(p.handCount).tone:'')+'">手牌 <b>'+esc(p.handCount)+'/9</b>　牌库 <b>'+esc(p.deckCount)+'</b>'+(handCapacity(p.handCount).tone?'<strong class="hand-cap-label">'+(handCapacity(p.handCount).tone==="full"?"手牌已满 · 注意爆牌":"仅剩 1 个空位")+'</strong>':"")+'</span></div>';
+    return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b>'+(p.banishedCount!=null?'　消失 <b>'+esc(p.banishedCount)+'</b>':"")+'</span><span class="hand-capacity '+(handCapacity(p.handCount).tone?'hand-'+handCapacity(p.handCount).tone:'')+'">手牌 <b>'+esc(p.handCount)+'/9</b>　牌库 <b class="deck-count">'+esc(p.deckCount)+'</b>'+(handCapacity(p.handCount).tone?'<strong class="hand-cap-label">'+(handCapacity(p.handCount).tone==="full"?"手牌已满 · 注意爆牌":"仅剩 1 个空位")+'</strong>':"")+'</span></div>';
   }
   function row(list, z) {
     const tiles=list.map((c,i)=>{
@@ -692,7 +708,7 @@ function render(confirmed=null) {
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
-    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div>'+handRecentHtml()+visualRecentHtml()+'</section></div>'+
+    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
     '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
@@ -770,7 +786,7 @@ function historyCardRows(groups,labels){
 }
 async function history() {
   const [me, other] = sides(), p = historySide ? other : me;
-  const tabs = [["logs","记录"],["used","使用"],["destroyed","破坏"],["details","详细信息"],["initial","初始牌组"],["deck","剩余牌组"],["public","公开手牌"],["artifacts","创造物"]];
+  const tabs = [["logs","记录"],["changes","局面变化"],["used","使用"],["destroyed","破坏"],["details","详细信息"],["initial","初始牌组"],["deck","剩余牌组"],["public","公开手牌"],["artifacts","创造物"]];
   let content = "";
   if (historyTab === "logs") {
     try {
@@ -778,6 +794,8 @@ async function history() {
       content='<div class="history-list history-timeline">'+historyLogRows(logs)+'</div>';
       if (!logs?.length) content='<p>暂无记录</p>';
     } catch(e) { content='<p>记录获取失败：'+esc(e.message)+'</p>'+btn("history","重试"); }
+  } else if (historyTab === "changes") {
+    content='<div class="history-list visual-history">'+(visualArchive.length?visualArchive.map(e=>historyStrip({id:e.id,text:describeVisual(e),side:e.zone==="enemy"?"opponent":"self"})).join(""):"<p>暂无局面变化记录</p>")+'</div>';
   } else if (historyTab === "details") {
     const costs=originalCosts(p.playedOrigCostMask), shown=Array.from({length:8},(_,i)=>i+1);
     content='<p>已使用的原始费用种类（1–8）：'+(p.playedOrigCostMask==null?"未提供":shown.filter(x=>costs.includes(x)).length)+'</p><div class="cost-grid">'+shown.map(x=>'<span class="'+(costs.includes(x)?"used-cost":"")+'">'+x+'</span>').join("")+'</div>'+
@@ -800,7 +818,7 @@ async function history() {
     }
   }
   panel("对战记录",'<nav class="history-tabs history-main-tabs">'+tabs.map(([k,v])=>btn("history-tab:"+k,v,historyTab===k?"primary":"")).join("")+'</nav>'+
-    (historyTab!=="logs"?'<nav class="history-tabs history-side-tabs">'+btn("history-side:0","自己",!historySide?"primary":"")+btn("history-side:1","对手",historySide?"primary":"")+'</nav>':"")+content);
+    (!["logs","changes"].includes(historyTab)?'<nav class="history-tabs history-side-tabs">'+btn("history-side:0","自己",!historySide?"primary":"")+btn("history-side:1","对手",historySide?"primary":"")+'</nav>':"")+content);
   const list=modal.querySelector(".history-timeline");
   if(list)list.scrollTop=list.scrollHeight;
 }
