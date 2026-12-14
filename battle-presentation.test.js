@@ -77,3 +77,29 @@ test("an actual attack before evolution is not arbitrarily reordered",()=>{
  const logs=[{seq:2,seat:1,moveKind:"Attack",cardId:2,targetCardId:1},{seq:3,seat:1,moveKind:"Evolve",cardId:2}];
  assert.deepEqual(presentationPlan(a,c,null,{logs},cards).flatMap(s=>s.actions.map(x=>x.kind)),["attack","evolve"]);
 });
+
+test("public hand snapshots update per action, preserve duplicate counts, and never read private hands",()=>{
+ const known=[{cardId:2},{card:{cardId:2}},{cardId:3}];
+ const before=state(1,p(),{...p(),handCount:5,publicHand:known});
+ const after=state(4,p(),{...p(),handCount:3,publicHand:[{cardId:3}]});
+ const frame=(seq,handCount,publicHand)=>({seq,first:{board:[],life:20},second:{board:[],life:20,handCount,...(publicHand===undefined?{}:{publicHand})},firstHand:[{cardId:777}],secondHand:[{cardId:888}]});
+ const steps=presentationPlan(before,after,null,{replayFrames:[frame(2,4,[{cardId:2},{cardId:3}]),frame(3,3,undefined)]},cards);
+ assert.deepEqual(steps[0].after.battle.second.publicHand.map(c=>c.cardId),[2,3]);
+ assert.equal(steps[0].after.battle.second.handCount,4);
+ assert.equal(steps[0].after.battle.second.publicHandPending,false);
+ assert.deepEqual(steps[1].after.battle.second.publicHand,steps[0].after.battle.second.publicHand);
+ assert.equal(steps[1].after.battle.second.publicHandPending,true);
+ assert.equal(steps[1].after.battle.second.handCount,3);
+ assert.deepEqual(steps[2].after.battle.second.publicHand,[{cardId:3}]);
+ assert.equal(steps[2].after,after);
+ assert.equal(before.battle.second.publicHand.length,3);
+ assert.ok(!JSON.stringify(steps).includes("888"));
+});
+test("explicit empty public hand clears previous information, omitted does not",()=>{
+ const before=state(1,p(),{...p(),publicHand:[{cardId:2}]});
+ const after=state(3,p(),{...p(),publicHand:[]});
+ const f={seq:2,first:{board:[],life:20},second:{board:[],life:20,handCount:0,publicHand:[]}};
+ const step=presentationPlan(before,after,null,{replayFrames:[f]},cards)[0];
+ assert.deepEqual(step.after.battle.second.publicHand,[]);
+ assert.equal(step.after.battle.second.publicHandPending,false);
+});

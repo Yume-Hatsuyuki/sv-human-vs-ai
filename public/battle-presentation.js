@@ -40,7 +40,7 @@ function logStep(l,cards,index){
  return {kind,seat:Number(l.seat),id:id==null?null:String(id),sourceIndex:null,sourceZone:kind==="play"||kind==="fuse"?"hand":"board",targetLeader,targetIndex:null,targetId,label:v.text,confirmed:false};
 }
 // Never consume firstHand/secondHand from a live spectate frame. Only
-// public board and public leader fields are normalized for presentation.
+// explicitly public board, leader, and publicHand fields are normalized.
 function frameScene(frame,previous){
  if(!frame||num(frame.seq)==null||!frame.first||!frame.second)return null;
  const result={...previous,seq:frame.seq,battle:{...previous.battle}};
@@ -51,6 +51,13 @@ function frameScene(frame,previous){
    maxDefense:c.maxDefense??c.defense,damage:c.damage??(num(c.defense)!=null&&num(c.maxDefense??c.defense)!=null?Number(c.maxDefense??c.defense)-Number(c.defense):0)}));
   result.battle[side]={...old,board:units,life:p.life};
   for(const k of ["pp","maxPp","turnCount","ep","sep","handCount","deckCount","graveyardCount","banishedCount"])if(num(p[k])!=null)result.battle[side][k]=p[k];
+  // An omitted publicHand is not an empty hand. Keep the last known
+  // list marked pending until the next authoritative public snapshot.
+  const validPublic=Array.isArray(p.publicHand)&&p.publicHand.every(c=>idOf(c)!=null);
+  if(validPublic){
+   result.battle[side].publicHand=p.publicHand.map(c=>({cardId:idOf(c),form:c.card?.form??c.form??"base"}));
+   result.battle[side].publicHandPending=false;
+  }else result.battle[side].publicHandPending=true;
  }
  if(num(frame.turnCount)!=null)result.battle.totalTurns=frame.turnCount;
  return result;

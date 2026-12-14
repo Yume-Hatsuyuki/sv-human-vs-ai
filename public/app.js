@@ -649,7 +649,7 @@ function handMini(id,count=1){
 function publicHandHtml(p){
  const items=publicHandGroups(p.publicHand);
  return '<section class="opponent-hand-wrap"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(p.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+
- '<div class="public-hand-title">公开手牌'+(items==null?" · 未提供":items.length?"":" · 无")+'</div>'+
+ '<div class="public-hand-title">公开手牌'+(p.publicHandPending?" · 等待同步":items==null?" · 未提供":items.length?"":" · 无")+'</div>'+
  (items?.length?'<div class="public-hand-list">'+items.map(c=>handMini(c.id,c.count)).join("")+'</div>':"")+'</section>';
 }
 // Nonblocking hand additions: only reveal own or explicitly public cards.
@@ -931,6 +931,10 @@ function stageBoard(state,final=false){
  if(!state?.battle)return;
  const [me,other]=sides(state);
  const view={me,other,interactive:false};
+ // The public hand is part of the staged board, not a separate polling
+ // channel. Reconcile counts and revealed copies at each known boundary.
+ const publicHand=main.querySelector(".opponent-hand-wrap");
+ if(publicHand)reconcileBattleNode(publicHand,htmlNode(publicHandHtml(other)));
  for(const [zone,p,list] of [["enemy",other,other.board],["board",me,me.board],...(final&&Array.isArray(me.hand)?[["hand",me,me.hand]]:[])]){
   const old=main.querySelector(".row."+zone);if(!old||!Array.isArray(list))continue;
   const desired=htmlNode(battleRow(list,zone,view));reconcileBattleNode(old,desired);
@@ -1002,7 +1006,11 @@ async function commitScene(step,stamp,attackGhost=null){
    fxImpact(r,e.level===2?"super":"heal");fxText(r,e.level===2?"超进化":"进化",e.level===2?"super":"evolve");
   }else if(e.kind==="effects"||e.kind==="keywords")fxPulse(node,"neutral");
  }
- if(step.final)flyHandCards(changes);
+ // A public gain should animate at the boundary where its visible count
+ // increases. Do not animate a speculative gain from an omitted list.
+ const handChanges=changes.filter(e=>e.zone!=="enemy"||e.kind!=="publicHandNew"||!sides(after)[1].publicHandPending);
+ if(step.final)flyHandCards(handChanges);
+ else flyHandCards(handChanges.filter(e=>e.zone==="enemy"&&["publicHandNew","handCount"].includes(e.kind)));
  await Promise.all(tasks);
 }
 async function animateSceneAction(action,step,stamp,commit){
@@ -1062,6 +1070,10 @@ async function animateSceneAction(action,step,stamp,commit){
   }
  }
  if(action.kind==="play"||action.kind==="summon"){
+  if(action.kind==="play"&&loc.zone==="enemy"&&!step.exact){
+   const label=main.querySelector(".public-hand-title");
+   if(label)label.textContent="公开手牌 · 等待同步";
+  }
   const row=main.querySelector(".row."+loc.zone),field=fxRect(row);
   const reveal=from||fxRect(loc.zone==="enemy"?main.querySelector(".opponent-cards"):main.querySelector(".row.hand"))||field;
   if(field&&reveal&&action.id!=null){

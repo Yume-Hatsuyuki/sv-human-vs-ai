@@ -13,11 +13,12 @@ const enemy=(board=[],extra={})=>p(board,20,{isSecond:true,...extra});
 const act={actionType:"move",moveKind:"Attack",index:0,target:0,cardId:10751110,targetCardId:10752110};
 const end={actionType:"end_turn"};
 const s=(seq,first,second,isYourTurn,legalActions=[])=>({gameId,seq,yourSeat:0,phase:"playing",status:"playing",isYourTurn,legalActions,battle:{first,second,totalTurns:12}});
-const initial=s(10,own(),enemy([unit(10752110,2,1)]),true,[act,end]);
-const afterAttack=s(11,own(20,2),enemy([],{destroyedFollowers:[{cardId:10752110}]}),true,[end]);
+const publicCopies=[{cardId:10752110},{cardId:10752110},{cardId:10753110}];
+const initial=s(10,own(),enemy([unit(10752110,2,1)],{handCount:5,publicHand:publicCopies}),true,[act,end]);
+const afterAttack=s(11,own(20,2),enemy([],{destroyedFollowers:[{cardId:10752110}],handCount:5,publicHand:publicCopies}),true,[end]);
 const afterEnd=s(12,afterAttack.battle.first,afterAttack.battle.second,false);
 const enemyA=unit(10752110,3,2),enemyEvolved={...enemyA,isEvolved:true,attack:5,maxDefense:4},enemyB=unit(10753110,3,3);
-const final=s(16,own(17,2),enemy([enemyEvolved,enemyB],{destroyedFollowers:[{cardId:10752110}]}),true,[end]);
+const final=s(16,own(17,2),enemy([enemyEvolved,enemyB],{destroyedFollowers:[{cardId:10752110}],handCount:3,publicHand:[{cardId:10752110}]}),true,[end]);
 const frame=(seq,first,second)=>({seq,phase:"playing",turnCount:13,first,second,firstHand:[{cardId:99999999}],secondHand:[{cardId:88888888}]});
 const info={gameId,status:"playing",logs:[
  {seq:11,seat:0,description:"骑士で妖精に攻撃",cardId:10751110,targetCardId:10752110},
@@ -28,9 +29,9 @@ const info={gameId,status:"playing",logs:[
  {seq:15,seat:1,description:"第二随从をプレイ",cardId:10753110},
  {seq:16,seat:1,description:"後攻がターン終了"}
 ],replayFrames:[
- frame(13,own(20,2),enemy([enemyA])),
- frame(14,own(17,2),enemy([enemyEvolved])),
- frame(15,own(17,2),enemy([enemyEvolved,enemyB]))
+ frame(13,own(20,2),enemy([enemyA],{handCount:4,publicHand:[{cardId:10752110},{cardId:10753110}]})),
+ frame(14,own(17,2),enemy([enemyEvolved],{handCount:4,publicHand:[{cardId:10752110},{cardId:10753110}]})),
+ frame(15,own(17,2),enemy([enemyEvolved,enemyB],{handCount:3,publicHand:[{cardId:10752110}]}))
 ]};
 let state=initial,actionRequests=[],polls=0;
 let origin;
@@ -87,6 +88,8 @@ try{
  await page.locator('[data-id="join"]').click();
  const field=page.locator(".reference-field"),enemyTile=page.locator('[data-id="card:enemy:0"]'),ownTile=page.locator('[data-id="card:board:0"]');
  await enemyTile.waitFor();
+ assert.equal(await page.locator('.public-hand-list [data-id="hand-info:10752110"] b').textContent(),"×2");
+ assert.equal(await page.locator(".opponent-cards > span").count(),5);
  await page.evaluate(()=>{
   document.querySelector(".reference-board").__sameRoot=true;
   window.sceneTrace=[];
@@ -116,11 +119,16 @@ try{
  await page.waitForFunction(()=>document.querySelector(".reference-field")?.dataset.presentationSeq==="13"&&document.querySelector(".reference-field")?.dataset.presentationPhase==="settlement");
  assert.equal(await page.locator(".row.enemy .tile").count(),1);
  assert.equal(await page.locator(".own-leader .life").textContent(),"20");
+ assert.equal(await page.locator('.public-hand-list [data-id="hand-info:10752110"] b').textContent(),"×1");
+ assert.equal(await page.locator(".opponent-cards > span").count(),4);
+ assert.equal(await page.locator('.public-hand-list [data-id="hand-info:10753110"]').count(),1);
  assert.ok((await page.evaluate(()=>JSON.parse(localStorage.getItem("nova:turn-clock")).id)).includes('"16"'),"final turn clock already running before first enemy step settles");
  await page.waitForFunction(()=>document.querySelector(".own-leader .life")?.textContent==="17");
  await page.locator("#presentation-skip").waitFor({state:"detached"});
  assert.equal(await page.locator(".row.enemy .tile").count(),2);
  assert.equal(await page.locator(".own-leader .life").textContent(),"17");
+ assert.equal(await page.locator('.public-hand-list [data-id="hand-info:10753110"]').count(),0);
+ assert.equal(await page.locator(".opponent-cards > span").count(),3);
  const trace=await page.evaluate(()=>window.sceneTrace);
  assert.ok(trace.some(x=>x.seq==="13"&&x.enemy===1&&x.life==="20"),JSON.stringify(trace));
  assert.ok(trace.some(x=>x.seq==="14"&&x.life==="17"),JSON.stringify(trace));
