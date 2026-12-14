@@ -66,12 +66,13 @@ test("blocked autoplay stops queue without retries",async()=>{
  assert.equal(plays,1);assert.match(status.at(-1),/浏览器阻止/);
 });
 
-test("media CSP permits WBArts audio redirects to the observed object storage origin",async()=>{
+test("CSP permits HTTPS media and images without relaxing executable or API resources",async()=>{
  const html=await readFile(new URL("./public/index.html",import.meta.url),"utf8");
- const media=html.match(/media-src ([^;]+);/)?.[1].split(/\s+/)||[];
- assert.ok(media.includes("https://sva.hypd.asia"));
- assert.ok(media.includes("https://wbarts-catalog.cn-nb1.rains3.com"));
- assert.ok(!media.includes("*")&&!media.includes("https:"));
- const connect=html.match(/connect-src ([^;]+);/)?.[1]||"";
- assert.ok(!connect.includes("rains3.com"));
+ const policy=html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)?.[1];
+ assert.ok(policy);
+ const directives=Object.fromEntries(policy.split(";").map(s=>s.trim().split(/\s+/)).filter(a=>a[0]).map(([key,...values])=>[key,values]));
+ for(const type of ["img-src","media-src"])assert.deepEqual(directives[type],["'self'","https:"]);
+ for(const type of ["default-src","script-src","style-src"])assert.deepEqual(directives[type],["'self'"]);
+ for(const type of ["frame-src","object-src","base-uri","form-action"])assert.deepEqual(directives[type],["'none'"]);
+ assert.deepEqual(directives["connect-src"],["'self'","http://127.0.0.1:37961"]);
 });
