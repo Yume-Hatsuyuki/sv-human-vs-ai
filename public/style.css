@@ -911,3 +911,10 @@ body {
 .choice-controls button {margin:0;padding:3px 6px;font-size:clamp(10px,.9vw,14px)}
 .compat-choices {display:flex;flex-wrap:wrap;gap:5px}
 .reference-controls .turn-control:has(.choice-controls) .orb {width:min(100%,8vh);font-size:clamp(10px,1vw,16px)}
+
+/* Account display name is separate from the selected agent name. */
+.account-owner {overflow-wrap:anywhere;color:#c5dfeb;font-size:13px}
+.launcher-account-info .launcher-owner {color:#b6c9dc;max-width:100%}
+.reference-leader .leader-owner {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e1d5e9;font-size:clamp(9px,.75vw,12px);line-height:1.1}
+.reference-board>.own-leader:has(.leader-owner) {gap:1px;padding-right:clamp(25px,3vw,48px)}
+.reference-board>.own-leader:has(.leader-owner) strong {font-size:clamp(11px,1.25vw,19px)}
