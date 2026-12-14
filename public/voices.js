@@ -31,8 +31,9 @@ function logVoiceEvent(l,catalogue,index,before,precise){
  let slot,entry=null;
  // Arena's public action descriptions, not card ability text or arbitrary
  // mentions of "attack power". Explicit destruction is handled separately.
- if(/を超進化|超进化(?:$|[ （(。！!])/.test(d))slot="super_evolve";
- else if(/を進化|进化(?:$|[ （(。！!])/.test(d))slot="evolve";
+ const move=String(l.moveKind??"").toLowerCase();
+ if(move==="superevolve"||/(?:を|が)超進化|超进化(?:$|[ （(。！!])|超進化した/.test(d))slot="super_evolve";
+ else if(move==="evolve"||/(?:を|が)進化|进化(?:$|[ （(。！!])|進化した/.test(d))slot="evolve";
  else if(/エンハンスで(?:使用|プレイ)|爆能强化(?:使用|打出|$)/.test(d))slot="play_enhance";
  else if(/アクセラレートで(?:使用|プレイ)|激奏(?:使用|打出|$)/.test(d))slot="play_accelerate";
  else if(/結晶で(?:使用|プレイ)|结晶(?:使用|打出|$)/.test(d))slot="play_crystallize";

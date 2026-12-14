@@ -22,8 +22,11 @@ function confirmedStep(before,a){
 function logStep(l,cards,index){
  if(!validSeat(l?.seat))return null;
  const d=String(l.description??"").trim();let kind;
- if(/を超進化|超进化(?:$|[ （(。！!])/.test(d))kind="super_evolve";
- else if(/を進化|进化(?:$|[ （(。！!])/.test(d))kind="evolve";
+ const move=String(l.moveKind??"").toLowerCase();
+ if(move==="superevolve")kind="super_evolve";
+ else if(move==="evolve")kind="evolve";
+ else if(/(?:を|が)超進化|超进化(?:$|[ （(。！!])|超進化した/.test(d))kind="super_evolve";
+ else if(/(?:を|が)進化|进化(?:$|[ （(。！!])|進化した/.test(d))kind="evolve";
  else if(/をプレイ|を使用|(?:エンハンス|アクセラレート|結晶)で(?:使用|プレイ)|使用(?:$|[ （(。！!])/.test(d)||/^(?:play|playenhanced|playasaccelerate|playasamulet)$/i.test(String(l.moveKind??"")))kind="play";
  else if(/に攻撃|を攻撃|で(?:.*)攻撃|攻击(?:主战者|$|[ （(。！!])/.test(d)||/^(?:Attack|AttackLeader)$/i.test(String(l.moveKind??"")))kind="attack";
  else if(/を起動|启动(?:$|[ （(。！!])/.test(d))kind="act";
@@ -92,6 +95,21 @@ export function locatePresentationAction(scene,action){
  const targets=player(scene,1-seat)?.board||[];
  const targetIndex=action.confirmed&&action.targetIndex!=null&&same(idOf(targets[action.targetIndex]),action.targetId)?action.targetIndex:uniqueIndex(targets,action.targetId);
  return {zone,sourceZone,sourceIndex,targetZone:opposite,targetIndex,targetLeader:action.targetLeader===true};
+}
+// An explicit evolution event establishes its visual state even if Arena
+// has not supplied a separate settlement snapshot. Do not infer any numbers,
+// damage, keywords, points, or other rules from that event.
+export function evolutionPresentationState(scene,action){
+ if(!["evolve","super_evolve"].includes(action?.kind))return scene;
+ const loc=locatePresentationAction(scene,action);
+ if(!loc||loc.sourceIndex==null||loc.sourceZone==="hand"||loc.sourceZone==="hidden")return scene;
+ const side=Number(action.seat)===0?"first":"second",p=scene.battle[side],unit=p.board[loc.sourceIndex];
+ if(!unit||unit.type!=="follower")return scene;
+ const superEvolved=action.kind==="super_evolve"||unit.isSuperEvolved===true;
+ if(unit.isEvolved===true&&unit.isSuperEvolved===superEvolved)return scene;
+ const board=p.board.slice();
+ board[loc.sourceIndex]={...unit,isEvolved:true,isSuperEvolved:superEvolved};
+ return {...scene,battle:{...scene.battle,[side]:{...p,board}}};
 }
 // Intersect the ray connecting card centers with both rectangles. The
 // moving card stops at the target's near edge, not inside its center.

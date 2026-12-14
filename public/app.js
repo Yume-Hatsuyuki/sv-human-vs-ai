@@ -1,6 +1,6 @@
 import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents} from "./voices.js";
-import {presentationPlan,locatePresentationAction,collisionVector} from "./battle-presentation.js";
+import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -1013,6 +1013,30 @@ async function animateSceneAction(action,step,stamp,commit){
  const source=loc.sourceIndex==null?null:fxNode(loc.sourceZone,loc.sourceIndex),from=fxRect(source);
  const target=loc.targetLeader?fxLeader(loc.targetZone):loc.targetIndex==null?null:fxNode(loc.targetZone,loc.targetIndex);
  const targetRect=fxRect(target);
+ if((action.kind==="evolve"||action.kind==="super_evolve")&&source){
+  const tone=action.kind==="super_evolve"?"super":"heal";
+  fxImpact(from,tone);
+  await sceneAnimate(source,[{transform:"none",filter:"brightness(1)"},{transform:"scale(1.08)",filter:"brightness(1.6)"}],180,stamp,"ease-in");
+  if(!sceneAlive(stamp))return;
+  if(source.isConnected)source.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());
+  // Apply only the explicitly known evolution appearance now. If this is
+  // the last action at an exact boundary, settlement has the real stats.
+  if(commit){await commitScene(step,stamp);}
+  else {
+   const evolved=evolutionPresentationState(before,action);
+   if(evolved!==before){
+    stageBoard(evolved);presentationScene=evolved;
+    fxText(fxRect(fxNode(loc.zone,loc.sourceIndex)),action.kind==="super_evolve"?"超进化":"进化",action.kind==="super_evolve"?"super":"evolve");
+   }
+  }
+  if(!sceneAlive(stamp))return;
+  const node=fxNode(loc.zone,loc.sourceIndex);
+  if(node){
+   await sceneAnimate(node,[{transform:"scale(1.08)",filter:"brightness(1.4)"},{transform:"none",filter:"brightness(1)"}],220,stamp,"ease-out");
+   if(node.isConnected)node.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());
+  }
+  return;
+ }
  if(action.kind==="attack"&&from&&targetRect){
   const vector=collisionVector(from,targetRect),ghost=sceneGhost(source,from,action.id);
   if(vector&&ghost){

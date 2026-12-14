@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {presentationPlan,locatePresentationAction,collisionVector} from "./public/battle-presentation.js";
+import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState} from "./public/battle-presentation.js";
 const card=(id,attack=2,maxDefense=2)=>({type:"follower",card:{cardId:id},attack,maxDefense,damage:0});
 const p=(board=[],life=20,hand=[])=>({board,life,hand});
 const state=(seq,first,second)=>({gameId:"g",seq,yourSeat:0,phase:"playing",battle:{first,second}});
@@ -51,4 +51,29 @@ test("structured opponent moves work when localized description is not recognize
  const logs=[{seq:2,seat:1,moveKind:"AttackLeader",cardId:2,description:"action"}];
  const step=presentationPlan(a,b,null,{logs},cards)[0];
  assert.equal(step.actions[0].kind,"attack");assert.equal(step.actions[0].targetLeader,true);
+});
+
+test("explicit evolution changes visual card before attack in same sequence without guessing stats",()=>{
+ const logs=[{seq:2,seat:1,moveKind:"Evolve",cardId:2,description:"action"},{seq:2,seat:1,moveKind:"Attack",cardId:2,targetCardId:1,description:"action"}];
+ const plan=presentationPlan(a,b,null,{logs},cards);
+ assert.deepEqual(plan[0].actions.map(x=>x.kind),["evolve","attack"]);
+ const visual=evolutionPresentationState(a,plan[0].actions[0]);
+ assert.notEqual(visual,a);assert.equal(visual.battle.second.board[0].isEvolved,true);
+ assert.equal(visual.battle.second.board[0].attack,a.battle.second.board[0].attack);
+ assert.equal(visual.battle.second.board[0].maxDefense,a.battle.second.board[0].maxDefense);
+ assert.equal(visual.battle.second.life,a.battle.second.life);
+ assert.equal(a.battle.second.board[0].isEvolved,undefined);
+ assert.equal(locatePresentationAction(visual,plan[0].actions[1]).sourceIndex,0);
+ assert.equal(plan[0].after,b);
+});
+test("super evolution without frame is visual only; ambiguous copies do not change",()=>{
+ const action={kind:"super_evolve",seat:1,id:"2",sourceZone:"board"};
+ const visual=evolutionPresentationState(a,action);
+ assert.equal(visual.battle.second.board[0].isSuperEvolved,true);
+ const ambiguous=state(1,p([card(1)]),p([card(2),card(2)]));
+ assert.equal(evolutionPresentationState(ambiguous,action),ambiguous);
+});
+test("an actual attack before evolution is not arbitrarily reordered",()=>{
+ const logs=[{seq:2,seat:1,moveKind:"Attack",cardId:2,targetCardId:1},{seq:3,seat:1,moveKind:"Evolve",cardId:2}];
+ assert.deepEqual(presentationPlan(a,c,null,{logs},cards).flatMap(s=>s.actions.map(x=>x.kind)),["attack","evolve"]);
 });

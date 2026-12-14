@@ -16,20 +16,21 @@ const s=(seq,first,second,isYourTurn,legalActions=[])=>({gameId,seq,yourSeat:0,p
 const initial=s(10,own(),enemy([unit(10752110,2,1)]),true,[act,end]);
 const afterAttack=s(11,own(20,2),enemy([],{destroyedFollowers:[{cardId:10752110}]}),true,[end]);
 const afterEnd=s(12,afterAttack.battle.first,afterAttack.battle.second,false);
-const enemyA=unit(10752110,3,2),enemyB=unit(10753110,3,3);
-const final=s(16,own(17,2),enemy([enemyA,enemyB],{destroyedFollowers:[{cardId:10752110}]}),true,[end]);
+const enemyA=unit(10752110,3,2),enemyEvolved={...enemyA,isEvolved:true,attack:5,maxDefense:4},enemyB=unit(10753110,3,3);
+const final=s(16,own(17,2),enemy([enemyEvolved,enemyB],{destroyedFollowers:[{cardId:10752110}]}),true,[end]);
 const frame=(seq,first,second)=>({seq,phase:"playing",turnCount:13,first,second,firstHand:[{cardId:99999999}],secondHand:[{cardId:88888888}]});
 const info={gameId,status:"playing",logs:[
  {seq:11,seat:0,description:"骑士で妖精に攻撃",cardId:10751110,targetCardId:10752110},
  {seq:12,seat:0,description:"先攻がターン終了"},
  {seq:13,seat:1,description:"妖精をプレイ",cardId:10752110},
+ {seq:14,seat:1,moveKind:"Evolve",description:"妖精が進化した",cardId:10752110},
  {seq:14,seat:1,description:"妖精でリーダーに攻撃",cardId:10752110},
  {seq:15,seat:1,description:"第二随从をプレイ",cardId:10753110},
  {seq:16,seat:1,description:"後攻がターン終了"}
 ],replayFrames:[
  frame(13,own(20,2),enemy([enemyA])),
- frame(14,own(17,2),enemy([enemyA])),
- frame(15,own(17,2),enemy([enemyA,enemyB]))
+ frame(14,own(17,2),enemy([enemyEvolved])),
+ frame(15,own(17,2),enemy([enemyEvolved,enemyB]))
 ]};
 let state=initial,actionRequests=[],polls=0;
 let origin;
@@ -91,7 +92,7 @@ try{
   window.sceneTrace=[];
   const el=document.querySelector(".reference-field");
   new MutationObserver(()=>{
-   window.sceneTrace.push({phase:el.dataset.presentationPhase,seq:el.dataset.presentationSeq,enemy:el.querySelectorAll(".row.enemy .tile").length,life:document.querySelector(".own-leader .life")?.textContent});
+   window.sceneTrace.push({phase:el.dataset.presentationPhase,seq:el.dataset.presentationSeq,enemy:el.querySelectorAll(".row.enemy .tile").length,life:document.querySelector(".own-leader .life")?.textContent,evolved:!!el.querySelector(".row.enemy .tile.evo-frame")});
   }).observe(el,{attributes:true,attributeFilter:["data-presentation-phase","data-presentation-seq"]});
  });
  await ownTile.click();
@@ -123,6 +124,9 @@ try{
  const trace=await page.evaluate(()=>window.sceneTrace);
  assert.ok(trace.some(x=>x.seq==="13"&&x.enemy===1&&x.life==="20"),JSON.stringify(trace));
  assert.ok(trace.some(x=>x.seq==="14"&&x.life==="17"),JSON.stringify(trace));
+ const attackAt=trace.findIndex(x=>x.seq==="14"&&x.phase==="attack");
+ assert.ok(attackAt>=0&&trace[attackAt].evolved&&trace[attackAt].life==="20",JSON.stringify(trace));
+ assert.ok(trace.slice(0,attackAt).some(x=>x.seq==="14"&&x.phase==="evolve"),JSON.stringify(trace));
  assert.equal(actionRequests.length,2);assert.ok(polls>=2);
  assert.deepEqual(errors,[]);
  await page.screenshot({path:"qa-artifacts/after-opponent-turn.png"});
