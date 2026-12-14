@@ -631,3 +631,5 @@ test("attack prohibition is not confused with false strings or empty-field Rush"
  assert.equal(readiness("board",{...c,cantAttack:"false"},[],true,[]),"ready-yellow");
  assert.ok(!cardEffects({...c,cantAttack:"0"}).some(x=>x.label==="无法攻击"));
 });
+
+test("experimental resign submits only expected sequence and action type",()=>{assert.deepEqual(payload(39,{actionType:"resign"}),{expectedSeq:39,actionType:"resign"});});

@@ -28,7 +28,7 @@ export function payload(seq, a, choices = []) {
   const { actionType, moveKind, index, cardId, target, targetCardId } = a;
   const base = { expectedSeq: seq, actionType };
   if (actionType === "mulligan") return { ...base, returnIndices: choices };
-  if (actionType === "end_turn") return base;
+  if (actionType === "end_turn" || actionType === "resign") return base;
   return { ...base, moveKind, index, cardId, target, targetCardId, choices };
 }
 

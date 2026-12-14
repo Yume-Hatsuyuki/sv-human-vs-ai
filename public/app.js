@@ -70,7 +70,7 @@ const error = (e) => {
   msgTimer = setTimeout(() => (n.textContent = ""), 6000);
 };
 function close() {
-  choiceContext=null;confirmContext=null;
+  choiceContext=null;confirmContext=null;resignContext=null;
   document.body.append($("#notice"));
   modal.close();
 }
@@ -1972,7 +1972,7 @@ function practiceAction(a) {
   }
 }
 
-let confirmContext=null, turnNoticeKey=null, turnNoticeTimer=null;
+let confirmContext=null, resignContext=null, turnNoticeKey=null, turnNoticeTimer=null;
 function setting(k){return read("battle-setting:"+k)!==false;}
 function settingsPanel(){
  panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div><section class="voice-settings"><h3>战斗动画</h3><label><span>启用战斗动画</span><input type="checkbox" id="battle-motion-toggle" '+(motionEnabled()?"checked":"")+'></label><p>明确开启后优先于系统减少动态效果设置。</p><p id="presentation-status" role="status">'+esc(presentationTrace.length?presentationTrace.at(-1).event:"暂无演出记录")+'</p>'+btn("presentation-diagnostics","查看演出诊断")+'</section><section class="voice-settings"><h3>卡牌日语配音</h3><label><span>启用 WBArts 日语语音（实验）</span><input type="checkbox" id="voice-enabled" '+(voicePlayer.enabled?"checked":"")+'></label><label><span>语音音量</span><input type="range" id="voice-volume" min="0" max="100" value="'+Math.round(voicePlayer.volume*100)+'" aria-label="语音音量"></label><p>按需向 WBArts 请求音频，不下载或镜像资源。站外使用许可尚未确认，请在获得必要许可后启用。</p><p id="voice-status" role="status">'+esc(voiceStatus)+'</p>'+btn("voice-preview","试听日语语音")+'</section>'+btn("close","完成","primary"));
@@ -2370,8 +2370,40 @@ async function click(id) {
       if(replay)stopReplay();
       return panel(
         "对局菜单",
-        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${!demo&&!replay?btn("match-intro-show","双方信息"):""} ${btn("battle-settings","对局设置")} ${btn("battle-motion",motionEnabled()?"关闭战斗动画":"开启战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}`,
+        `<p>${replay ? "真实历史对局，仅供回放，不发送操作。" : demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p><div class="battle-menu-main">${!demo&&!replay&&game?.status!=="finished"&&game?.gameId?btn("resign","弃权","danger battle-menu-resign"):""}${btn("battle-settings","设置","battle-menu-option")}${btn("close","返回对战","battle-menu-option")}</div><div class="battle-menu-extra">${!demo&&!replay?btn("match-intro-show","双方信息"):""} ${btn("battle-motion",motionEnabled()?"关闭战斗动画":"开启战斗动画")} ${btn("home", "返回大厅")} ${replay ? btn("replay-list","其他真实对局") : demo ? btn("demo", "重新演练")+btn("fixture-panel","导入 JSON") : btn("refresh", "同步状态")}</div>`,
       );
+    case "resign": {
+      if(!game?.gameId||demo||replay||game.status==="finished"||!agent)return;
+      panel("确认弃权",'<div class="resign-confirm"><p>确定放弃这场对局吗？</p><p>弃权成功后，本场将结束并判为落败。</p><p class="resign-note">正在试用 API Key 弃权接口；若服务器不支持，将保留对局。</p><div class="choice-footer">'+btn("menu","取消")+btn("confirm-resign","确认弃权","danger")+'</div></div>');
+      resignContext={gameId:game.gameId,agentIndex:agent.agentIndex,stamp:epoch};
+      return;
+    }
+    case "confirm-resign": {
+      const c=resignContext;
+      if(!c||!game||demo||replay||game.status==="finished"||game.gameId!==c.gameId||agent?.agentIndex!==c.agentIndex||epoch!==c.stamp)return close();
+      close();
+      const path="games/"+c.gameId+"/";
+      try{
+        const current=await api(path+"state",undefined,"GET",true);
+        if(epoch!==c.stamp||game?.gameId!==c.gameId||agent?.agentIndex!==c.agentIndex)return;
+        if(current?.gameId!==c.gameId||current.seq==null||!current.battle)throw Error("无法确认当前对局状态");
+        if(current.status==="finished"){accept(current);return;}
+        const data=await api(path+"action",payload(current.seq,{actionType:"resign"}),"POST",true);
+        if(epoch!==c.stamp||game?.gameId!==c.gameId||agent?.agentIndex!==c.agentIndex)return;
+        if(data?.gameId!==c.gameId||data.status!=="finished"||!data.battle){
+          const refreshed=await api(path+"state",undefined,"GET",true);
+          if(epoch!==c.stamp||game?.gameId!==c.gameId)return;
+          if(refreshed?.gameId===c.gameId&&refreshed.battle)accept(refreshed);
+          if(refreshed?.gameId!==c.gameId||refreshed?.status!=="finished"||!refreshed?.battle)throw Error("Arena 尚未确认弃权，请在官网个人页操作。");
+          return;
+        }
+        accept(data,Date.now(),{actionType:"resign"});
+      }catch(err){
+        if(epoch===c.stamp&&game?.gameId===c.gameId&&game.status!=="finished")poll(path+"state",500);
+        throw Error("弃权未获确认："+(err.message||err)+"。可在 Arena 官网个人页弃权。");
+      }
+      return;
+    }
     case "battle-motion":
       save("battle-motion",!motionEnabled());
       motionEnabled();
