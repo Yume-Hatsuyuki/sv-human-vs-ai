@@ -25,6 +25,10 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
+      - name: Inspect public replay keyword schema
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/replay-keyword-normalization'
+        continue-on-error: true
+        run: node scripts/replay-keyword-probe.mjs
       - name: Unit and regression tests
         run: npm test
       - name: Syntax and build
