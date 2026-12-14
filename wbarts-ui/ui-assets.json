@@ -1,0 +1,1798 @@
+{
+  "schema": 1,
+  "scope": "public_web_references_not_a_game_client_asset_dump",
+  "sources": {
+    "gamecard.js": {
+      "url": "https://sva.hypd.asia/static/js/gamecard.js",
+      "sha256": "3386c347c6d77cdc3593cc0129db138ff9b290178c93eab317d261c03d78b595"
+    },
+    "state.txt": {
+      "url": "https://sva.hypd.asia/static/js/state.js",
+      "sha256": "13c72d3a197f7df94f40f5d4fcac23936fe0bcd6ee90fcc09fc3a19defe2793b"
+    },
+    "style.css": {
+      "url": "https://sva.hypd.asia/static/css/style.css",
+      "sha256": "ae64b63c80c7ac2c13d0e5319ee6b82945b32a207093563aed7ce6e81d0b011c"
+    },
+    "foil.js": {
+      "url": "https://sva.hypd.asia/static/js/foil.js",
+      "sha256": "b42a60c124507d63ccdb70e382994a7768d43dd2f91a335f90bd40535ddf302f"
+    },
+    "official.html": {
+      "url": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "sha256": "97921bd3ed59b353f528d7ceffdc2bc2081c5b56165cc723cf406d64abc949ad"
+    },
+    "battle.html": {
+      "url": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "sha256": "7787f7f8a5faff08998d4f83e56924741c6c2c719cedb0a45bd296dcca6ab69a"
+    },
+    "anniv.txt": {
+      "url": "https://anniv.shadowverse-wb.com/en/",
+      "sha256": "06e8fc0f2ebd906af6abdef05fb9da8999d6e14ee30318e25de4a8c2ba29cab7"
+    },
+    "official-css.txt": {
+      "url": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "sha256": "927efbaa7f306e1253435be75d72c45baa1116b9c6796904f37c35fdda967d57"
+    }
+  },
+  "license_references": {
+    "wbarts_terms": "https://sva.hypd.asia/en/terms",
+    "official_content_guidelines": "https://shadowverse-wb.com/en/guideline/",
+    "fan_kit_own_terms": "https://shadowverse-wb.com/en/special/fankit/"
+  },
+  "sample_count": 9,
+  "assets": {
+    "wb.frame.follower.bronze": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_follower_bronze.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "format": "PNG",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 302,
+            "location": "https://sva.hypd.asia/catalog/objects/96/966ac4856c4efab902479f27671417a202f9dc49df953134ee4abf6b251c102a.png",
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "private, max-age=60, must-revalidate",
+            "access-control-allow-origin": "*"
+          },
+          {
+            "status": 200,
+            "content-type": "image/png",
+            "cache-control": "public, max-age=31536000, immutable",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "cross-origin",
+            "etag": "\"12e2709e1f96ec8b1b3b07ddefeeb520\""
+          }
+        ]
+      },
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 1,
+      "rarity_id": 1,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "sample_decoded",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "wb.frame.follower.silver": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_follower_silver.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 1,
+      "rarity_id": 2,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.follower.gold": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_follower_gold.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 1,
+      "rarity_id": 3,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.follower.legend": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_follower_legend.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 1,
+      "rarity_id": 4,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.amulet.bronze": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_amulet_bronze.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 2,
+      "rarity_id": 1,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.amulet.silver": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_amulet_silver.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 2,
+      "rarity_id": 2,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.amulet.gold": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_amulet_gold.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "format": "PNG",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 302,
+            "location": "https://sva.hypd.asia/catalog/objects/72/72de164bcf7f893731b84b45bc210d72ec46eef724c709c7062ccd6eff30b5b3.png",
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "private, max-age=60, must-revalidate",
+            "access-control-allow-origin": "*"
+          },
+          {
+            "status": 200,
+            "content-type": "image/png",
+            "cache-control": "public, max-age=31536000, immutable",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "cross-origin",
+            "etag": "\"b3fda0d1842019c5f58200e5a5a05cf9\""
+          }
+        ]
+      },
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 2,
+      "rarity_id": 3,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "sample_decoded",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "wb.frame.amulet.legend": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_amulet_legend.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 2,
+      "rarity_id": 4,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.spell.bronze": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_spell_bronze.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 3,
+      "rarity_id": 1,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.spell.silver": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_spell_silver.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 3,
+      "rarity_id": 2,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.spell.gold": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_spell_gold.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 3,
+      "rarity_id": 3,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "frontend_url_rule"
+    },
+    "wb.frame.spell.legend": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/frames/frame2d_spell_legend.png",
+      "dimensions": [
+        512,
+        512
+      ],
+      "format": "PNG",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 302,
+            "location": "https://sva.hypd.asia/catalog/objects/70/70a727416e81369a9d50e31edb47df94995cd4188b3b32605228c87515947a8a.png",
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "private, max-age=60, must-revalidate",
+            "access-control-allow-origin": "*"
+          },
+          {
+            "status": 200,
+            "content-type": "image/png",
+            "cache-control": "public, max-age=31536000, immutable",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "cross-origin",
+            "etag": "\"a086e2f501fc7c1af46d4e9e851a5a29\""
+          }
+        ]
+      },
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "card_type_id": 3,
+      "rarity_id": 4,
+      "context": "wbarts_game_card_canvas",
+      "selection_depends_on": [
+        "type",
+        "rarity"
+      ],
+      "evidence": "sample_decoded",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "wb.class.neutral": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_0.png",
+      "dimensions": [
+        130,
+        130
+      ],
+      "format": "PNG",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 302,
+            "location": "https://sva.hypd.asia/catalog/objects/38/383907ff0b1316fc997b8804e7a8ceb036768c457be94f5ed62b5229f920beca.png",
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "private, max-age=60, must-revalidate",
+            "access-control-allow-origin": "*"
+          },
+          {
+            "status": 200,
+            "content-type": "image/png",
+            "cache-control": "public, max-age=31536000, immutable",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "cross-origin",
+            "etag": "\"d1d74068b9e874d785c9081f9e95b3c8\""
+          }
+        ]
+      },
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 0,
+      "evidence": "sample_decoded",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "wb.filter.class.neutral": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_neutral.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 0,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.class.elf": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_1.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 1,
+      "evidence": "frontend_url_rule"
+    },
+    "wb.filter.class.elf": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_elf.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 1,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.class.royal": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_2.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 2,
+      "evidence": "frontend_url_rule"
+    },
+    "wb.filter.class.royal": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_royal.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 2,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.class.witch": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_3.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 3,
+      "evidence": "frontend_url_rule"
+    },
+    "wb.filter.class.witch": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_witch.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 3,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.class.dragon": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_4.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 4,
+      "evidence": "frontend_url_rule"
+    },
+    "wb.filter.class.dragon": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_dragon.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 4,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.class.nightmare": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_5.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 5,
+      "evidence": "frontend_url_rule"
+    },
+    "wb.filter.class.nightmare": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_nightmare.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 5,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.class.bishop": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_6.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 6,
+      "evidence": "frontend_url_rule"
+    },
+    "wb.filter.class.bishop": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_bishop.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 6,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.class.nemesis": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": "https://sva.hypd.asia/data/ui/class_icons/card2d_class_icon_7.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 7,
+      "evidence": "frontend_url_rule"
+    },
+    "wb.filter.class.nemesis": {
+      "kind": "standalone_vector",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/class_nemesis.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "class_id": 7,
+      "context": "wbarts_class_filter",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.0": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost0.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "0",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.1": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost1.webp",
+      "dimensions": [
+        90,
+        90
+      ],
+      "format": "WEBP",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 302,
+            "location": "https://sva.hypd.asia/catalog/objects/cb/cbe9fba9a4f8c06347406d6e9d11b859cdea547355c62cc298a0afbdb96692e9.webp",
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "private, max-age=60, must-revalidate",
+            "access-control-allow-origin": "*"
+          },
+          {
+            "status": 200,
+            "content-type": "image/webp",
+            "cache-control": "public, max-age=31536000, immutable",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "cross-origin",
+            "etag": "\"3d872148b6ea7fa8c9dd6f14b8fbd22b\""
+          }
+        ]
+      },
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "1",
+      "evidence": "sample_decoded",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "wb.filter.cost.2": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost2.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "2",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.3": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost3.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "3",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.4": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost4.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "4",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.5": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost5.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "5",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.6": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost6.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "6",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.7": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost7.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "7",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.8": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost8.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "8",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.9": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost9.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "9",
+      "evidence": "frontend_mapping"
+    },
+    "wb.filter.cost.10": {
+      "kind": "standalone_raster",
+      "source": "https://sva.hypd.asia/static/js/state.js",
+      "url": "https://sva.hypd.asia/data/ui/cost10+.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "context": "wbarts_cost_filter_number_baked_in",
+      "label": "10+",
+      "evidence": "frontend_mapping"
+    },
+    "cyg.class.bishop": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_bishop.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "public_html"
+    },
+    "cyg.class.dragon": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_dragon.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "public_html"
+    },
+    "cyg.class.elf": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_elf.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "public_html"
+    },
+    "cyg.class.nemesis": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_nemesis.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "public_html"
+    },
+    "cyg.class.neutral": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_neutral.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 200,
+            "content-type": "image/svg+xml",
+            "etag": "\"40a207645f24b6ba598df07cf9c585fb\"",
+            "vary": "Origin"
+          }
+        ]
+      },
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "sample_decoded",
+      "view_box": "0 0 270 412",
+      "svg_size_attrs": {
+        "width": "270",
+        "height": "412"
+      }
+    },
+    "cyg.class.nightmare": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_nightmare.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "public_html"
+    },
+    "cyg.class.royal": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_royal.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "public_html"
+    },
+    "cyg.class.witch": {
+      "kind": "standalone_vector",
+      "source": "https://shadowverse-wb.com/en/deck/cardslist/",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/class/class_witch.svg",
+      "dimensions": null,
+      "format": "SVG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "official_card_library",
+      "evidence": "public_html"
+    },
+    "cyg.filter.cost.0": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_0.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-0"
+    },
+    "cyg.filter.cost.1": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_1.png",
+      "dimensions": [
+        90,
+        90
+      ],
+      "format": "PNG",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 200,
+            "content-type": "image/png",
+            "etag": "\"04abae64e1c255088ba12f128161ae95\"",
+            "vary": "Origin"
+          }
+        ]
+      },
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "sample_decoded",
+      "selector": ".cost-1",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "cyg.filter.cost.2": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_2.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-2"
+    },
+    "cyg.filter.cost.3": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_3.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-3"
+    },
+    "cyg.filter.cost.4": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_4.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-4"
+    },
+    "cyg.filter.cost.5": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_5.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-5"
+    },
+    "cyg.filter.cost.6": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_6.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-6"
+    },
+    "cyg.filter.cost.7": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_7.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-7"
+    },
+    "cyg.filter.cost.8": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_8.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-8"
+    },
+    "cyg.filter.cost.9": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_9.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-9"
+    },
+    "cyg.filter.cost.10": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/assets/css/index.D-1aV7ihqureooK_Ep-e.css",
+      "url": "https://shadowverse-wb.com/assets/images/common/common/deck/cost/cost_10plus.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "deck_portal_cost_filter_number_baked_in",
+      "evidence": "public_css",
+      "selector": ".cost-10"
+    },
+    "cyg.reference.sleeve_promo.BsmLmWbQ": {
+      "kind": "composite_reference",
+      "source": "https://anniv.shadowverse-wb.com/en/",
+      "url": "https://anniv.shadowverse-wb.com/_app/immutable/assets/updateinfo6_img.BsmLmWbQ.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "anniversary_sleeve_promotional_preview_not_isolated_cardback"
+    },
+    "cyg.reference.sleeve_promo.mhkVgk0T": {
+      "kind": "composite_reference",
+      "source": "https://anniv.shadowverse-wb.com/en/",
+      "url": "https://anniv.shadowverse-wb.com/_app/immutable/assets/updateinfo6_img.mhkVgk0T.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "anniversary_sleeve_promotional_preview_not_isolated_cardback"
+    },
+    "cyg.ability.1.desktop": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon1.DFwB4DYk1CUEJeBcRnVV.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Activates at specific times",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.1.mobile": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon1.DfFgZX9CH4WnXzls9LHe.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Activates at specific times",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.2.desktop": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon2.CEWMR6kCvfKliOyEf1lX.png",
+      "dimensions": [
+        38,
+        38
+      ],
+      "format": "PNG",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 200,
+            "content-type": "image/png",
+            "etag": "\"f8999af1f747279482d8116b256da4ee\"",
+            "vary": "Origin"
+          }
+        ]
+      },
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Last Words",
+      "context": "official_battle_guide",
+      "evidence": "sample_decoded",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "cyg.ability.2.mobile": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon2.CMqAbWzfhl9dG-Bo9mBh.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Last Words",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.3.desktop": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon3.BsLCK0UeeyuAgHPegzd2.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Bane",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.3.mobile": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon3.DSmj61Hhg5Y6hFB21VZl.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Bane",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.4.desktop": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon4.B_AZDY_QfATTHfPP1kkk.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Drain",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.4.mobile": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon4.BUJR98UJEuxu4-RFKQnZ.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Drain",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.5.desktop": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon5.BvIzsqQZZFUc6yf6h8Op.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Earth Sigil",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.5.mobile": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon5.CUCBvzJIcrj3UGd3kWLf.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Earth Sigil",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.6.desktop": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon6.CVKeFdT9Ez2SLYW1AwWh.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Engage",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.6.mobile": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon6.CeZI-ugz2UnZNXTJJX2R.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Engage",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.7.desktop": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon7.DtOoEDQS1fQydm5MH5B4.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Can attack multiple times per turn",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "cyg.ability.7.mobile": {
+      "kind": "standalone_raster",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/ability_icon7.s5bE-LtKrL3wFRPF4Iru.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Can attack multiple times per turn",
+      "context": "official_battle_guide",
+      "evidence": "public_html"
+    },
+    "wb.css.rarity": {
+      "kind": "css_drawn",
+      "source": "https://sva.hypd.asia/static/css/style.css",
+      "url": null,
+      "dimensions": null,
+      "format": null,
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "selector": ".rarity-dot",
+      "context": "wbarts_site_only"
+    },
+    "wb.css.cost": {
+      "kind": "css_drawn",
+      "source": "https://sva.hypd.asia/static/css/style.css",
+      "url": null,
+      "dimensions": null,
+      "format": null,
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "selector": ".deck-cost-badge",
+      "context": "wbarts_site_only"
+    },
+    "wb.css.attack": {
+      "kind": "css_drawn",
+      "source": "https://sva.hypd.asia/static/css/style.css",
+      "url": null,
+      "dimensions": null,
+      "format": null,
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "selector": ".deck-atk-badge",
+      "context": "wbarts_site_only"
+    },
+    "wb.css.health": {
+      "kind": "css_drawn",
+      "source": "https://sva.hypd.asia/static/css/style.css",
+      "url": null,
+      "dimensions": null,
+      "format": null,
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "selector": ".deck-life-badge",
+      "context": "wbarts_site_only"
+    },
+    "wb.canvas.card": {
+      "kind": "program_generated",
+      "source": "https://sva.hypd.asia/static/js/gamecard.js",
+      "url": null,
+      "dimensions": null,
+      "format": null,
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "canvas_layout": {
+        "GC": {
+          "canvasW": 391,
+          "canvasH": 512,
+          "art": {
+            "dx": 49,
+            "dy": 97,
+            "dw": 295,
+            "dh": 355
+          },
+          "frame": {
+            "dx": 0,
+            "dy": 0,
+            "dw": 391,
+            "dh": 512
+          },
+          "classIcon": {
+            "dx": 183,
+            "dy": 439,
+            "dw": 25,
+            "dh": 25
+          },
+          "name": {
+            "cx": 210,
+            "cy": 74,
+            "size": 30,
+            "maxW": 225
+          },
+          "cost": {
+            "cx": 46,
+            "cy": 64,
+            "size": 75,
+            "maxW": 75
+          },
+          "atk": {
+            "cx": 49,
+            "cy": 445,
+            "size": 75,
+            "maxW": 75
+          },
+          "def": {
+            "cx": 340,
+            "cy": 441,
+            "size": 75,
+            "maxW": 75
+          }
+        },
+        "GC_FULL": {
+          "canvasW": 782,
+          "canvasH": 1024,
+          "art": {
+            "dx": 98,
+            "dy": 194,
+            "dw": 590,
+            "dh": 711
+          },
+          "frame": {
+            "dx": 0,
+            "dy": 0,
+            "dw": 782,
+            "dh": 1024
+          },
+          "classIcon": {
+            "dx": 366,
+            "dy": 878,
+            "dw": 50,
+            "dh": 50
+          },
+          "name": {
+            "cx": 420,
+            "cy": 148,
+            "size": 60,
+            "maxW": 450
+          },
+          "cost": {
+            "cx": 93,
+            "cy": 128,
+            "size": 150,
+            "maxW": 150
+          },
+          "atk": {
+            "cx": 98,
+            "cy": 890,
+            "size": 150,
+            "maxW": 150
+          },
+          "def": {
+            "cx": 680,
+            "cy": 882,
+            "size": 150,
+            "maxW": 150
+          }
+        }
+      },
+      "context": "wbarts_site_only"
+    },
+    "wb.foil.card": {
+      "kind": "program_generated",
+      "source": "https://sva.hypd.asia/static/js/foil.js",
+      "url": null,
+      "dimensions": null,
+      "format": null,
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://sva.hypd.asia/en/terms",
+      "manifest_url": "https://sva.hypd.asia/data/foil/index.json",
+      "context": "card_art_material_index_not_ui_atlas"
+    },
+    "cyg.reference.board.1": {
+      "kind": "composite_reference",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto.BFnLPbM8V5a13Ig7gDQ9.webp",
+      "dimensions": null,
+      "format": "WEBP",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "illustrated_official_guide_not_independent_ui"
+    },
+    "cyg.reference.board.2": {
+      "kind": "composite_reference",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto.Dv8EEkaWSI_AIxZ6G5Hr.jpg",
+      "dimensions": null,
+      "format": "JPG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "illustrated_official_guide_not_independent_ui"
+    },
+    "cyg.reference.board.3": {
+      "kind": "composite_reference",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/sp/en/system/cardbattle/battle/howto.jpg",
+      "dimensions": null,
+      "format": "JPG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "context": "illustrated_official_guide_not_independent_ui"
+    },
+    "cyg.guide.overlay.0": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_0.OnogQKU-y3_qFjni0aFL.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": null,
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.1": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_1.gdxDdmfiUgSDJIgSTFT8.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Leader",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.2": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_2.rqjDZU3Hht5PowEB7AK2.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Evolution Points (EP) / Super-Evolution Points (SEP)",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.3": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_3.BI_Ia-orrNfz-iR0CBss.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Defense",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.4": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_4.Bwg79y8yjOZ-4Y5MnyJW.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "End Turn Button",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.5": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_5.CsiqrjNSAE7ApI0EId-Y.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Play Points",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.6": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_6.HSDBuiG3nxNaDr7K3Y0U.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Bonus Play Point",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.7": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_7.B7r_gMVA2lsD686Vr6pj.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Hand",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.8": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_8.Bp4CQBqUvMfq_eVoWako.png",
+      "dimensions": [
+        1760,
+        990
+      ],
+      "format": "PNG",
+      "alpha_channel": true,
+      "has_transparent_pixels": true,
+      "sprite_rect_px": null,
+      "http_sample": {
+        "origin": "https://sv-hm-vs-ai.yume-hatsuyuki.moe",
+        "hops": [
+          {
+            "status": 200,
+            "content-type": "image/png",
+            "etag": "\"ea3c7fc5a67918c1c6780ff02ad43722\"",
+            "vary": "Origin"
+          }
+        ]
+      },
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Field",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "sample_decoded",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    "cyg.guide.overlay.9": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_9.VwLtFw8TNSHxCRbqiBKQ.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Leader Area",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.10": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_10.BPHS1FbhLVjcYnMoKZSA.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Battle Log",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    },
+    "cyg.guide.overlay.11": {
+      "kind": "guide_overlay",
+      "source": "https://shadowverse-wb.com/en/system/cardbattle/battle/",
+      "url": "https://shadowverse-wb.com/assets/images/howto_11.JjD3wxMnfACpCaOLrrER.png",
+      "dimensions": null,
+      "format": "PNG",
+      "alpha_channel": null,
+      "has_transparent_pixels": null,
+      "sprite_rect_px": null,
+      "http_sample": null,
+      "policy_reference": "https://shadowverse-wb.com/en/guideline/",
+      "official_label": "Menu Button",
+      "context": "official_guide_highlight_layer_not_an_individual_hud_sprite",
+      "evidence": "public_html"
+    }
+  },
+  "unverified_or_not_found": {
+    "hand_frame_by_class": "WBArts selects by type + rarity; no class-specific client frame verified.",
+    "battle_arch_follower": "Guide composite only; no independent source found on checked surfaces.",
+    "battle_amulet": "WBArts reference is a rectangular card frame, not a battle amulet.",
+    "normal_evolved_super_evolved_frames": "No independent state-based frame set found in checked web sources.",
+    "stat_backgrounds": "PP, attack and health shapes are baked into inspected WBArts frames; CSS badges are separate lookalikes, not original game textures.",
+    "countdown_background": "No independent source found.",
+    "sleeves": "No reusable default cardback or full sleeve index verified.",
+    "sprite_atlas": "No battle-UI atlas or crop map found; canvas positions are destination layout, not atlas rectangles."
+  }
+}
