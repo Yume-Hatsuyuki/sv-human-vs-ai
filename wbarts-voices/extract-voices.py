@@ -13,6 +13,11 @@ from urllib.parse import urljoin, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
+try:
+    import requests
+except ImportError:
+    requests = None
+
 ROOT = "https://sva.hypd.asia/"
 CORE = "data/cards_core.json"
 LINK = re.compile(r"^play_(pair|cross|token)_")
@@ -47,6 +52,7 @@ class Reader:
     def __init__(self, interval):
         self.interval, self.last = interval, 0
         self.opener = build_opener(NoRedirect())
+        self.session = requests.Session() if requests else None
 
     def get(self, rel, not_found=False):
         url = urljoin(ROOT, rel)
@@ -55,6 +61,32 @@ class Reader:
                 raise ValueError(f"非允许的公开 JSON 地址：{url}")
             time.sleep(max(0, self.interval - (time.monotonic() - self.last)))
             self.last = time.monotonic()
+            if self.session is not None:
+                try:
+                    with self.session.get(url, allow_redirects=False, stream=True, timeout=(15, 25),
+                                          headers={"Accept": "application/json",
+                                                   "User-Agent": "WBArts-public-voice-metadata/1.0"}) as response:
+                        status = response.status_code
+                        if status in REDIRECTS:
+                            url = urljoin(url, response.headers["Location"])
+                            continue
+                        if status == 404 and not_found and url == urljoin(ROOT, rel):
+                            return {"status": 404, "source": urljoin(ROOT, rel), "resolved": url}
+                        if status in {401, 403, 429, 503}:
+                            raise RuntimeError(f"站点返回 HTTP {status}；停止，不重试。"
+                                               f" Retry-After={response.headers.get('Retry-After')!r}")
+                        response.raise_for_status()
+                        if "json" not in response.headers.get("Content-Type", "").lower():
+                            raise ValueError(f"预期 JSON：{url}")
+                        body = bytearray()
+                        for part in response.iter_content(65536):
+                            body.extend(part)
+                            if len(body) > 8_000_000:
+                                raise ValueError(f"JSON 超出容量上限：{url}")
+                        return {"status": status, "source": urljoin(ROOT, rel), "resolved": url,
+                                "sha256": hashlib.sha256(body).hexdigest(), "data": json.loads(body)}
+                except requests.RequestException as exc:
+                    raise RuntimeError(f"公开元数据请求失败：{exc}") from exc
             request = Request(url, headers={"Accept": "application/json",
                                             "User-Agent": "WBArts-public-voice-metadata/1.0"})
             try:
@@ -89,7 +121,14 @@ def detail_path(card):
 
 def voice_fields(obj):
     # Keep raw data for all voice/date-independent voice actor keys, without flavor prose.
-    return {k: v for k, v in obj.items() if k.startswith(("voice", "audio", "cv")) or k == "engcv"}
+    result = {k: v for k, v in obj.items()
+              if k.startswith(("voice", "audio", "cv")) and k not in ("cv_eng",)}
+    if isinstance(result.get("voice_variants"), dict):
+        result["voice_variants"] = {
+            variant: {"jpn": langs["jpn"]} for variant, langs in result["voice_variants"].items()
+            if isinstance(langs, dict) and "jpn" in langs
+        }
+    return result
 
 
 def grab(cache, output, reader, limit, offline):
@@ -139,8 +178,12 @@ def grab(cache, output, reader, limit, offline):
             missing.append(key)
         plays = 0
         for variant, languages in variants.items():
+            if "jpn" not in languages:
+                continue
             out_variant = item["variants"].setdefault(variant, {})
             for language, slots in languages.items():
+                if language != "jpn":
+                    continue
                 out_lang = out_variant.setdefault(language, {})
                 for slot, meta in slots.items():
                     match = LINK.match(slot)
@@ -169,12 +212,12 @@ def grab(cache, output, reader, limit, offline):
     stats = {"catalog_cards": len(cards), "success_details": len(cards) - len(missing),
              "missing_details": missing, "not_requested": sum(a["status"] is None for a in raw.values()),
              "not_found": sum(a["status"] == 404 for a in raw.values()), "without_audio": no_voice,
-             "cards_with_audio": len(cards)-len(missing)-len(no_voice), "audio_slots": sum(by_lang.values()),
+             "cards_with_audio": sum(any(slot["url"] for languages in x["variants"].values() for slots in languages.values() for slot in slots.values()) for x in normalized.values()), "audio_slots": sum(by_lang.values()),
              "unique_audio_urls": len(seen_urls), "languages": dict(by_lang), "slots": dict(by_slots),
              "special_audio_slots": dict(special_types), "special_unique_urls": len(special_urls),
              "trigger_records": trigger_slots, "link_slot_pairs_without_trigger_record": sorted(unresolved)}
     output.mkdir(parents=True, exist_ok=True)
-    meta = {"schema": 1, "state": "partial" if missing else "complete_for_catalog",
+    meta = {"schema": 1, "audio_language": "jpn", "state": "partial" if missing else "complete_for_catalog",
             "catalog": {k: v for k, v in catalog.items() if k != "data"}, "stats": stats}
     put(output / "voices.raw.json", {**meta, "cards": raw})
     put(output / "voices.json", {**meta, "cards": normalized})

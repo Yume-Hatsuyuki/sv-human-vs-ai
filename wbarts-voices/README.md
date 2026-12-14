@@ -4,7 +4,7 @@
 
 ## 复现
 
-Python 3.9+，仅标准库。
+Python 3.9+。不要求额外依赖；环境已安装 `requests` 时会自动复用 HTTPS 连接以提速。
 
 ```sh
 python extract-voices.py --limit 10 --output sample
@@ -16,8 +16,8 @@ python extract-voices.py --offline --output .
 
 ## 数据
 
-- `voices.raw.json`：WBArts 原始语音项、音频路径、语言、卡面版本、触发和分组字段，保留所有子字段；不复制无关的卡文、风味文本或社区录入的台词。台词从独立的 `/api/voice-lines/{card_id}` 按卡提供，单卡验证表明它返回槽位台词及语言覆盖，不是音频索引。
-- `voices.json`：`cards[card_id].variants[variant][language][slot]`。语言代码与槽名均取原始 JSON 键；`eng`、`jpn` 分别是英语与日语。不用两种语言的集合限制输入，保留未来新增语言。URL 根据 WBArts 站根解析；`source_fields` 保留原词条及相对路径。一个 URL 可对应多个槽位；统计分别计算槽位条目和不同 URL，不合并触发条件。
+- `voices.raw.json`：WBArts 原始语音项、音频路径、语言、卡面版本、触发和分组字段，在保留范围内不改写原始字段；不复制无关的卡文、风味文本或社区录入的台词。台词从独立的 `/api/voice-lines/{card_id}` 按卡提供，单卡验证表明它返回槽位台词及语言覆盖，不是音频索引。
+- `voices.json`：`cards[card_id].variants[variant][language][slot]`。只导出 `jpn` 音频，不纳入英语或其他音频。WBArts 将各语言放在同一个详情响应，因此过滤发生在本地。多语言触发名、原始标签与分组仍保留，它们不代表其他语言音频。URL 根据 WBArts 站根解析；`source_fields` 保留原词条及相对路径。一个 URL 可对应多个槽位；统计分别计算槽位条目和不同 URL，不合并触发条件。
 - `voice_triggers`、`voice_groups` 原样保留。前端用 `play_pair_*`、`play_cross_*`、`play_token_*` 区分联动槽。对每个槽保留其条件和所属分组，分组未合并的原始条目依然存在。源字段可以表达指定同伴在场、己方场上、两位同伴同时在场、排除异画等条件；条件缺失时保持缺失，不推测游戏内部优先级。覆盖率以 WBArts 公开目录为分母，不代表游戏客户端全资产。
 
 ## 跨域及缓存
@@ -28,4 +28,4 @@ python extract-voices.py --offline --output .
 
 首页加载 `data/cards_core.json`。公开的 `data/cards.json` 含相同批次的 982 张卡，但扩充的是卡牌文案而非音频路径。`data/cards_stubs.json` 的 78 个 ID 本次全部已在核心目录内；与前端的按 ID 合并规则一致，不重复计入。对同时有普通详情和官方预览详情的公开样本 `11001110` 比较，普通详情包含音频、联动及触发字段，官方预览详情没有相同的语音覆盖。全量统计以两份成品的 `stats` 为准。在全量获取完成前，不能把样本结果当成覆盖率。
 
-单卡验证：`10461210` 的两种语言都返回普通打出与启动槽。 `11001110` 的详情提供 2 条联动槽触发记录；日语、英语都提供对应音频路径。对这两个样本验证了字段保真和 URL 解析。
+单卡验证：`10461210` 的日语提供普通打出与启动槽。`11001110` 的详情提供 2 条日语联动槽触发记录。对这两个样本验证了字段保真和 URL 解析。
