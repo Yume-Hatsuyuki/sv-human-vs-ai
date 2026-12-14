@@ -1,5 +1,6 @@
 import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents} from "./voices.js";
+import {presentationPlan,locatePresentationAction,collisionVector} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -462,9 +463,9 @@ const verbs = {
   ExtraPp: "额外能量点",
 };
 const idOf = (c) => c.card.cardId;
-function sides() {
-  const { first, second } = game.battle;
-  return +game.yourSeat ? [second, first] : [first, second];
+function sides(state=game) {
+  const { first, second } = state.battle;
+  return +state.yourSeat ? [second, first] : [first, second];
 }
 function valid(zone, i) {
   return zone==="hand"&&game?equivalentHandActions(actions,sides()[0].hand,i):cardActions(actions, zone, i);
@@ -511,6 +512,7 @@ function collectEvolutionNotices(status,ownTurn){
 }
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
+ cancelPresentation(false);
  resetCardVoices();
  cancelHandDrag();clearTurnNotice();turnNoticeKey=null;
  visualPrevious=null;visualArchive=[];lastLifeFeedback=[];opponentLogCache=null;
@@ -805,7 +807,304 @@ function playBattleVisuals(changes,rects,confirmed){
    }else if(e.kind==="keywords")fxPulse(node,"neutral");
  }
 }
-function render(confirmed=null) {
+function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOps=[],interactive=true}) {
+    const tiles=list.map((c,i)=>{
+      const ops=interactive?valid(z,i):[], signal=readiness(z,c,ops,ownTurn,other.board);
+      const battlefieldStatus=battlefieldStatusPlan(c,cards[idOf(c)],z);
+      const presentation=statusPresentation(c,cards[idOf(c)],z,battlefieldStatus.hiddenLabels),v=presentation.stats;
+      const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
+      const statPlan=officialStatPlan(c,cards[idOf(c)],z);
+      const officialStats=officialStatMarkup(statPlan.filter(s=>s.overlay),z+"-"+i);
+      const legacyStats=statPlan.filter(s=>!s.overlay).map(s=>stat(s.kind==="health"?"defense-stat":s.kind+"-stat",s.value,s.tone)).join("");
+      const status=battlefieldStatusMarkup(battlefieldStatus)+officialStats+legacyStats+(c.type==="follower"?"":c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"");
+      const handCost="";
+      const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
+      const draggable=z==="hand"&&ownTurn&&!replay&&!pendingChoice&&dragPlayActions(actions,me.hand,i).length>0;
+      const attackDraggable=z==="board"&&ownTurn&&!replay&&!pendingChoice&&dragAttackTargets(actions,me.board,other.board,i).length>0;
+      const pickTarget=interactive&&pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
+      const classes=[pickTarget?"choice-target":interactive&&pendingChoice?"choice-muted":special.active?"ready-gold":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
+        draggable?"hand-draggable":"",attackDraggable?"attack-draggable":"",z==="hand"&&mull&&selection.has(i)?"selected":"",
+        interactive&&z==="board"&&attackSource===i?"attack-source":"",
+        z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
+      const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
+        (c.isSuperEvolved?'<em>超</em>':c.isEvolved?'<em>进</em>':"");
+      const summary=presentation.rows.map(x=>x.detail).join(" · ");
+      const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+({"守护":" effect-ward","毁灭":" effect-bane","虹吸":" effect-drain"}[x.label]||"")+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
+      const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
+    });
+    if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
+    const start=Math.max(0,Math.floor((5-tiles.length)/2));
+    return '<div class="row '+z+'"><div class="slot-grid">'+Array.from({length:5},(_,i)=>'<div class="board-slot">'+(tiles[i-start]||"")+'</div>').join("")+'</div></div>';
+  }
+
+
+// Authoritative game is updated in accept() before this independent visual
+// queue starts. Only the presentation DOM is delayed, never the network,
+// server sequence, action legality or clock.
+let presentationActive=false,presentationGeneration=0,presentationQueue=[];
+const presentationAnimations=new Set();
+let presentationScene=null,presentationGhosts=new Set();
+const sceneAlive=stamp=>presentationActive&&stamp===presentationGeneration;
+const sceneDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function htmlNode(markup){
+ const t=document.createElement("template");t.innerHTML=markup;return t.content.firstElementChild;
+}
+function reconcileBattleNode(old,next){
+ if(!old||!next)return;
+ if(old.isEqualNode(next))return;
+ if(old.nodeType!==next.nodeType||old.nodeName!==next.nodeName||old.namespaceURI!==next.namespaceURI||
+   (old.nodeType===1&&((old.id||next.id)&&old.id!==next.id||(old.dataset?.id||next.dataset?.id)&&old.dataset?.id!==next.dataset?.id))){
+  old.replaceWith(next.cloneNode(true));return;
+ }
+ if(old.nodeType!==1){old.nodeValue=next.nodeValue;return;}
+ for(const a of [...old.attributes])if(!next.hasAttribute(a.name))old.removeAttribute(a.name);
+ for(const a of next.attributes)if(old.getAttribute(a.name)!==a.value)old.setAttribute(a.name,a.value);
+ // History and live action docks own their children. Their paint functions
+ // update them after a normal render instead of discarding scroll state.
+ if(old.id==="opponent-turn-log"||old.id==="battle-cue-dock")return;
+ const current=[...old.childNodes],desired=[...next.childNodes];
+ for(let i=0;i<desired.length;i++){
+  if(current[i])reconcileBattleNode(current[i],desired[i]);
+  else old.append(desired[i].cloneNode(true));
+ }
+ for(let i=desired.length;i<current.length;i++)current[i].remove();
+}
+function commitBattleMarkup(markup){
+ const desired=htmlNode(markup),current=main.firstElementChild;
+ if(current?.classList.contains("reference-board"))reconcileBattleNode(current,desired);
+ else main.replaceChildren(desired);
+}
+function sceneStatus(phase,seq){
+ const field=main.querySelector(".reference-field");if(!field)return;
+ field.dataset.presentationPhase=phase;field.dataset.presentationSeq=String(seq??"");
+}
+function cancelPresentation(sync=false){
+ const was=presentationActive;
+ presentationGeneration++;presentationActive=false;presentationQueue=[];presentationScene=null;
+ for(const a of presentationAnimations)try{a.cancel();}catch{}
+ presentationAnimations.clear();
+ for(const g of presentationGhosts)g.remove();
+ presentationGhosts.clear();
+ main.querySelectorAll(".presentation-source-hidden").forEach(x=>x.classList.remove("presentation-source-hidden"));
+ main.querySelectorAll(".presentation-locked").forEach(x=>x.classList.remove("presentation-locked"));
+ const field=main.querySelector(".reference-field");if(field){delete field.dataset.presentationPhase;delete field.dataset.presentationSeq;}
+ document.getElementById("presentation-skip")?.remove();
+ if(was){clearActionCues();if(sync){resetCardVoices();if(game)render(null,true);}}
+}
+function sceneAnimate(node,frames,duration,stamp,easing="ease-in-out"){
+ if(!node||!sceneAlive(stamp))return Promise.resolve();
+ const speed=presentationQueue.length>5?.65:1;
+ if(typeof node.animate!=="function")return sceneDelay(duration*speed);
+ try{
+  const a=node.animate(frames,{duration:duration*speed,easing,fill:"forwards"});
+  presentationAnimations.add(a);
+  return Promise.race([a.finished.catch(()=>{}),sceneDelay(duration*speed+120)]).finally(()=>{if(a.playState==="running"||a.playState==="pending")a.cancel();presentationAnimations.delete(a);});
+ }catch{return Promise.resolve();}
+}
+function sceneGhost(node,rect,id,evolved=false){
+ if(!rect)return null;
+ const el=document.createElement("div");el.className="battle-fx-ghost presentation-ghost";
+ const img=node?.querySelector("img")?.cloneNode(true);
+ if(img){img.removeAttribute("loading");el.append(img);}
+ else {
+  const hash=(evolved&&cards[id]?.[6])||cards[id]?.[5];
+  if(hash){const art=document.createElement("img");art.alt="";art.src="https://shadowverse-wb.com/uploads/card_image/chs/card/"+hash+".png";el.append(art);}
+  else {const name=document.createElement("span");name.textContent=cards[id]?.[0]||"卡牌行动";el.append(name);}
+ }
+ Object.assign(el.style,{left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px"});
+ fxLayer().append(el);presentationGhosts.add(el);return el;
+}
+function dropSceneGhost(el){if(el){presentationGhosts.delete(el);el.remove();}}
+const moveTo=(x,y,scale=1)=>"translate("+x+"px,"+y+"px) scale("+scale+")";
+function stageBoard(state,final=false){
+ if(!state?.battle)return;
+ const [me,other]=sides(state);
+ const view={me,other,interactive:false};
+ for(const [zone,p,list] of [["enemy",other,other.board],["board",me,me.board],...(final&&Array.isArray(me.hand)?[["hand",me,me.hand]]:[])]){
+  const old=main.querySelector(".row."+zone);if(!old||!Array.isArray(list))continue;
+  const desired=htmlNode(battleRow(list,zone,view));reconcileBattleNode(old,desired);
+ }
+ for(const [zone,p] of [["board",me],["enemy",other]]){
+  const life=fxLeader(zone);if(life&&p.life!=null)life.textContent=String(p.life);
+  const prefix=zone==="board"?".own-control":".enemy-control";
+  const pp=main.querySelector(prefix+" .pp-value");
+  if(pp&&p.pp!=null&&p.maxPp!=null){pp.firstChild.nodeValue=String(p.pp);const small=pp.querySelector("small");if(small)small.textContent=" / "+p.maxPp;}
+  const beads=main.querySelectorAll(prefix+" .pp-beads>span");
+  if(p.pp!=null&&p.maxPp!=null)beads.forEach((b,i)=>b.className=i<Number(p.pp)?"lit":i<Number(p.maxPp)?"empty":"locked");
+ }
+}
+function matchingSceneCard(state,zone,id){
+ if(id==null)return null;
+ const [me,other]=sides(state),list=zone==="enemy"?other.board:me.board;
+ const positions=(list||[]).flatMap((c,i)=>String(idOf(c))===String(id)?[i]:[]);
+ return positions.length===1?fxNode(zone,positions[0]):null;
+}
+function showSceneAction(action){
+ const label=({play:"使用卡牌",attack:"攻击",evolve:"进化",super_evolve:"超进化",act:"发动能力",summon:"召唤",fuse:"融合",turn:"结束回合"})[action.kind]||"行动";
+ activeBattleCue={id:action.id,label,text:action.label||cards[action.id]?.[0]||label,enemy:Number(action.seat)!==Number(game?.yourSeat)};
+ paintActionCue(true);
+}
+async function commitScene(step,stamp,attackGhost=null){
+ if(!step.after||!sceneAlive(stamp))return;
+ const before=presentationScene||step.before,after=step.after;
+ const changes=battleVisualDiff(battleVisualSnapshot(before),battleVisualSnapshot(after));
+ const old=captureBattleVisuals(changes,null);
+ // Capture survivors before the DOM changes. Only unique card IDs can be
+ // followed through a shift in slot indexes; indistinguishable copies snap.
+ const positions=new Map();
+ for(const [zone,p] of [["board",sides(before)[0]],["enemy",sides(before)[1]]]){
+  const list=p.board||[];
+  for(let i=0;i<list.length;i++){
+   const id=String(idOf(list[i]));if(list.filter(c=>String(idOf(c))===id).length!==1)continue;
+   const node=fxNode(zone,i),r=fxRect(node);if(r)positions.set(zone+":"+id,r);
+  }
+ }
+ stageBoard(after,step.final);presentationScene=after;sceneStatus("settlement",step.seq);
+ const tasks=[];
+ for(const [zone,p] of [["board",sides(after)[0]],["enemy",sides(after)[1]]]){
+  for(let i=0;i<(p.board||[]).length;i++){
+   const id=String(idOf(p.board[i])),prev=positions.get(zone+":"+id),node=fxNode(zone,i),r=fxRect(node);
+   if(prev&&r&&(p.board||[]).filter(c=>String(idOf(c))===id).length===1&&Math.hypot(prev.left-r.left,prev.top-r.top)>2&&!(attackGhost?.zone===zone&&String(attackGhost.id)===id))
+    tasks.push(sceneAnimate(node,[{transform:moveTo(prev.left-r.left,prev.top-r.top)},{transform:"none"}],230,stamp,"ease-out").then(()=>{if(node.isConnected)node.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());}));
+  }
+ }
+ for(const e of changes){
+  const node=fxNode(e.zone,e.index),r=fxRect(node);
+  if(e.kind==="leave"){
+   const saved=old.get(e.zone+":"+e.oldIndex);
+   if(attackGhost?.zone===e.zone&&String(attackGhost.id)===String(e.id))continue;
+   if(saved?.r){
+    const ghost=sceneGhost(null,saved.r,e.id);if(saved.img&&ghost){ghost.replaceChildren(saved.img);}
+    if(ghost)tasks.push(sceneAnimate(ghost,[{opacity:1,transform:"scale(1)"},{opacity:0,transform:"scale(.66)"}],310,stamp,"ease-in").then(()=>dropSceneGhost(ghost)));
+   }
+  }else if(e.kind==="life"){
+   const leader=fxLeader(e.zone);fxImpact(fxRect(leader),e.delta<0?"hit":"heal");fxText(fxRect(leader),fxSigned(e.delta),e.delta<0?"hit":"heal");
+  }else if(e.kind==="stats"){
+   if(e.hp<0)fxImpact(r,"hit");else if(e.atk||e.hp)fxImpact(r,"heal");
+   fxText(r,[e.atk?"攻 "+fxSigned(e.atk):"",e.hp?"命 "+fxSigned(e.hp):""].filter(Boolean).join(" "),e.hp<0?"hit":"heal");
+  }else if(e.kind==="enter"){
+   if(node)tasks.push(sceneAnimate(node,[{opacity:.25,transform:"scale(.86)"},{opacity:1,transform:"none"}],250,stamp,"ease-out").then(()=>{if(node.isConnected)node.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());}));
+  }else if(e.kind==="evolve"){
+   fxImpact(r,e.level===2?"super":"heal");fxText(r,e.level===2?"超进化":"进化",e.level===2?"super":"evolve");
+  }else if(e.kind==="effects"||e.kind==="keywords")fxPulse(node,"neutral");
+ }
+ if(step.final)flyHandCards(changes);
+ await Promise.all(tasks);
+}
+async function animateSceneAction(action,step,stamp,commit){
+ if(!sceneAlive(stamp))return;
+ const before=presentationScene||step.before,loc=locatePresentationAction(before,action);
+ showSceneAction(action);sceneStatus(action.kind,step.seq);
+ if(!loc){await sceneDelay(100);if(commit)await commitScene(step,stamp);return;}
+ const source=loc.sourceIndex==null?null:fxNode(loc.sourceZone,loc.sourceIndex),from=fxRect(source);
+ const target=loc.targetLeader?fxLeader(loc.targetZone):loc.targetIndex==null?null:fxNode(loc.targetZone,loc.targetIndex);
+ const targetRect=fxRect(target);
+ if(action.kind==="attack"&&from&&targetRect){
+  const vector=collisionVector(from,targetRect),ghost=sceneGhost(source,from,action.id);
+  if(vector&&ghost){
+   source.classList.add("presentation-source-hidden");
+   const contact=moveTo(vector.x,vector.y,.92);
+   const distance=Math.hypot(vector.x,vector.y),back=distance>1?moveTo(-vector.x/distance*9,-vector.y/distance*9,1.02):"none";
+   await sceneAnimate(ghost,[{transform:"none"},{transform:back}],90,stamp,"ease-out");
+   await sceneAnimate(ghost,[{transform:back},{transform:contact}],220,stamp,"ease-in");
+   if(!sceneAlive(stamp)){dropSceneGhost(ghost);return;}
+   sceneStatus("collision",step.seq);fxImpact(targetRect,"hit");
+   void sceneAnimate(target,[{transform:"none"},{transform:"scale(.94)"},{transform:"none"}],160,stamp,"ease-out").then(()=>{if(target.isConnected)target.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());});
+   const settle=commit?commitScene(step,stamp,{zone:loc.zone,id:action.id}):Promise.resolve();
+   // The server's post-action state, not local damage arithmetic, decides
+   // whether the attacker returns or vanishes at contact.
+   const dest=commit?matchingSceneCard(step.after,loc.zone,action.id):source;
+   if(dest)dest.classList.add("presentation-source-hidden");
+   const r=fxRect(dest);
+   await sceneAnimate(ghost,r?[{transform:contact},{transform:moveTo(r.left-from.left,r.top-from.top)}]:[{transform:contact,opacity:1},{transform:contact+" scale(.7)",opacity:0}],240,stamp,"ease-out");
+   source.classList.remove("presentation-source-hidden");dest?.classList.remove("presentation-source-hidden");dropSceneGhost(ghost);
+   await settle;return;
+  }
+ }
+ if(action.kind==="play"||action.kind==="summon"){
+  const row=main.querySelector(".row."+loc.zone),field=fxRect(row);
+  const reveal=from||fxRect(loc.zone==="enemy"?main.querySelector(".opponent-cards"):main.querySelector(".row.hand"))||field;
+  if(field&&reveal&&action.id!=null){
+   let dest=null;
+   if(commit&&step.after){
+    const p=action.seat===0?step.after.battle.first:step.after.battle.second,list=p.board||[];
+    const positions=list.flatMap((c,i)=>String(idOf(c))===String(action.id)?[i]:[]);
+    if(positions.length===1){const index=Math.max(0,Math.floor((5-list.length)/2))+positions[0];dest=fxRect(row.querySelectorAll(".board-slot")[index]);}
+   }
+   dest=dest||field;
+   const w=from?.width||Math.min(100,field.height*.66),h=w*687/530;
+   const initial=from||{left:reveal.left+reveal.width/2-w/2,top:reveal.top+reveal.height/2-h/2,width:w,height:h};
+   const ghost=sceneGhost(source,initial,action.id);
+   if(ghost){
+    source?.classList.add("presentation-source-hidden");
+    const x=dest.left+dest.width/2-initial.left-initial.width/2,y=dest.top+dest.height/2-initial.top-initial.height/2;
+    await sceneAnimate(ghost,[{opacity:.65,transform:"scale(.8)"},{opacity:1,transform:moveTo(x*.55,y*.55,1.13),offset:.55},{opacity:1,transform:moveTo(x,y)}],340,stamp,"ease-out");
+    if(sceneAlive(stamp)&&commit)await commitScene(step,stamp);
+    await sceneAnimate(ghost,[{opacity:1,transform:moveTo(x,y)},{opacity:0,transform:moveTo(x,y,.96)}],130,stamp,"ease-out");
+    source?.classList.remove("presentation-source-hidden");dropSceneGhost(ghost);return;
+   }
+  }
+ }
+ if(source){
+  const tone=action.kind==="super_evolve"?"super":action.kind==="evolve"?"heal":"hit";
+  if(action.kind!=="turn")fxImpact(from,tone);
+  await sceneAnimate(source,[{transform:"none",filter:"brightness(1)"},{transform:"scale(1.07)",filter:"brightness(1.3)"},{transform:"none",filter:"brightness(1)"}],270,stamp,"ease-out");
+  if(source.isConnected)source.getAnimations().filter(a=>a.playState==="finished").forEach(a=>a.cancel());
+ }else await sceneDelay(action.kind==="turn"?100:150);
+ if(commit&&sceneAlive(stamp))await commitScene(step,stamp);
+}
+function startPresentation(before,after,confirmed=null,info=null){
+ if(!motionEnabled()||document.hidden||!before?.battle||!after?.battle||before.gameId!==after.gameId||before.seq==null||after.seq==null||Number(after.seq)<=Number(before.seq)||String(before.phase).startsWith("mulligan")||String(after.phase).startsWith("mulligan")||!main.querySelector(".reference-field"))return false;
+ // Fetch public frames/logs once per packet, shared with the existing
+ // spectate reader. Bound the visual wait; late network never blocks play.
+ const needInfo=info==null&&!demo&&!replay&&(!confirmed||Number(after.seq)-Number(before.seq)>1);
+ const request=needInfo?publicReplayApi("games/"+after.gameId+"/spectate").catch(()=>null):Promise.resolve(info||{logs:[]});
+ presentationQueue.push({before,after,confirmed,request});
+ if(presentationActive)return true;
+ presentationActive=true;presentationScene=before;
+ const stamp=++presentationGeneration;
+ cancelHandDrag();clearActionCues();clearLifePopup();
+ main.querySelector(".reference-board")?.classList.add("presentation-locked");
+ const skip=document.createElement("button");skip.id="presentation-skip";skip.dataset.id="presentation-skip";skip.textContent="跳过演出";skip.className="presentation-skip";
+ main.querySelector(".battle-info-current")?.prepend(skip);
+ sceneStatus("queued",after.seq);
+ void (async()=>{
+  try{
+   while(sceneAlive(stamp)&&presentationQueue.length){
+    const item=presentationQueue.shift();
+    const data=await Promise.race([item.request,sceneDelay(380).then(()=>null)]);
+    if(!sceneAlive(stamp))return;
+    const steps=presentationPlan(item.before,item.after,item.confirmed,data,cards);
+    const voices=voicePlayer.enabled?transitionVoiceEvents(item.before,item.after,item.confirmed,data?.logs||[],cards):[];
+    for(const step of steps){
+     if(!sceneAlive(stamp))return;
+     if(!step.actions.length){await commitScene(step,stamp);continue;}
+     for(let i=0;i<step.actions.length;i++){
+      const action=step.actions[i];
+      const vi=voices.findIndex(v=>v.id===String(action.id)&&v.seat===action.seat&&(v.slot===action.kind||action.kind==="play"&&v.slot.startsWith("play")));
+      if(vi>=0)voicePlayer.enqueue(voices.splice(vi,1));
+      await animateSceneAction(action,step,stamp,i===step.actions.length-1&&step.exact);
+      if(!sceneAlive(stamp))return;
+     }
+    }
+    if(voices.length)voicePlayer.enqueue(voices);
+   }
+  }catch(e){console.warn("Battle presentation skipped",e?.message);}
+  finally{
+   if(sceneAlive(stamp)){
+    cancelPresentation(false);
+    if(game)render(null,true);
+   }
+  }
+ })();
+ return true;
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&presentationActive)cancelPresentation(true);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&presentationActive){e.preventDefault();cancelPresentation(true);}});
+
+function render(confirmed=null,settled=false) {
+  if(presentationActive)return;
   cancelHandDrag();
 
   const [me, other] = sides(),
@@ -843,36 +1142,7 @@ function render(confirmed=null) {
   function counters(p,own) {
     return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b>'+(p.banishedCount!=null?'　消失 <b>'+esc(p.banishedCount)+'</b>':"")+'</span><span class="hand-capacity '+(handCapacity(p.handCount).tone?'hand-'+handCapacity(p.handCount).tone:'')+'">手牌 <b>'+esc(p.handCount)+'/9</b>　牌库 <b class="deck-count">'+esc(p.deckCount)+'</b>'+(handCapacity(p.handCount).tone?'<strong class="hand-cap-label">'+(handCapacity(p.handCount).tone==="full"?"手牌已满 · 注意爆牌":"仅剩 1 个空位")+'</strong>':"")+'</span></div>';
   }
-  function row(list, z) {
-    const tiles=list.map((c,i)=>{
-      const ops=valid(z,i), signal=readiness(z,c,ops,ownTurn,other.board);
-      const battlefieldStatus=battlefieldStatusPlan(c,cards[idOf(c)],z);
-      const presentation=statusPresentation(c,cards[idOf(c)],z,battlefieldStatus.hiddenLabels),v=presentation.stats;
-      const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
-      const statPlan=officialStatPlan(c,cards[idOf(c)],z);
-      const officialStats=officialStatMarkup(statPlan.filter(s=>s.overlay),z+"-"+i);
-      const legacyStats=statPlan.filter(s=>!s.overlay).map(s=>stat(s.kind==="health"?"defense-stat":s.kind+"-stat",s.value,s.tone)).join("");
-      const status=battlefieldStatusMarkup(battlefieldStatus)+officialStats+legacyStats+(c.type==="follower"?"":c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"");
-      const handCost="";
-      const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
-      const draggable=z==="hand"&&ownTurn&&!replay&&!pendingChoice&&dragPlayActions(actions,me.hand,i).length>0;
-      const attackDraggable=z==="board"&&ownTurn&&!replay&&!pendingChoice&&dragAttackTargets(actions,me.board,other.board,i).length>0;
-      const pickTarget=pendingChoice?.plan.zone===z&&pendingChoice.plan.targets.some(t=>t.index===i);
-      const classes=[pickTarget?"choice-target":pendingChoice?"choice-muted":special.active?"ready-gold":signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
-        draggable?"hand-draggable":"",attackDraggable?"attack-draggable":"",z==="hand"&&mull&&selection.has(i)?"selected":"",
-        z==="board"&&attackSource===i?"attack-source":"",
-        z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
-      const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
-        (c.isSuperEvolved?'<em>超</em>':c.isEvolved?'<em>进</em>':"");
-      const summary=presentation.rows.map(x=>x.detail).join(" · ");
-      const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+({"守护":" effect-ward","毁灭":" effect-bane","虹吸":" effect-drain"}[x.label]||"")+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
-      const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
-    });
-    if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
-    const start=Math.max(0,Math.floor((5-tiles.length)/2));
-    return '<div class="row '+z+'"><div class="slot-grid">'+Array.from({length:5},(_,i)=>'<div class="board-slot">'+(tiles[i-start]||"")+'</div>').join("")+'</div></div>';
-  }
+  const row=(list,z)=>battleRow(list,z,{me,other,ownTurn,mull,done,attackOps});
   const result = replay&&done&&game.battle.winner==null ? "对局结束" : game.battle.isBothLose ? "双方落败" : game.battle.isDraw ? "平局" : game.battle.winner == game.yourSeat ? "胜利" : "败北";
   const turnText=done?result:mull?"开局重新抽取": "第 "+esc(me.turnCount)+" 回合"+(game.battle.totalTurns!=null?" · 总回合 "+esc(game.battle.totalTurns)+(game.battle.turnLimit!=null?"/"+esc(game.battle.turnLimit):""):"");
   const prompt=replay?(replay.replayFrames[replayIndex].description||"重播"):done?"对局结束":!game.isYourTurn?"等待对手":mull?"选择要换掉的卡":pendingChoice?"选择能力目标":attackSource!=null?"选择攻击目标": "我方行动";
@@ -883,7 +1153,7 @@ function render(confirmed=null) {
   }
   const notices=collectEvolutionNotices(evo,ownTurn&&!replay);
   const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+settlementLifeHtml()+(!demo&&!replay?'<p id="settlement-status" aria-live="polite">'+esc(settlement?.gameId===game.gameId?settlement.label:"正在同步评分与战绩…")+'</p>':"")+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
-  main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
+  const battleMarkup='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<aside class="battle-left-rail"><div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div>'+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
     '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+counters(me,true)+'</aside>'+
@@ -896,6 +1166,7 @@ function render(confirmed=null) {
     (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外能量点 +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+row(me.hand||[],"hand")+
     resultHtml+'</section>';
+  commitBattleMarkup(battleMarkup);
   if(done||replay)clearEvolutionToast();
   if(done)clearTurnNotice();
   else if(!mull){
@@ -906,10 +1177,10 @@ function render(confirmed=null) {
   paintActionCue();paintOpponentTurn();
   paintTurnClock();
   if(fxConfirmed){const cue=confirmedCue(fxConfirmed);if(cue&&!done)queueActionCues([cue]);}
-  if(changes.length||fxConfirmed)playBattleVisuals(changes,rects,fxConfirmed);
+  if(!settled&&(changes.length||fxConfirmed))playBattleVisuals(changes,rects,fxConfirmed);
   // Critical information remains available even when animations are disabled.
   if(done){clearLifePopup();clearActionCues();}
-  else if(lifeEvents.length)showLifePopup(lifeEvents);
+  else if(lifeEvents.length&&!settled)showLifePopup(lifeEvents);
 
 }
 function officialClassHtml(value){
@@ -943,7 +1214,7 @@ function relatedHtml(id){
 }
 function showInspector(zone,index,pin=false) {
   const node=$("#card-inspector"), effects=$("#effect-info");
-  if(!node||!game)return;
+  if(!node||!game||presentationActive)return;
   const [me,other]=sides(), c=(zone==="enemy"?other.board:me[zone])?.[index];
   if(!c)return;
   if(pin)focusCard={zone,index};
@@ -971,7 +1242,7 @@ function showInspector(zone,index,pin=false) {
     (replay?'<small class="effect-note">重播仅展示官方公开字段</small>':"");
 }
 document.addEventListener("pointerover",e=>{
-  if(focusCard||busy||modal.open||handDrag)return;
+  if(presentationActive||focusCard||busy||modal.open||handDrag)return;
   const b=e.target.closest?.('[data-id^="card:"]');
   if(b){const parts=commandParts(b.dataset.id);if(parts){const [,z,i]=parts;showInspector(z,+i);}}
 });
@@ -1219,13 +1490,14 @@ function accept(data, submittedAt=null, confirmed=null) {
     close();
   }
   game = data;
-  if(previous?.gameId!==data.gameId)resetCardVoices();
-  else queueVoiceTransition(previous,data,confirmed);
+  if(previous?.gameId!==data.gameId){cancelPresentation(false);resetCardVoices();}
   prepareTurnClock(data,submittedAt);
-  render(confirmed);
+  const staged=startPresentation(previous,data,confirmed);
+  if(!staged){queueVoiceTransition(previous,data,confirmed);render(confirmed);}
+  else paintTurnClock();
   if(!demo&&!replay){
     if(data.status==="finished")clearMatchIntro();else showMatchIntro(data);
-    void lookupOpponent(data);if(data.status!=="finished")fetchOpponentCues(previous,data,confirmed);
+    void lookupOpponent(data);if(!staged&&data.status!=="finished")fetchOpponentCues(previous,data,confirmed);
     if(!previous||previous.gameId!==data.gameId||!previous.isYourTurn||!data.isYourTurn||data.status==="finished"||!opponentLogCache)refreshOpponentTurn(data);
   }
   if(game.status==="finished")refreshAfterGame(game);
@@ -1364,11 +1636,12 @@ function showReplayFrame(index) {
   const previous=consecutive?game:null;
   if(!consecutive)resetBattleVisuals();
   replayIndex=index;game=replayState(replay,index,replaySeat);
-  if(previous)queueVoiceTransition(previous,game,null,replay.logs||[]);
+  const staged=previous&&startPresentation(previous,game,null,replay);
+  if(previous&&!staged)queueVoiceTransition(previous,game,null,replay.logs||[]);
   opponent=(replaySeat?replay.firstAgentName:replay.secondAgentName);
   selection.clear();attackSource=null;focusCard=null;resultDismissed=false;
   if(index===replay.replayFrames.length-1)stopReplay();
-  render();
+  if(!staged)render();
 }
 function replayControls() {
   return '<div class="replay-controls">'+btn("replay-play",replayPlaying?"暂停":"播放","primary")+'<div class="replay-steps">'+btn("replay-prev","◀ 上一步")+btn("replay-next","下一步 ▶")+'</div><input type="range" id="replay-seek" min="0" max="'+(replay.replayFrames.length-1)+'" value="'+replayIndex+'" aria-label="重播进度"><small>'+ (replayIndex+1)+' / '+replay.replayFrames.length+'</small>'+btn("replay-seat",replaySeat?"后手视角 · 切换":"先手视角 · 切换")+btn("replay-list","其他对局")+'</div>';
@@ -1379,6 +1652,7 @@ function playReplay() {
   replayPlaying=true;render();
   const tick=()=>{
     if(!replayPlaying||!replay)return;
+    if(presentationActive){replayTimer=setTimeout(tick,100);return;}
     showReplayFrame(Math.min(replay.replayFrames.length-1,replayIndex+1));
     if(replayPlaying)replayTimer=setTimeout(tick,900);
   };
@@ -1394,12 +1668,13 @@ function fixturePanel() {
 function showFixtureFrame(index) {
   pendingChoice=null;
   if(!demo||!fixture)return;
+  const sequential=index===fixtureIndex+1,previous=sequential?game:null,confirmed=sequential?fixture[fixtureIndex]?.action:null;
   clearTimeout(timer); epoch++; waiting=false;
-  if(index!==fixtureIndex+1)resetBattleVisuals();
+  if(!sequential)resetBattleVisuals();
   fixtureIndex=index;
   game=JSON.parse(JSON.stringify(fixture[index].state));
   selection.clear(); attackSource=null; focusCard=null; resultDismissed=false;
-  close(); render();
+  close();if(!startPresentation(previous,game,confirmed,{logs:[]}))render();
 }
 document.addEventListener("change",async e=>{
   if(e.target.id!=="fixture-file"||!e.target.files?.length||!demo)return;
@@ -1464,7 +1739,7 @@ function practice() {
   practiceAction({});
 }
 function practiceAction(a) {
-  const voiceBefore=voicePlayer.enabled&&a.actionType?JSON.parse(JSON.stringify(game)):null;
+  const voiceBefore=a.actionType?JSON.parse(JSON.stringify(game)):null;
   if(voiceBefore)voiceBefore.seq=demoLogs.length;
   close();
   const [m, o] = sides(),
@@ -1546,8 +1821,11 @@ function practiceAction(a) {
     if (cards[idOf(x)]?.[3] && cards[idOf(x)][1] <= m.pp + (extraPpStatus(m,true).available?1:0) && m.board.length < 5)
       add("Play", i);
   });
-  if(voiceBefore)queueVoiceTransition(voiceBefore,{...game,seq:demoLogs.length},a,[]);
-  render(a.actionType?a:null);
+  const after={...game,seq:demoLogs.length};
+  if(!startPresentation(voiceBefore,after,a,{logs:[]})){
+    if(voiceBefore)queueVoiceTransition(voiceBefore,after,a,[]);
+    render(a.actionType?a:null);
+  }
 }
 
 let confirmContext=null, turnNoticeKey=null, turnNoticeTimer=null;
@@ -1622,7 +1900,7 @@ document.addEventListener("input",e=>{if(e.target.id==="choices")displayChoiceSe
 // A drop is a request to use an existing legal action, never a new move.
 let handDrag=null, suppressHandClickUntil=0;
 function canDragHand(){
- return !!game&&!replay&&!busy&&!modal.open&&!pendingChoice&&!document.getElementById("match-intro")&&game.isYourTurn&&game.status!=="finished"&&!String(game.phase).startsWith("mulligan");
+ return !!game&&!presentationActive&&!replay&&!busy&&!modal.open&&!pendingChoice&&!document.getElementById("match-intro")&&game.isYourTurn&&game.status!=="finished"&&!String(game.phase).startsWith("mulligan");
 }
 function clearDragVisual(d,returnCard=false){
  d.source.classList.remove("hand-drag-source");
@@ -1715,6 +1993,12 @@ function moveHandDrag(e){
 }
 async function runCommand(id){
  if(busy)return;
+ if(presentationActive){
+   cancelPresentation(true);
+   // A click on an old card index must never become an action on the new card.
+   if(id!=="menu"&&id!=="home")return;
+ }
+ if(id==="presentation-skip")return;
  busy=true;document.body.classList.add("busy");
  try{await click(id);}catch(err){error(err);}finally{busy=false;document.body.classList.remove("busy");}
 }
