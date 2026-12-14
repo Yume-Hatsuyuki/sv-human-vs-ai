@@ -971,6 +971,9 @@ async function commitScene(step,stamp,attackGhost=null){
   }
  }
  stageBoard(after,step.final);presentationScene=after;sceneStatus("settlement",step.seq);
+ // Start inferred entrance lines at the actual board-entry boundary,
+ // not after all entry/shift animations finish.
+ step.onEntry?.();
  const tasks=[];
  for(const [zone,p] of [["board",sides(after)[0]],["enemy",sides(after)[1]]]){
   for(let i=0;i<(p.board||[]).length;i++){
@@ -1051,9 +1054,9 @@ async function animateSceneAction(action,step,stamp,commit){
    if(ghost){
     source?.classList.add("presentation-source-hidden");
     const x=dest.left+dest.width/2-initial.left-initial.width/2,y=dest.top+dest.height/2-initial.top-initial.height/2;
-    await sceneAnimate(ghost,[{opacity:.65,transform:"scale(.8)"},{opacity:1,transform:moveTo(x*.55,y*.55,1.13),offset:.55},{opacity:1,transform:moveTo(x,y)}],480,stamp,"ease-out");
+    await sceneAnimate(ghost,[{opacity:.65,transform:"scale(.8)"},{opacity:1,transform:moveTo(x*.55,y*.55,1.13),offset:.55},{opacity:1,transform:moveTo(x,y)}],action.kind==="summon"?220:480,stamp,"ease-out");
     if(sceneAlive(stamp)&&commit)await commitScene(step,stamp);
-    await sceneAnimate(ghost,[{opacity:1,transform:moveTo(x,y)},{opacity:0,transform:moveTo(x,y,.96)}],130,stamp,"ease-out");
+    await sceneAnimate(ghost,[{opacity:1,transform:moveTo(x,y)},{opacity:0,transform:moveTo(x,y,.96)}],action.kind==="summon"?80:130,stamp,"ease-out");
     source?.classList.remove("presentation-source-hidden");dropSceneGhost(ghost);return;
    }
   }
@@ -1105,6 +1108,7 @@ function startPresentation(before,after,confirmed=null,info=null){
     };
     for(const step of steps){
      if(!sceneAlive(stamp))return;
+     if(step.exact)step.onEntry=()=>{if(sceneAlive(stamp))playEntries(step.seq);};
      if(!step.actions.length){
       // Even when public action logs are absent, observed state transitions
       // remain visible. Do not invent the attacker or intermediate damage.

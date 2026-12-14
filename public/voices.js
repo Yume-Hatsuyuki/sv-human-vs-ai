@@ -133,6 +133,7 @@ export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={},s
   seen.add(key);out.push(ev);
  }
  out.push(...observedEntryVoices(before,after,out,logs,steps));
+ out.sort((a,b)=>a.seq-b.seq);
  for(const d of deaths)if(d)out.push(...d);
  return out;
 }
@@ -166,15 +167,26 @@ export function resolveCardVoice(index,event){
  return null;
 }
 
-// Only one voice plays at a time. No prefetch of audio, no automatic retries,
-// no service-worker changes. A stale queue is dropped rather than lagging play.
+// Start voices on a short presentation timeline rather than waiting for the
+// previous clip to end. Every instance owns its own HTMLAudioElement.
+export const voiceTiming=Object.freeze({spacing:140,maxChannels:8,maxPending:24,maxAge:4000});
 export class CardVoicePlayer{
- constructor({loadIndex,makeAudio=()=>new Audio(),status=()=>{},now=()=>Date.now()}){
-  Object.assign(this,{loadIndex,makeAudio,status,now,enabled:false,volume:.7,index:null,indexRequest:null,queue:[],running:false,generation:0,audio:null,finish:null});
+ constructor({loadIndex,makeAudio=()=>new Audio(),status=()=>{},now=()=>Date.now(),spacing=voiceTiming.spacing,maxChannels=voiceTiming.maxChannels}){
+  Object.assign(this,{loadIndex,makeAudio,status,now,spacing:Math.max(0,spacing),maxChannels:Math.max(1,Math.min(8,maxChannels)),enabled:false,volume:.7,index:null,indexRequest:null,queue:[],running:false,generation:0,active:new Map(),nextStart:0,waitCancel:null});
  }
  setEnabled(value){this.enabled=!!value;if(!this.enabled)this.reset();else this.status("日语语音已开启");}
- setVolume(value){const n=Number(value);if(Number.isFinite(n))this.volume=Math.min(1,Math.max(0,n));if(this.audio)this.audio.volume=this.volume;}
- reset(){this.generation++;this.queue=[];if(this.finish)this.finish();if(this.audio){try{this.audio.pause();this.audio.removeAttribute("src");this.audio.load();}catch{}}this.audio=null;this.running=false;this.finish=null;}
+ mixVolume(){
+  // Conservative gain sharing reduces clipping when multiple clips overlap.
+  const gain=this.volume/Math.sqrt(Math.max(1,this.active.size));
+  for(const audio of this.active.keys())audio.volume=gain;
+ }
+ setVolume(value){const n=Number(value);if(Number.isFinite(n))this.volume=Math.min(1,Math.max(0,n));this.mixVolume();}
+ reset(){
+  this.generation++;this.queue=[];this.nextStart=0;
+  this.waitCancel?.();this.waitCancel=null;this.running=false;
+  for(const finish of [...this.active.values()])finish("cancel");
+  this.active.clear();
+ }
  async getIndex(){
   if(this.index)return this.index;
   if(!this.indexRequest)this.indexRequest=Promise.resolve().then(this.loadIndex).then(x=>{
@@ -186,19 +198,37 @@ export class CardVoicePlayer{
  enqueue(events){
   if(!this.enabled||!Array.isArray(events)||!events.length)return;
   this.queue.push(...events.map(event=>({event,at:this.now()})));
-  if(this.queue.length>12)this.queue=this.queue.slice(-12);
+  if(this.queue.length>voiceTiming.maxPending)this.queue=this.queue.slice(-voiceTiming.maxPending);
   if(!this.running)void this.pump();
+ }
+ wait(ms){
+  return new Promise(resolve=>{
+   const done=()=>{clearTimeout(timer);if(this.waitCancel===done)this.waitCancel=null;resolve();};
+   const timer=setTimeout(done,Math.max(0,ms));
+   this.waitCancel=done;
+  });
  }
  async pump(){
   const stamp=this.generation;this.running=true;
   try{
    const index=await this.getIndex();
    while(this.enabled&&stamp===this.generation&&this.queue.length){
-    const {event,at}=this.queue.shift();if(this.now()-at>9000)continue;
+    const delay=this.nextStart-this.now();
+    if(delay>0)await this.wait(delay);
+    if(!this.enabled||stamp!==this.generation||!this.queue.length)break;
+    const {event,at}=this.queue.shift();if(this.now()-at>voiceTiming.maxAge)continue;
     const voice=resolveCardVoice(index,event);if(!voice)continue;
-    const state=await this.play(voice,stamp);
-    if(state==="blocked"){this.queue=[];this.status("浏览器阻止自动播放，请在对局设置中试听后继续。");break;}
-    if(state==="error")this.status("部分语音暂不可用，已跳过。");
+    // Under heavy bursts, retire the oldest still-playing clip instead of
+    // building a seconds-long backlog. Four entrance voices never hit this cap.
+    while(this.active.size>=this.maxChannels)this.active.values().next().value("cancel");
+    this.nextStart=this.now()+this.spacing;
+    void this.play(voice,stamp).then(state=>{
+     if(stamp!==this.generation)return;
+     if(state==="blocked"){this.queue=[];this.status("浏览器阻止自动播放，请在对局设置中试听后继续。");}
+     else if(state==="error")this.status("部分语音暂不可用，已跳过。");
+    }).catch(()=>{if(stamp===this.generation)this.status("部分语音暂不可用，已跳过。");});
+    // Yield even with a zero test spacing, so rejected play promises settle.
+    if(this.spacing===0)await this.wait(0);
    }
   }catch{if(stamp===this.generation){this.queue=[];this.status("语音索引加载失败，可关闭后重新开启。");this.indexRequest=null;}}
   finally{if(stamp===this.generation){this.running=false;if(this.enabled&&this.queue.length)void this.pump();}}
@@ -206,18 +236,17 @@ export class CardVoicePlayer{
  play(voice,stamp){
   return new Promise(resolve=>{
    if(!this.enabled||stamp!==this.generation)return resolve("cancel");
-   const audio=this.makeAudio();this.audio=audio;
+   const audio=this.makeAudio();
    let done=false,timer;
    const finish=state=>{
     if(done)return;done=true;clearTimeout(timer);
     audio.onended=audio.onerror=null;
+    this.active.delete(audio);
     try{audio.pause();audio.removeAttribute("src");audio.load();}catch{}
-    if(this.audio===audio)this.audio=null;
-    if(this.finish===cancel)this.finish=null;
-    resolve(state);
+    this.mixVolume();resolve(state);
    };
-   const cancel=()=>finish("cancel");this.finish=cancel;
-   audio.crossOrigin="anonymous";audio.preload="none";audio.volume=this.volume;
+   this.active.set(audio,finish);
+   audio.crossOrigin="anonymous";audio.preload="none";this.mixVolume();
    audio.onended=()=>finish("ended");audio.onerror=()=>finish("error");
    timer=setTimeout(()=>finish("error"),12000);
    try{audio.src=voice.url;Promise.resolve(audio.play()).catch(e=>finish(e?.name==="NotAllowedError"?"blocked":"error"));}catch(e){finish(e?.name==="NotAllowedError"?"blocked":"error");}

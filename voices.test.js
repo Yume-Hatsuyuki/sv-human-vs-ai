@@ -49,20 +49,20 @@ test("explicit opponent play and evolution logs, no old events or vague attack p
  const logs=[{seq:1,seat:1,description:"敵人をプレイ",cardId:3},{seq:2,seat:1,description:"敵人を超進化",cardId:3},{seq:2,seat:1,description:"攻击力+1",cardId:3}];
  assert.deepEqual(transitionVoiceEvents(a,state(2,p(),p([card(3,true)])),null,logs,cat).map(e=>e.slot),["super_evolve"]);
 });
-test("no third-party audio until enabled, no duplicate or simultaneous playback",async()=>{
+test("no third-party audio until enabled; queued clips each start once",async()=>{
  const made=[];let loads=0;
- const vp=new CardVoicePlayer({loadIndex:async()=>{loads++;return index;},makeAudio:()=>{const a={pause(){},removeAttribute(){},load(){},play(){made.push(this.src);queueMicrotask(()=>this.onended?.());return Promise.resolve();}};return a;}});
+ const vp=new CardVoicePlayer({spacing:10,loadIndex:async()=>{loads++;return index;},makeAudio:()=>{const a={pause(){},removeAttribute(){},load(){},play(){made.push(this.src);queueMicrotask(()=>this.onended?.());return Promise.resolve();}};return a;}});
  vp.enqueue([{id:1,slot:"attack"}]);assert.equal(loads,0);
  vp.setEnabled(true);vp.enqueue([{id:1,slot:"attack"},{id:1,slot:"play"}]);
- for(let i=0;i<20&&vp.running;i++)await new Promise(r=>setImmediate(r));
+ for(let i=0;i<100&&(vp.running||vp.active.size);i++)await new Promise(r=>setTimeout(r,10));
  assert.deepEqual(made,[baseUrl+"1/attack.mp3",baseUrl+"1/play.mp3"]);assert.equal(loads,1);
  vp.setEnabled(false);vp.enqueue([{id:1,slot:"attack"}]);assert.equal(made.length,2);
 });
 test("blocked autoplay stops queue without retries",async()=>{
  const status=[];let plays=0;
- const vp=new CardVoicePlayer({loadIndex:async()=>index,status:s=>status.push(s),makeAudio:()=>({pause(){},removeAttribute(){},load(){},play(){plays++;return Promise.reject(Object.assign(Error("blocked"),{name:"NotAllowedError"}));}})});
+ const vp=new CardVoicePlayer({spacing:10,loadIndex:async()=>index,status:s=>status.push(s),makeAudio:()=>({pause(){},removeAttribute(){},load(){},play(){plays++;return Promise.reject(Object.assign(Error("blocked"),{name:"NotAllowedError"}));}})});
  vp.setEnabled(true);vp.enqueue([{id:1,slot:"attack"},{id:1,slot:"play"}]);
- for(let i=0;i<20&&vp.running;i++)await new Promise(r=>setImmediate(r));
+ for(let i=0;i<100&&(vp.running||vp.active.size);i++)await new Promise(r=>setTimeout(r,10));
  assert.equal(plays,1);assert.match(status.at(-1),/浏览器阻止/);
 });
 
@@ -112,4 +112,40 @@ test("summon explicitly logged then removed still receives voice; spell play is 
  const after=state(2,p(),p());
  const events=transitionVoiceEvents(before,after,{actionType:"move",moveKind:"Play",index:0},[{seq:2,seat:0,description:"同伴を召喚",cardId:2}],cat);
  assert.deepEqual(events.map(e=>[e.id,e.entry||null]),[["1",null],["2","summon"]]);
+});
+
+test("main and three tokens start before any earlier voice finishes; repeated token URL uses separate channels",async()=>{
+ const clips=[],starts=[],local=structuredClone(index);
+ local.cards[2]={base:{play:["2/play.mp3"]}};
+ const vp=new CardVoicePlayer({spacing:10,loadIndex:async()=>local,makeAudio:()=>{
+  const audio={pause(){this.paused=true;},removeAttribute(){},load(){},play(){starts.push(this.src);return Promise.resolve();}};
+  clips.push(audio);return audio;
+ }});
+ try{
+  const before=state(1,p([],[card(1)]),p()),after=state(2,p([card(1),card(2),card(2),card(2)]),p());
+  vp.setEnabled(true);vp.enqueue(transitionVoiceEvents(before,after,{actionType:"move",moveKind:"Play",index:0},[],cat));
+  for(let i=0;i<100&&starts.length<4;i++)await new Promise(r=>setTimeout(r,10));
+  assert.deepEqual(starts,[baseUrl+"1/play.mp3",baseUrl+"2/play.mp3",baseUrl+"2/play.mp3",baseUrl+"2/play.mp3"]);
+  assert.equal(vp.active.size,4);
+  assert.ok(clips.every(c=>!c.paused));
+  vp.setVolume(.8);assert.ok(clips.every(c=>Math.abs(c.volume-.4)<.001));
+  clips[0].onended();assert.equal(vp.active.size,3);
+  assert.ok(Math.abs(clips[1].volume-.8/Math.sqrt(3))<.001);
+ }finally{vp.reset();}
+ assert.equal(vp.active.size,0);assert.ok(clips.every(c=>c.paused));
+});
+test("voice cap retires oldest channel and reset cancels pending playback",async()=>{
+ const clips=[];
+ const vp=new CardVoicePlayer({spacing:15,maxChannels:2,loadIndex:async()=>index,makeAudio:()=>{
+  const audio={pause(){this.paused=true;},removeAttribute(){},load(){},play(){return Promise.resolve();}};
+  clips.push(audio);return audio;
+ }});
+ try{
+  vp.setEnabled(true);vp.enqueue(Array.from({length:5},()=>({id:1,slot:"play"})));
+  for(let i=0;i<100&&clips.length<3;i++)await new Promise(r=>setTimeout(r,2));
+  assert.equal(clips.length>=3,true);assert.equal(vp.active.size,2);assert.equal(clips[0].paused,true);
+  vp.setEnabled(false);const count=clips.length;
+  await new Promise(r=>setTimeout(r,100));
+  assert.equal(clips.length,count);assert.equal(vp.active.size,0);
+ }finally{vp.reset();}
 });
