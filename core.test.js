@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -72,4 +72,12 @@ test("action readiness is separate from evolution and rejects enemy tiles", () =
   assert.equal(readiness("board",{...c,keywords:4,playedThisTurn:true,attacksThisTurn:1},[],true,[]),"");
   assert.equal(readiness("board",c,[{moveKind:"AttackLeader"}],false),"");
   assert.deepEqual(originalCosts((1<<1)|(1<<8)|(1<<24)),[1,8]);
+});
+
+test("extra PP is automatic and limited to the current stage",()=>{
+  assert.equal(extraPpStatus({isSecond:true,turnCount:3},true).available,true);
+  assert.equal(extraPpStatus({isSecond:true,turnCount:3,extraPpEarlyUsed:true},true).available,false);
+  assert.equal(extraPpStatus({isSecond:true,turnCount:6,extraPpEarlyUsed:true},true).available,true);
+  assert.equal(extraPpStatus({isSecond:true,turnCount:6,extraPpSpentThisTurn:true},true).available,false);
+  assert.equal(extraPpStatus({isSecond:true,turnCount:6},false).available,false);
 });
