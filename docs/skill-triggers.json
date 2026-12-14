@@ -8,7 +8,8 @@
     "baseSkill": 109,
     "skillAny": 111,
     "actOnly": 15,
-    "implemented": 1
+    "implemented": 29,
+    "reviewed": 126
   },
   "cards": {
     "10031210": {
@@ -18,7 +19,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10062120": {
       "slots": {
@@ -27,7 +35,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10113210": {
       "slots": {
@@ -36,8 +51,28 @@
           "act": "10113210/act.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "comboDraw"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end",
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10121130": {
       "slots": {
@@ -46,7 +81,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10122110": {
       "slots": {
@@ -55,7 +97,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10122120": {
       "slots": {
@@ -64,7 +113,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10122130": {
       "slots": {
@@ -73,7 +129,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10123140": {
       "slots": {
@@ -82,7 +145,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10151110": {
       "slots": {
@@ -91,7 +161,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10152210": {
       "slots": {
@@ -100,7 +177,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10153110": {
       "slots": {
@@ -111,8 +195,27 @@
           "skill": "101531102/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "leaderHeal"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10153130": {
       "slots": {
@@ -121,7 +224,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10161140": {
       "slots": {
@@ -130,7 +240,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10161210": {
       "slots": {
@@ -139,7 +256,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10162110": {
       "slots": {
@@ -148,7 +272,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "destruction"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10162210": {
       "slots": {
@@ -157,7 +288,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10162220": {
       "slots": {
@@ -166,7 +304,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10171140": {
       "slots": {
@@ -175,7 +320,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10174120": {
       "slots": {
@@ -187,7 +339,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10222110": {
       "slots": {
@@ -195,8 +354,27 @@
           "skill": "10222110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "superBuff"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10224110": {
       "slots": {
@@ -208,7 +386,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10224120": {
       "slots": {
@@ -217,7 +402,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10252110": {
       "slots": {
@@ -226,7 +418,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "other_evolution"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10254120": {
       "slots": {
@@ -238,7 +437,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10274110": {
       "slots": {
@@ -247,7 +453,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10311120": {
       "slots": {
@@ -256,7 +469,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10314110": {
       "slots": {
@@ -265,7 +485,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "enemy_hp_reduced"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10323110": {
       "slots": {
@@ -274,7 +501,15 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "fusion",
+          "card_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10341110": {
       "slots": {
@@ -283,7 +518,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "surviving_damage"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10342110": {
       "slots": {
@@ -291,8 +533,27 @@
           "skill": "10342110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "friendlyHeal"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10342120": {
       "slots": {
@@ -301,7 +562,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10343110": {
       "slots": {
@@ -310,7 +578,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10344110": {
       "slots": {
@@ -319,7 +594,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "surviving_damage"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10344120": {
       "slots": {
@@ -331,7 +613,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "surviving_damage"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10361120": {
       "slots": {
@@ -340,7 +629,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "stat_increase"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10363210": {
       "slots": {
@@ -349,7 +645,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10402110": {
       "slots": {
@@ -357,8 +660,27 @@
           "skill": "10402110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "friendlyHeal"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10411120": {
       "slots": {
@@ -366,8 +688,27 @@
           "skill": "10411120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "evolve"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10431120": {
       "slots": {
@@ -376,7 +717,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10441120": {
       "slots": {
@@ -384,8 +732,28 @@
           "skill": "10441120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "superBuff"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end",
+          "other_evolution"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10443110": {
       "slots": {
@@ -395,7 +763,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10452110": {
       "slots": {
@@ -403,8 +778,27 @@
           "skill": "10452110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "enemyBoard"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10454110": {
       "slots": {
@@ -415,8 +809,27 @@
           "skill": "104541102/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "enemyBoard"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10461110": {
       "slots": {
@@ -425,7 +838,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10461120": {
       "slots": {
@@ -433,8 +853,27 @@
           "evo_skill": "10461120/evo_skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "evolvedDamage"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10461210": {
       "slots": {
@@ -443,7 +882,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10462210": {
       "slots": {
@@ -452,7 +898,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10463110": {
       "slots": {
@@ -461,7 +914,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10464110": {
       "slots": {
@@ -473,7 +933,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10503210": {
       "slots": {
@@ -482,7 +949,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "card_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10511120": {
       "slots": {
@@ -491,7 +965,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10522120": {
       "slots": {
@@ -500,7 +981,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10523110": {
       "slots": {
@@ -508,8 +996,27 @@
           "skill": "10523110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "summon"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10524110": {
       "slots": {
@@ -518,8 +1025,27 @@
           "evo_skill": "10524110/evo_skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "anyDamage"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10533110": {
       "slots": {
@@ -528,7 +1054,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10541120": {
       "slots": {
@@ -537,7 +1070,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10542120": {
       "slots": {
@@ -546,7 +1086,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10544110": {
       "slots": {
@@ -558,8 +1105,27 @@
           "skill": "105441102/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "justice"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10553110": {
       "slots": {
@@ -568,7 +1134,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "destruction"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10561120": {
       "slots": {
@@ -577,7 +1150,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "draw"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10562120": {
       "slots": {
@@ -586,7 +1166,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "draw"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10562210": {
       "slots": {
@@ -598,7 +1185,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10563110": {
       "slots": {
@@ -607,7 +1201,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "leader_heal"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10563210": {
       "slots": {
@@ -616,7 +1217,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10564110": {
       "slots": {
@@ -624,8 +1232,27 @@
           "evo_skill": "10564110/evo_skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "evolvedDamage"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10571120": {
       "slots": {
@@ -634,7 +1261,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "spell_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10572120": {
       "slots": {
@@ -643,7 +1277,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "spell_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10574110": {
       "slots": {
@@ -654,7 +1295,16 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end",
+          "own_turn_start",
+          "crest"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10574120": {
       "slots": {
@@ -666,7 +1316,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "spell_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10613110": {
       "slots": {
@@ -675,7 +1332,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "other_evolution"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10632110": {
       "slots": {
@@ -684,7 +1348,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10642120": {
       "slots": {
@@ -692,8 +1363,27 @@
           "skill": "10642120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "evolve"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10664120": {
       "slots": {
@@ -702,7 +1392,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10673110": {
       "slots": {
@@ -710,8 +1407,27 @@
           "skill": "10673110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "enemyBoard"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10674110": {
       "slots": {
@@ -720,7 +1436,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10704120": {
       "slots": {
@@ -728,8 +1451,27 @@
           "skill": "10704120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "hand"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10713110": {
       "slots": {
@@ -737,8 +1479,27 @@
           "skill": "10713110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "comboDraw"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10714120": {
       "slots": {
@@ -746,8 +1507,27 @@
           "skill": "10714120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "enemyBoard"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10724110": {
       "slots": {
@@ -759,7 +1539,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10742120": {
       "slots": {
@@ -767,8 +1554,27 @@
           "skill": "10742120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "leaderHeal"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10753110": {
       "slots": {
@@ -777,7 +1583,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10754110": {
       "slots": {
@@ -789,7 +1602,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10754120": {
       "slots": {
@@ -798,7 +1618,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10761210": {
       "slots": {
@@ -807,7 +1634,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10762210": {
       "slots": {
@@ -816,7 +1650,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10763210": {
       "slots": {
@@ -825,7 +1666,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10771110": {
       "slots": {
@@ -834,7 +1682,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10773110": {
       "slots": {
@@ -843,7 +1698,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10774120": {
       "slots": {
@@ -852,7 +1714,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10812110": {
       "slots": {
@@ -861,7 +1730,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "stat_increase"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10814120": {
       "slots": {
@@ -870,7 +1746,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "stat_increase"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10822110": {
       "slots": {
@@ -879,7 +1762,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "spell_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10824120": {
       "slots": {
@@ -891,7 +1781,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10834120": {
       "slots": {
@@ -906,7 +1803,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10842110": {
       "slots": {
@@ -914,8 +1818,27 @@
           "skill": "10842110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "hand"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10852110": {
       "slots": {
@@ -924,7 +1847,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10854120": {
       "slots": {
@@ -948,7 +1878,15 @@
           "timing": "settlement",
           "confidence": "observed_rule"
         }
-      ]
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end",
+          "clash"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10863210": {
       "slots": {
@@ -956,8 +1894,27 @@
           "skill": "10863210/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "hand"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10961110": {
       "slots": {
@@ -966,7 +1923,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "leader_heal"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10962110": {
       "slots": {
@@ -974,8 +1938,27 @@
           "skill": "10962110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "leaderHeal"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10963110": {
       "slots": {
@@ -984,7 +1967,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "leader_heal"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10963210": {
       "slots": {
@@ -996,7 +1986,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10964120": {
       "slots": {
@@ -1005,7 +2002,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "destruction"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "10972120": {
       "slots": {
@@ -1014,7 +2018,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "10974120": {
       "slots": {
@@ -1026,7 +2037,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11003210": {
       "slots": {
@@ -1035,7 +2053,14 @@
         }
       },
       "status": "explicit_act",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "11012120": {
       "slots": {
@@ -1043,8 +2068,27 @@
           "skill": "11012120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "hand"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11021120": {
       "slots": {
@@ -1053,7 +2097,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "spell_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "11031110": {
       "slots": {
@@ -1062,7 +2113,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11032110": {
       "slots": {
@@ -1071,7 +2129,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11032120": {
       "slots": {
@@ -1080,7 +2145,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "follower_entry"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11033110": {
       "slots": {
@@ -1089,7 +2161,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11034110": {
       "slots": {
@@ -1101,7 +2180,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "amulet_act"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11052110": {
       "slots": {
@@ -1110,7 +2196,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "banish"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11053110": {
       "slots": {
@@ -1119,7 +2212,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "banish"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11054110": {
       "slots": {
@@ -1128,7 +2228,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "banish"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11064120": {
       "slots": {
@@ -1137,7 +2244,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "banish"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "11072110": {
       "slots": {
@@ -1149,7 +2263,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "fusion"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "11073110": {
       "slots": {
@@ -1158,7 +2279,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "fusion"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "11074120": {
       "slots": {
@@ -1167,7 +2295,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "fusion"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "90011120": {
       "slots": {
@@ -1175,8 +2310,27 @@
           "skill": "90011120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "evolve"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "90021210": {
       "slots": {
@@ -1185,7 +2339,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "spell_play"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 2
+      }
     },
     "90064210": {
       "slots": {
@@ -1194,7 +2355,14 @@
         }
       },
       "status": "needs_review",
-      "rules": []
+      "rules": [],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "90073110": {
       "slots": {
@@ -1202,8 +2370,28 @@
           "skill": "90073110/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "leaderHeal"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end",
+          "fusion"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "90073120": {
       "slots": {
@@ -1211,8 +2399,27 @@
           "skill": "90073120/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "enemyLife"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     },
     "90073130": {
       "slots": {
@@ -1220,8 +2427,27 @@
           "skill": "90073130/skill.mp3"
         }
       },
-      "status": "needs_review",
-      "rules": []
+      "status": "inferred_runtime",
+      "rules": [
+        {
+          "event": "own_turn_end",
+          "evidence": [
+            "exact_action_boundary",
+            "unique_source_on_board_before_and_after",
+            "enemyBoard"
+          ],
+          "slot": "skill",
+          "timing": "settlement",
+          "confidence": "catalogue_reviewed_net_delta"
+        }
+      ],
+      "review": {
+        "candidateEvents": [
+          "own_turn_end"
+        ],
+        "confidence": "official_text_reviewed_audio_mapping_unconfirmed",
+        "priority": 1
+      }
     }
   }
 }

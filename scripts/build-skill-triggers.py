@@ -18,7 +18,7 @@ PATTERNS = {
     "last_words": r"谢幕曲|謝幕曲|ラストワード",
     "evolution": r"进化时|進化時",
     "super_evolution": r"超进化时|超進化時",
-    "act": r"启动|起动|アクト",
+    "act": r"(?m)^(?:费用\d+)?【启动】|(?m:^[【\[]?アクト)",
     "other_card_enters": r"(?:随从|从者|卡牌|护符).{0,18}(?:登场|进入战场|进入场上|召唤)时|(?:フォロワー|アミュレット).{0,18}場に出たとき",
     "other_card_played": r"(?:使用|打出).{0,18}(?:卡牌|随从|法术|护符)时|(?:カード|フォロワー|スペル).{0,18}プレイしたとき",
     "destruction": r"被破坏时|被破壞時|破坏了.{0,15}时|破壊されたとき",
@@ -28,6 +28,14 @@ PATTERNS = {
     "crest": r"纹章|紋章|クレスト",
     "countdown": r"倒数|倒數|カウントダウン",
     "fusion": r"融合",
+    "stat_increase": r"(?:攻击力|生命值).{0,8}增加时|(?:攻撃力|体力).{0,8}増加したとき",
+    "banish": r"(?:在战场上消失|被消灭)时|消滅したとき",
+    "spell_played": r"(?:自己|对手)使用法术时|スペルをプレイしたとき",
+    "amulet_activated": r"(?:自己|对手)【启动】护符时|アミュレットをアクトしたとき",
+    "other_evolves": r"(?:随从|从者)(?:超)?进化时|フォロワーが(?:超)?進化したとき",
+    "surviving_damage": r"受到伤害且没被破坏时|ダメージを受けて破壊されなかったとき",
+    "leader_healed": r"主战者回复时|リーダーが回復したとき",
+    "enemy_hp_reduced": r"生命值在战场上被减少时|体力が減少したとき",
     "once_per_turn": r"每个回合.{0,10}次|每回合.{0,10}次|ターンに.{0,8}回",
 }
 # Negative lookbehind prevents the evolution matcher from swallowing super-evolution.

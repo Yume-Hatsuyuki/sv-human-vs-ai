@@ -196,3 +196,27 @@ test("Ceres confirmed own end turn with observed heal plays the actual skill ass
  assert.deepEqual(transitionVoiceEvents(before,after,null,[],cat),[]);
  assert.equal(transitionVoiceEvents(before,after,{actionType:"end_turn"},[...logs,{seq:38,seat:1,eventType:"EffectTriggered",sourceCardId:10854120}],cat).filter(e=>e.slot==="skill").length,1);
 });
+
+test("reviewed turn-end rules use observed per-card signals, seat and exact boundary",()=>{
+ const ending={actionType:"end_turn"};
+ const old=state(10,{...p([card(10153110),card(90073120)]),life:10},{...p(),life:18});
+ const fresh=state(11,{...p([card(10153110),card(90073120)]),life:12},{...p(),life:15});
+ assert.deepEqual(transitionVoiceEvents(old,fresh,ending,[],cat).map(e=>e.id),["10153110","90073120"]);
+ assert.deepEqual(transitionVoiceEvents(old,{...fresh,seq:12},ending,[],cat),[]);
+ assert.deepEqual(transitionVoiceEvents(old,fresh,null,[{seq:11,seat:1,actionType:"end_turn"}],cat),[]);
+ const dup=state(10,{...p([card(10153110),card(10153110)]),life:10},p());
+ const dupAfter=state(11,{...p([card(10153110),card(10153110)]),life:12},p());
+ assert.deepEqual(transitionVoiceEvents(dup,dupAfter,ending,[],cat),[]);
+});
+test("evo-only end-turn damage uses the evolved slot and rejects unevolved source",async()=>{
+ const j=JSON.parse(await readFile(new URL("./public/voices.json",import.meta.url),"utf8"));
+ const target={...card(3),maxDefense:5,damage:0};
+ const make=(seq,ev,damage)=>state(seq,p([card(10461120,ev)]),p([{...target,damage}]));
+ const ev=transitionVoiceEvents(make(1,true,0),make(2,true,2),{actionType:"end_turn"},[],cat);
+ assert.equal(ev.length,1);assert.equal(resolveCardVoice(j,ev[0]).slot,"evo_skill");
+ assert.deepEqual(transitionVoiceEvents(make(1,false,0),make(2,false,2),{actionType:"end_turn"},[],cat),[]);
+});
+test("Japanese Act descriptions resolve as activation",()=>{
+ const old=state(1,p(),p([card(3)])),fresh=state(2,p(),p([card(3)]));
+ assert.equal(transitionVoiceEvents(old,fresh,null,[{seq:2,seat:1,cardId:3,description:"敵人をアクト"}],cat)[0]?.slot,"act");
+});

@@ -37,7 +37,7 @@ function logStep(l,cards,index){
  else if(/(?:を|が)進化|进化(?:$|[ （(。！!])|進化した/.test(d))kind="evolve";
  else if(/をプレイ|を使用|(?:エンハンス|アクセラレート|結晶)で(?:使用|プレイ)|使用(?:$|[ （(。！!])/.test(d)||/^(?:play|playenhanced|playasaccelerate|playasamulet)$/i.test(String(l.moveKind??"")))kind="play";
  else if(/に攻撃|を攻撃|で(?:.*)攻撃|攻击(?:主战者|$|[ （(。！!])/.test(d)||/^(?:Attack|AttackLeader)$/i.test(String(l.moveKind??"")))kind="attack";
- else if(/を起動|启动(?:$|[ （(。！!])/.test(d))kind="act";
+ else if(move==="act"||/を(?:起動|アクト)|アクトした|启动(?:$|[ （(。！!])/.test(d))kind="act";
  else if(/を融合|融合(?:$|[ （(。！!])/.test(d))kind="fuse";
  else if(/を召喚|召唤(?:$|[ （(。！!])/.test(d))kind="summon";
  else if(/ターン終了|结束回合|回合结束/.test(d))kind="turn";

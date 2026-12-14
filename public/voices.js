@@ -42,7 +42,7 @@ function logVoiceEvent(l,catalogue,index,before,precise){
  else if(/を召喚|が召喚された|召唤|召喚/.test(d)||String(l.moveKind??"").toLowerCase()==="summon"){slot="play";entry="summon";}
  else if(/をプレイ|を使用|使用(?:$|[ （(。！!])/.test(d))slot="play";
  else if(/に攻撃|を攻撃|攻击(?:主战者|$|[ （(。！!])/.test(d))slot="attack";
- else if(/を起動|启动(?:$|[ （(。！!])/.test(d))slot="act";
+ else if(move==="act"||/を(?:起動|アクト)|アクトした|启动(?:$|[ （(。！!])/.test(d))slot="act";
  else if(/(?:が破壊された|が破壊|を破壊|被破坏|破坏(?:$|[。！!]))/.test(d))slot="destroy";
  else return null;
  const v=visualLog(l,catalogue,index);
@@ -126,7 +126,43 @@ export function voiceSpectateInfo(info){
  return {...info,logs:ordered.map(l=>({...l,seq:Number(l.seq)+1}))};
 }
 // Verified card-specific settlement rules, never a generic heal-to-skill guess.
-const endTurnHealSkills=new Set(["10854120"]);
+// Card-specific catalogue-reviewed rules. Net settlement is evidence, not engine attribution.
+export const endTurnSkillRules=Object.freeze({"10113210":"comboDraw","10153110":"leaderHeal","10222110":"superBuff","10342110":"friendlyHeal","10402110":"friendlyHeal","10411120":"evolve","10441120":"superBuff","10452110":"enemyBoard","10454110":"enemyBoard","10461120":"evolvedDamage","10523110":"summon","10524110":"anyDamage","10544110":"justice","10564110":"evolvedDamage","10642120":"evolve","10673110":"enemyBoard","10704120":"hand","10713110":"comboDraw","10714120":"enemyBoard","10742120":"leaderHeal","10842110":"hand","10854120":"leaderHeal","10863210":"hand","10962110":"leaderHeal","11012120":"hand","90011120":"evolve","90073110":"leaderHeal","90073120":"enemyLife","90073130":"enemyBoard"});
+const num=v=>v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
+const cmp=(a,b,op)=>num(a)!=null&&num(b)!=null&&op(Number(a),Number(b));
+const up=(a,b)=>cmp(a,b,(x,y)=>y>x),down=(a,b)=>cmp(a,b,(x,y)=>y<x);
+const unique=(list,id)=>{const found=(list||[]).filter(c=>String(cardId(c))===String(id));return found.length===1?found[0]:null;};
+const count=(list,id)=>(list||[]).filter(c=>String(cardId(c))===String(id)).length;
+const hp=c=>num(c?.maxDefense)!=null&&num(c?.damage)!=null?Number(c.maxDefense)-Number(c.damage):num(c?.defense);
+const follower=c=>c?.type==="follower";
+const changedBoard=(a,b,predicate)=>Array.isArray(a?.board)&&Array.isArray(b?.board)&&a.board.some(c=>{
+ if(!follower(c))return false;
+ const id=cardId(c),old=unique(a.board,id),fresh=unique(b.board,id);
+ return !!old&&(fresh||count(b.board,id)===0)&&predicate(old,fresh);
+});
+const boardDamage=(a,b)=>changedBoard(a,b,(x,y)=>!y||down(hp(x),hp(y))||down(x.attack,y.attack));
+const boardHeal=(a,b)=>changedBoard(a,b,(x,y)=>!!y&&down(x.damage,y.damage));
+const buff=(a,b,onlySuper=false)=>changedBoard(a,b,(x,y)=>!!y&&(!onlySuper||on(x.isSuperEvolved))&&(up(x.attack,y.attack)||up(x.maxDefense,y.maxDefense)));
+const leaderHeal=(a,b)=>up(a?.life,b?.life);
+const leaderDamage=(a,b)=>down(a?.life,b?.life);
+const handGain=(a,b)=>up(a?.handCount??a?.hand?.length,b?.handCount??b?.hand?.length);
+function matchesEndTurnRule(type,c,next,old,fresh,enemyOld,enemyFresh){
+ switch(type){
+  case "leaderHeal":return leaderHeal(old,fresh);
+  case "friendlyHeal":return leaderHeal(old,fresh)||(String(cardId(c))==="10342110"?down(c.damage,next.damage):boardHeal(old,fresh));
+  case "enemyBoard":return boardDamage(enemyOld,enemyFresh);
+  case "enemyLife":return leaderDamage(enemyOld,enemyFresh);
+  case "anyDamage":return boardDamage(enemyOld,enemyFresh)||(evo(c)&&(boardDamage(old,fresh)||leaderDamage(old,fresh)||leaderDamage(enemyOld,enemyFresh)));
+  case "justice":return evo(c)?leaderDamage(enemyOld,enemyFresh):leaderHeal(old,fresh)||boardDamage(enemyOld,enemyFresh);
+  case "evolvedDamage":return evo(c)&&(boardDamage(old,fresh)||boardDamage(enemyOld,enemyFresh));
+  case "hand":return handGain(old,fresh);
+  case "comboDraw":return num(old.combo)!=null&&num(old.combo)>=3&&handGain(old,fresh);
+  case "evolve":return !evo(c)&&evo(next);
+  case "summon":return count(fresh.board,"90021120")>count(old.board,"90021120");
+  case "superBuff":return (old.board||[]).some(x=>on(x.isSuperEvolved))&&buff(old,fresh,String(cardId(c))==="10441120");
+  default:return false;
+ }
+}
 function observedEndTurnSkills(before,after,confirmed,logs,steps,events){
  const out=[];
  const boundaries=Array.isArray(steps)&&steps.length?steps.filter(s=>s.exact&&s.before&&s.after):[{before,after}];
@@ -140,13 +176,14 @@ function observedEndTurnSkills(before,after,confirmed,logs,steps,events){
   if(acknowledged)seats.add(own);
   if(seats.size!==1)continue;
   const seat=[...seats][0],old=player(a,seat),fresh=player(b,seat);
-  if(old?.life==null||fresh?.life==null||!Number.isFinite(Number(old.life))||!Number.isFinite(Number(fresh.life))||Number(fresh.life)<=Number(old.life))continue;
-  const candidates=(old.board||[]).filter(c=>c.type==="follower"&&endTurnHealSkills.has(String(cardId(c))));
+  if(!old||!fresh)continue;
+  const candidates=(old.board||[]).filter(c=>["follower","amulet"].includes(c.type)&&Object.hasOwn(endTurnSkillRules,String(cardId(c))));
   for(const c of candidates){
-   const id=String(cardId(c));
-   if(!(fresh.board||[]).some(x=>String(cardId(x))===id&&x.type==="follower"))continue;
+   const id=String(cardId(c)),next=unique(fresh.board,id);
+   if(!unique(old.board,id)||!next||next.type!==c.type)continue;
+   if(!matchesEndTurnRule(endTurnSkillRules[id],c,next,old,fresh,player(a,1-seat),player(b,1-seat)))continue;
    if(events.some(e=>e.id===id&&e.seat===seat&&e.seq===to&&e.slot==="skill"))continue;
-   out.push({id,seat,slot:"skill",evolved:evo(c),context:null,seq:to,inferred:true,settlement:true});
+   out.push({id,seat,slot:"skill",evolved:evo(c)||evo(next),context:null,seq:to,inferred:true,settlement:true});
   }
  }
  return out;
