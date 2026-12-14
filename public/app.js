@@ -1,4 +1,5 @@
 import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import {CardVoicePlayer,transitionVoiceEvents} from "./voices.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -32,6 +33,34 @@ let key = read("key") || "",
   actions = [],
   accountRevision=0, accountPending=null, accountStatus="", settlement=null,
   demo = false, historyTab = "logs", historySide = 0, demoLogs = [], attackSource = null, announced = new Set(), resultDismissed = false, focusCard = null, fixture = null, fixtureIndex = 0, replay = null, replayIndex = 0, replaySeat = 1, replayTimer = null, replayPlaying = false, replayList = [];
+
+// Voice playback is an independent, opt-in presentation layer.
+let voiceRequests=Promise.resolve(),voiceGeneration=0,voiceStatus="日语语音未开启";
+const voicePlayer=new CardVoicePlayer({
+ loadIndex:async()=>{
+  const r=await fetch("./voices.json",{credentials:"same-origin",signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw Error("voice index "+r.status);
+  return r.json();
+ },
+ status:message=>{voiceStatus=message;const el=$("#voice-status");if(el)el.textContent=message;}
+});
+voicePlayer.setVolume(read("voice-volume")??.7);
+voicePlayer.setEnabled(read("voice-enabled")===true);
+function resetCardVoices(){voiceGeneration++;voiceRequests=Promise.resolve();voicePlayer.reset();}
+function queueVoiceTransition(before,after,confirmed=null,knownLogs=null){
+ if(!voicePlayer.enabled||!before||!after||before.gameId!==after.gameId||before.seq==null||after.seq==null||Number(after.seq)<=Number(before.seq))return;
+ const generation=voiceGeneration,id=after.gameId,stamp=epoch;
+ // Reuse the same in-flight public spectate response used by action cues and
+ // the history lane; the confirmed single move needs no additional request.
+ const needLogs=knownLogs==null&&!demo&&!replay&&(!confirmed||Number(after.seq)-Number(before.seq)>1);
+ const pending=needLogs?publicReplayApi("games/"+id+"/spectate").then(x=>x.logs).catch(()=>[]):Promise.resolve(knownLogs||[]);
+ voiceRequests=voiceRequests.then(async()=>{
+  const logs=await pending;
+  if(generation!==voiceGeneration||stamp!==epoch||!voicePlayer.enabled||game?.gameId!==id)return;
+  voicePlayer.enqueue(transitionVoiceEvents(before,after,confirmed,logs,cards));
+ }).catch(()=>{});
+}
+
 const error = (e) => {
   const n = $("#notice");
   (modal.open ? modal : document.body).append(n);
@@ -482,6 +511,7 @@ function collectEvolutionNotices(status,ownTurn){
 }
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
+ resetCardVoices();
  cancelHandDrag();clearTurnNotice();turnNoticeKey=null;
  visualPrevious=null;visualArchive=[];lastLifeFeedback=[];opponentLogCache=null;
  clearLifePopup();clearActionCues();
@@ -1189,6 +1219,8 @@ function accept(data, submittedAt=null, confirmed=null) {
     close();
   }
   game = data;
+  if(previous?.gameId!==data.gameId)resetCardVoices();
+  else queueVoiceTransition(previous,data,confirmed);
   prepareTurnClock(data,submittedAt);
   render(confirmed);
   if(!demo&&!replay){
@@ -1328,8 +1360,11 @@ async function openReplay(i) {
 function showReplayFrame(index) {
   pendingChoice=null;
   if(!replay)return;
-  if(index!==replayIndex+1||Number(game?.yourSeat)!==replaySeat)resetBattleVisuals();
+  const consecutive=index===replayIndex+1&&Number(game?.yourSeat)===replaySeat;
+  const previous=consecutive?game:null;
+  if(!consecutive)resetBattleVisuals();
   replayIndex=index;game=replayState(replay,index,replaySeat);
+  if(previous)queueVoiceTransition(previous,game,null,replay.logs||[]);
   opponent=(replaySeat?replay.firstAgentName:replay.secondAgentName);
   selection.clear();attackSource=null;focusCard=null;resultDismissed=false;
   if(index===replay.replayFrames.length-1)stopReplay();
@@ -1429,6 +1464,8 @@ function practice() {
   practiceAction({});
 }
 function practiceAction(a) {
+  const voiceBefore=voicePlayer.enabled&&a.actionType?JSON.parse(JSON.stringify(game)):null;
+  if(voiceBefore)voiceBefore.seq=demoLogs.length;
   close();
   const [m, o] = sides(),
     u = m.board[a.index],
@@ -1509,18 +1546,25 @@ function practiceAction(a) {
     if (cards[idOf(x)]?.[3] && cards[idOf(x)][1] <= m.pp + (extraPpStatus(m,true).available?1:0) && m.board.length < 5)
       add("Play", i);
   });
+  if(voiceBefore)queueVoiceTransition(voiceBefore,{...game,seq:demoLogs.length},a,[]);
   render(a.actionType?a:null);
 }
 
 let confirmContext=null, turnNoticeKey=null, turnNoticeTimer=null;
 function setting(k){return read("battle-setting:"+k)!==false;}
 function settingsPanel(){
- panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div>'+btn("close","完成","primary"));
+ panel("对局设置",'<p>所有提醒默认开启，可独立关闭。设置仅保存在此设备。</p><div class="battle-settings">'+battleSettings.map(([k,label])=>'<label><span>'+esc(label)+'</span><input type="checkbox" data-battle-setting="'+k+'" '+(setting(k)?"checked":"")+'></label>').join("")+'</div><section class="voice-settings"><h3>卡牌日语配音</h3><label><span>启用 WBArts 日语语音（实验）</span><input type="checkbox" id="voice-enabled" '+(voicePlayer.enabled?"checked":"")+'></label><label><span>语音音量</span><input type="range" id="voice-volume" min="0" max="100" value="'+Math.round(voicePlayer.volume*100)+'" aria-label="语音音量"></label><p>按需向 WBArts 请求音频，不下载或镜像资源。站外使用许可尚未确认，请在获得必要许可后启用。</p><p id="voice-status" role="status">'+esc(voiceStatus)+'</p>'+btn("voice-preview","试听日语语音")+'</section>'+btn("close","完成","primary"));
 }
 document.addEventListener("change",e=>{
  const k=e.target.dataset?.battleSetting;
  if(battleSettings.some(([id])=>id===k))save("battle-setting:"+k,e.target.checked);
+ if(e.target.id==="voice-enabled"){
+   save("voice-enabled",e.target.checked);resetCardVoices();voicePlayer.setEnabled(e.target.checked);
+   if(!e.target.checked){voiceStatus="日语语音未开启";const el=$("#voice-status");if(el)el.textContent=voiceStatus;}
+ }
+ if(e.target.id==="voice-volume"){const v=Number(e.target.value)/100;save("voice-volume",v);voicePlayer.setVolume(v);}
 });
+document.addEventListener("input",e=>{if(e.target.id==="voice-volume")voicePlayer.setVolume(Number(e.target.value)/100);});
 function confirmBattle(title,html,action=null){
  panel(title,html+'<div class="choice-footer">'+btn("close","取消")+btn("confirm-battle",action?"确认操作":"结束回合","primary")+'</div>');
  confirmContext={action,gameId:game.gameId,seq:game.seq,state:game};
@@ -1962,6 +2006,9 @@ async function click(id) {
       return cardCachePanel("已清理卡图缓存。");
     }
     case "battle-settings":return settingsPanel();
+    case "voice-preview":
+      if(!voicePlayer.enabled)throw Error("请先启用日语配音");
+      resetCardVoices();voicePlayer.enqueue([{id:"10001110",slot:"play"}]);return;
     case "confirm-battle": {
       const c=confirmContext;
       if(!c||!game||replay||game!==c.state||game.gameId!==c.gameId||String(game.seq)!==String(c.seq)||!game.isYourTurn||game.status==="finished")return close();

@@ -1,0 +1,67 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {confirmedVoiceEvent,transitionVoiceEvents,resolveCardVoice,CardVoicePlayer} from "./public/voices.js";
+const baseUrl="https://sva.hypd.asia/data/audio/jpn/";
+const card=(id,ev=false)=>({card:{cardId:id},type:"follower",isEvolved:ev});
+const p=(board=[],hand=[],destroyedFollowers=[])=>({board,hand,destroyedFollowers});
+const state=(seq,first,second)=>({gameId:"test",seq,yourSeat:0,phase:"playing",battle:{first,second}});
+const cat={1:["测试角色",1,1,1],2:["同伴",1,1,1],3:["敌人",1,1,1]};
+const a=state(1,p([card(1,true)],[card(2)]),p([card(3)]));
+const b=state(2,p([card(1,true)],[]),p([] ,[],[{cardId:3}]));
+const index={schema:1,language:"jpn",baseUrl,cards:{1:{base:{play:["1/play.mp3"],attack:["1/attack.mp3"],evo_attack:["1/evo_attack.mp3"],destroy:["1/destroy.mp3"],play_pair_2:["1/play_pair_2.mp3",{kind:"pair",self:true,partners:["2"],excluded:[],groups:[]}]}}}};
+test("source index covers exactly 982 cards and 5537 Japanese entries",async()=>{
+ const j=JSON.parse(await readFile(new URL("./public/voices.json",import.meta.url),"utf8"));
+ assert.equal(Object.keys(j.cards).length,982);
+ assert.equal(Object.values(j.cards).flatMap(v=>Object.values(v).flatMap(s=>Object.values(s))).length,5537);
+ assert.equal(resolveCardVoice(j,{id:"10001110",slot:"play"}).url,baseUrl+"10001110/play.mp3");
+});
+test("confirmed moves use previous hand and board; no fake activation or fusion",()=>{
+ const ev=confirmedVoiceEvent(a,{actionType:"move",moveKind:"Attack",index:0});
+ assert.equal(ev.id,"1");assert.equal(ev.evolved,true);
+ assert.equal(confirmedVoiceEvent(a,{actionType:"move",moveKind:"PlayEnhanced",index:0}).slot,"play_enhance");
+ assert.equal(confirmedVoiceEvent(a,{actionType:"move",moveKind:"Fuse",index:0}),null);
+});
+test("evolved attack resolves a dedicated clip; missing evolved destroy falls back",()=>{
+ assert.equal(resolveCardVoice(index,{id:1,slot:"attack",evolved:true}).slot,"evo_attack");
+ assert.equal(resolveCardVoice(index,{id:1,slot:"destroy",evolved:true}).slot,"destroy");
+ assert.equal(resolveCardVoice(index,{id:1,slot:"act"}),null);
+ assert.equal(resolveCardVoice(index,{id:1,slot:"play",variant:"skin2"}),null);
+});
+test("link triggers need all known partners, correct side and unambiguous priority",()=>{
+ const ev={id:1,slot:"play",context:{own:["2"],enemy:[]}};
+ assert.equal(resolveCardVoice(index,ev).slot,"play_pair_2");
+ assert.equal(resolveCardVoice(index,{...ev,context:{own:[],enemy:["2"]}}).slot,"play");
+ const copy=structuredClone(index);
+ copy.cards[1].base.play_pair_3=["1/play_pair_3.mp3",{kind:"pair",self:false,partners:["3"],excluded:[],groups:[]}];
+ assert.equal(resolveCardVoice(copy,{...ev,context:{own:["2"],enemy:["3"]}}).slot,"play");
+ copy.cards[1].base.play_pair_2[1].excluded=[{card:"2",style:"22"}];
+ assert.equal(resolveCardVoice(copy,ev).slot,"play");
+});
+test("confirmed move and destruction delta are independent; duplicate log is not played",()=>{
+ const logs=[{seq:2,seat:0,description:"测试角色で敵人に攻撃",cardId:1},{seq:2,seat:1,description:"敵人が破壊された",cardId:3}];
+ const out=transitionVoiceEvents(a,b,{actionType:"move",moveKind:"Attack",index:0},logs,cat);
+ assert.deepEqual(out.map(e=>[e.id,e.slot,e.evolved]),[["1","attack",true],["3","destroy",false]]);
+ assert.deepEqual(transitionVoiceEvents(b,b,null,logs,cat),[]);
+ assert.deepEqual(transitionVoiceEvents(null,b,null,logs,cat),[]);
+});
+test("explicit opponent play and evolution logs, no old events or vague attack power",()=>{
+ const logs=[{seq:1,seat:1,description:"敵人をプレイ",cardId:3},{seq:2,seat:1,description:"敵人を超進化",cardId:3},{seq:2,seat:1,description:"攻击力+1",cardId:3}];
+ assert.deepEqual(transitionVoiceEvents(a,state(2,p(),p([card(3,true)])),null,logs,cat).map(e=>e.slot),["super_evolve"]);
+});
+test("no third-party audio until enabled, no duplicate or simultaneous playback",async()=>{
+ const made=[];let loads=0;
+ const vp=new CardVoicePlayer({loadIndex:async()=>{loads++;return index;},makeAudio:()=>{const a={pause(){},removeAttribute(){},load(){},play(){made.push(this.src);queueMicrotask(()=>this.onended?.());return Promise.resolve();}};return a;}});
+ vp.enqueue([{id:1,slot:"attack"}]);assert.equal(loads,0);
+ vp.setEnabled(true);vp.enqueue([{id:1,slot:"attack"},{id:1,slot:"play"}]);
+ for(let i=0;i<20&&vp.running;i++)await new Promise(r=>setImmediate(r));
+ assert.deepEqual(made,[baseUrl+"1/attack.mp3",baseUrl+"1/play.mp3"]);assert.equal(loads,1);
+ vp.setEnabled(false);vp.enqueue([{id:1,slot:"attack"}]);assert.equal(made.length,2);
+});
+test("blocked autoplay stops queue without retries",async()=>{
+ const status=[];let plays=0;
+ const vp=new CardVoicePlayer({loadIndex:async()=>index,status:s=>status.push(s),makeAudio:()=>({pause(){},removeAttribute(){},load(){},play(){plays++;return Promise.reject(Object.assign(Error("blocked"),{name:"NotAllowedError"}));}})});
+ vp.setEnabled(true);vp.enqueue([{id:1,slot:"attack"},{id:1,slot:"play"}]);
+ for(let i=0;i<20&&vp.running;i++)await new Promise(r=>setImmediate(r));
+ assert.equal(plays,1);assert.match(status.at(-1),/浏览器阻止/);
+});
