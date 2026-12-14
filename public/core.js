@@ -616,7 +616,7 @@ const introClasses={forestcraft:"精灵",forest:"精灵",elf:"精灵",swordcraft
 export function matchupProfile(meta={},seat, fallback={}){
  const str=v=>typeof v==="string"?v.trim():"";
  const rating=meta.rating??fallback.rating;
- const rawClass=str(meta.deckClass)||str(fallback.deckClass);
+ const rawClass=resolveDeckClass(meta,fallback)||str(meta.deckClass)||str(fallback.deckClass);
  return {name:str(meta.name)||str(fallback.name)||"未知代理",ownerName:str(meta.ownerName)||str(fallback.ownerName)||"未取得",
   deckClass:introClasses[rawClass.toLowerCase()]||rawClass||"未取得",
   rating:rating!=null&&rating!==""&&Number.isFinite(Number(rating))?Number(rating):null,
@@ -730,7 +730,7 @@ export function relatedCards(id,card,catalogue){
 }
 export function classIcon(value){
  const key=String(value||"").trim().toLowerCase();
- const groups={elf:["elf","forest","forestcraft","精灵"],royal:["royal","sword","swordcraft","皇家护卫"],witch:["witch","rune","runecraft","巫师"],dragon:["dragon","dragoncraft","龙族"],nightmare:["nightmare","nightmarecraft","夜魔","梦魇"],bishop:["bishop","haven","havencraft","主教"],nemesis:["nemesis","portal","portalcraft","复仇者","超越者"]};
+ const groups={elf:["elf","forest","forestcraft","精灵","精靈","エルフ"],royal:["royal","sword","swordcraft","皇家护卫","皇家護衛","ロイヤル"],witch:["witch","rune","runecraft","巫师","巫師","ウィッチ"],dragon:["dragon","dragoncraft","龙族","龍族","ドラゴン"],nightmare:["nightmare","nightmarecraft","夜魔","梦魇","夢魘","ナイトメア"],bishop:["bishop","haven","havencraft","主教","ビショップ"],nemesis:["nemesis","portal","portalcraft","复仇者","復仇者","超越者","ネメシス"]};
  return Object.keys(groups).find(k=>groups[k].includes(key))||"";
 }
 
@@ -879,4 +879,20 @@ export function turnNoticePlan(state,previousKey){
  const ep=active===1?4:5,sep=active===1?6:7;
  let subtitle=turn<ep?"离进化解禁还有 "+(ep-turn)+" 回合":turn===ep?"进化解禁":turn<sep?"离超进化解禁还有 "+(sep-turn)+" 回合":turn===sep?"超进化解禁":"第 "+turn+" 回合";
  return {key,own,turn,subtitle};
+}
+
+// A registered deck's eight-digit catalogue IDs encode class in digit four.
+// Neutral cards do not identify a class; mixed/unknown decks stay unresolved.
+export function resolveDeckClass(...sources){
+ for(const s of sources){
+   const direct=classIcon(s?.deckClass);if(direct)return direct;
+ }
+ const icons=["","elf","royal","witch","dragon","nightmare","bishop","nemesis"];
+ for(const s of sources){
+   const ids=Array.isArray(s?.deckCardIds)&&s.deckCardIds.length?s.deckCardIds:Array.isArray(s?.deckCards)?s.deckCards.map(c=>c?.cardId):[];
+   if(!ids.length||ids.some(id=>!/^1\d{2}[0-7]\d{4}$/.test(String(id))))continue;
+   const classes=new Set(ids.map(id=>icons[Number(String(id)[3])]).filter(Boolean));
+   if(classes.size===1)return [...classes][0];
+ }
+ return "";
 }

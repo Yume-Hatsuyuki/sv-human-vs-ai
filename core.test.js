@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -519,4 +519,17 @@ test("super evolution target, orb drag, end warnings and turn notice",()=>{
  assert.equal(turnNoticePlan({...state,battle:{...state.battle,second:{turnCount:5}}}).subtitle,"离超进化解禁还有 1 回合");
  assert.equal(turnNoticePlan({...state,battle:{...state.battle,second:{turnCount:6}}}).subtitle,"超进化解禁");
  assert.equal(turnNoticePlan({...state,status:"finished"}),null);
+});
+
+test("class icons survive absent class labels and exact deck fallback",()=>{
+ assert.equal(resolveDeckClass({deckClass:"ロイヤル"}),"royal");
+ assert.equal(resolveDeckClass({deckClass:"皇家護衛"}),"royal");
+ assert.equal(resolveDeckClass({deckCardIds:[10824110,10401120]}),"royal");
+ assert.equal(resolveDeckClass({deckCardIds:[10824110,10831110]}),"");
+ assert.equal(resolveDeckClass({deckCardIds:[10401120]}),"");
+ assert.equal(resolveDeckClass({deckCardIds:[10824110,999]}),"");
+ assert.equal(resolveDeckClass({deckClass:"unknown"},{deckClass:"Witch"}),"witch");
+ assert.equal(resolveDeckClass({deckCards:[{cardId:10824110}]}),"royal");
+ assert.equal(classIcon(matchupProfile({deckCardIds:[10824110]},1).deckClass),"royal");
+ assert.equal(classIcon(matchupProfile({deckClass:"Nightmare"},1).deckClass),"nightmare");
 });

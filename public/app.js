@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -215,12 +215,17 @@ async function sync(index, automatic=false) {
   // The documented private list may omit ownerName in practice. Retrieve
   // public metadata by exact agent UUID, not by mutable display name.
   const target=agent;
-  if(target&&!resolveOwnerName(target)&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(target.id||"")){
+  if(target&&(!resolveOwnerName(target)||!resolveDeckClass(target))&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(target.id||"")){
     try{
       const info=await publicReplayApi("agents/"+target.id+"/games?pageSize=1");
       if(revision===accountRevision&&auth===key&&agent===target){
         const owner=resolveOwnerName(target,info);
-        if(owner){target.ownerName=owner;updateAccountDisplay();}
+        if(owner)target.ownerName=owner;
+        const publicAgent=info?.agent;
+        if(String(publicAgent?.agentId||"").toLowerCase()===String(target.id).toLowerCase()){
+          const cls=resolveDeckClass(target,publicAgent);if(cls)target.deckClass=cls;
+        }
+        updateAccountDisplay();paintMatchIntro();paintLeaderClass(true,resolveDeckClass(target));
       }
     }catch{/* Optional metadata must not break matching or score sync. */}
   }
@@ -769,7 +774,7 @@ function render(confirmed=null) {
       return '<span class="evo-orb '+kind+(state.lit&&!mull?" "+kind+"-live":"")+(drag?" evo-draggable":"")+'" data-evo="'+kind+'" title="'+esc(title)+'"><small>'+kind.toUpperCase()+'</small><b>'+esc(points)+'</b></span>';
     };
     const owner=replay?(replayOwners[p.isSecond?1:0]||""):!demo?(own?resolveOwnerName(agent):opponentOwner):"";
-    const leader='<div class="leader-identity">'+(!demo&&!replay&&classIcon(own?agent?.deckClass:opponentMeta.deckClass)?officialClassHtml(own?agent?.deckClass:opponentMeta.deckClass):"")+'<div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
+    const leader='<div class="leader-identity">'+(!demo&&!replay&&resolveDeckClass(own?agent:opponentMeta)?officialClassHtml(resolveDeckClass(own?agent:opponentMeta)):"")+'<div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
       '<span class="evo-points">'+point("ep",resource.ep,p.ep)+point("sep",resource.sep,p.sep)+'</span>'+crestBar(p)+'</div>';
@@ -1166,6 +1171,13 @@ async function publicReplayApi(path) {
   return response.json();
 }
 // Optional public identity metadata must never block play or replace the board.
+function paintLeaderClass(own,value){
+ const icon=classIcon(value),el=main.querySelector((own?".own-leader":".enemy-leader")+" .leader-identity");
+ if(!el||!icon||demo||replay)return;
+ const old=el.querySelector(".official-class-icon");
+ if(old?.getAttribute("src")?.endsWith("/class_"+icon+".svg"))return;
+ if(old)old.remove();el.insertAdjacentHTML("afterbegin",officialClassHtml(icon));
+}
 function paintLeaderOwner(own,owner){
  const el=main.querySelector((own?".own-leader":".enemy-leader")+" .leader-owner");
  if(el){el.textContent=owner||"公开用户名未取得";el.title=el.textContent;}
@@ -1183,6 +1195,9 @@ async function lookupOpponent(state){
    // Own public history is an exact-ID source, if it includes this game.
    try{
      const info=await publicReplayApi("agents/"+ownId+"/games?pageSize=1");
+     if(live()&&String(info?.agent?.agentId||"").toLowerCase()===String(ownId).toLowerCase()){
+       const cls=resolveDeckClass(agent,info.agent);if(cls){agent.deckClass=cls;paintLeaderClass(true,cls);paintMatchIntro();}
+     }
      target=gameAgentId(info?.games,id,seat,ownId);
    }catch{}
    if(!live())return;
@@ -1195,9 +1210,9 @@ async function lookupOpponent(state){
    if(!live())return;
    const publicAgent=info?.agent;
    if(String(publicAgent?.agentId||"").toLowerCase()!==String(target).toLowerCase())return;
-   opponentMeta={name:publicAgent.name,ownerName:publicOwnerName(target,info),deckClass:publicAgent.deckClass,rating:publicAgent.rating,isProvisional:publicAgent.isProvisional};
+   opponentMeta={name:publicAgent.name,ownerName:publicOwnerName(target,info),deckClass:resolveDeckClass(publicAgent),rating:publicAgent.rating,isProvisional:publicAgent.isProvisional};
    if(opponentMeta.ownerName){opponentOwner=opponentMeta.ownerName;paintLeaderOwner(false,opponentOwner);}
-   paintMatchIntro();
+   paintLeaderClass(false,opponentMeta.deckClass);paintMatchIntro();
  }catch{/* Missing public metadata is not a battle error. */}
 }
 async function lookupReplayOwners(g,data){
