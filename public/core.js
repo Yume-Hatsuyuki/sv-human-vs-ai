@@ -130,3 +130,78 @@ export function replayState(replay,index,seat=1) {
     isYourTurn:false,legalActions:[],battle:{first:player(frame.first,frame.firstHand,false),
       second:player(frame.second,frame.secondHand,true),winner:done?replay.winnerSeat:null,isDraw:false,isBothLose:false}};
 }
+
+
+// Battle DTO keywords are numeric bitsets. Public replay keywords are strings;
+// recognize numeric strings and known names, retaining unknown names verbatim.
+const keywordDefs = [
+ ["守护","守","guard","Ward|Guard|守護"],
+ ["疾驰","驰","swift","Storm|疾馳"],
+ ["突进","突","swift","Rush|突進"],
+ ["必杀","杀","danger","Bane|必殺"],
+ ["吸血","吸","buff","Drain"],
+ ["屏障","盾","guard","Barrier"],
+ ["离场时消失","消","danger","BanishOnLeave|離場時消失|离场消失"],
+ ["灵气","灵","guard","Aura|靈氣"],
+ ["威压","威","guard","Intimidate|Intimidation"],
+ ["潜伏","潜","guard","Ambush|Stealth|潛行|潜行|潛伏"],
+ ["无视守护","穿","swift","IgnoreWard|無視守護"],
+ ["2次攻击","双","swift","DoubleAttack|AttackTwice|攻击两次"],
+ ["3次攻击","三","swift","TripleAttack|AttackThrice|攻击三次"],
+ ["无法攻击","禁","danger","CannotAttack|CantAttack|無法攻擊"],
+ ["受到的伤害上限为3","限3","guard","DamageCap3|受到的傷害上限為3"],
+ ["免疫能力破坏","免毁","guard","DestroyImmune|ImmuneToEffectDestruction|免疫能力破壞"],
+ ["对手能力只能指定自身为目标","嘲","guard","MustTarget|對手能力只能指定自身為目標"],
+];
+const keywordNames = new Map(keywordDefs.flatMap(([label,short,tone,aliases],i)=>
+ [label,...aliases.split("|")].map(s=>[s.toLowerCase().replace(/[\s_-]/g,""),i])));
+function readKeywords(value) {
+ if(value==null||value==="")return {ids:[],unknown:[]};
+ if(typeof value==="number" || /^\d+$/.test(String(value).trim())){
+   const n=Number(value);
+   if(!Number.isSafeInteger(n)||n<0)return {ids:[],unknown:[String(value)]};
+   const ids=keywordDefs.map((_,i)=>i).filter(i=>Math.floor(n/2**i)%2===1);
+   const rest=n-ids.reduce((a,i)=>a+2**i,0);
+   return {ids,unknown:rest?[String(rest)]:[]};
+ }
+ const ids=[],unknown=[];
+ for(const raw of String(value).split(/[,，、|;；]+/)){
+   const label=raw.trim(),key=label.toLowerCase().replace(/[\s_-]/g,"");
+   if(!key||["none","无","無","0"].includes(key))continue;
+   const i=keywordNames.get(key);
+   if(i===undefined)unknown.push(label);else ids.push(i);
+ }
+ return {ids,unknown};
+}
+export function cardEffects(card={},zone="board"){
+ const out=new Map();
+ const add=(label,short,tone,detail=label)=>{if(!out.has(label))out.set(label,{label,short,tone,detail});};
+ const keyword=readKeywords(card.keywords),granted=readKeywords(card.kwMod);
+ for(const i of [...new Set([...keyword.ids,...granted.ids])]){
+   const [label,short,tone]=keywordDefs[i];
+   add(label,short,tone,granted.ids.includes(i)?"后续赋予："+label:label);
+ }
+ for(const s of [...keyword.unknown,...granted.unknown])add("关键词："+s,"?","neutral","接口原始关键词："+s);
+ if(card.isSuperEvolved)add("已超进化","超","evo");
+ else if(card.isEvolved)add("已进化","进","evo");
+ if(card.tempAttack2)add("2次攻击","双","swift","临时二次攻击");
+ if(card.tempStealth)add("潜伏","潜","guard","临时潜伏");
+ if(card.cantAttack)add("无法攻击","禁","danger");
+ if(card.markedForDestroy)add("已标记破坏","毁","danger","已被标记为待破坏");
+ if(card.abilitiesLost)add("能力丧失","失","danger");
+ if(card.lastWordLost)add("谢幕曲丧失","失幕","danger");
+ if(card.grantLastWordSummonSelf)add("谢幕曲：召唤自身","召","buff");
+ if(card.grantLastWordDmgOpp2)add("谢幕曲：对敌方造成2点伤害","伤2","danger");
+ if(card.grantOwnTurnEndBanish)add("己方回合结束时消失","消","danger");
+ if(card.grantOppTurnEndDestroy)add("对手回合结束时破坏","毁","danger");
+ const signed=n=>Number(n)>0?"+"+Number(n):String(Number(n));
+ if(Number(card.tempAtk))add("临时攻击 "+signed(card.tempAtk),"攻"+signed(card.tempAtk),"buff");
+ if(zone==="hand"){
+   if(Number(card.atkMod)||Number(card.defMod))add("身材修正 "+signed(card.atkMod||0)+"/"+signed(card.defMod||0),"强化","buff");
+   if(Number(card.costModifier))add("费用修正 "+signed(card.costModifier),"费"+signed(card.costModifier),"buff");
+   if(Number(card.tempCostDelta))add("临时费用 "+signed(card.tempCostDelta),"费"+signed(card.tempCostDelta),"buff");
+   if(Number(card.boosts))add("增幅 "+Number(card.boosts),"增"+Number(card.boosts),"buff");
+ }
+ if(card.fused)add("已融合","融","buff");
+ return [...out.values()];
+}

@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -329,7 +329,12 @@ function render() {
         z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
       const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
         (c.isSuperEvolved?'<em>超</em>':c.isEvolved?'<em>进</em>':"");
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers,c.isSuperEvolved||c.isEvolved,classes);
+      const effects=cardEffects(c,z).filter(x=>x.tone!=="evo");
+      // Prioritize dangerous/targeting effects; keep the artwork and stat badges clear.
+      const ordered=effects.slice().sort((a,b)=>({danger:0,guard:1,swift:2,buff:3,neutral:4}[a.tone]??5)-({danger:0,guard:1,swift:2,buff:3,neutral:4}[b.tone]??5));
+      const visible=ordered.slice(0,3), summary=ordered.map(x=>x.detail).join(" · ");
+      const badges=visible.length?'<span class="card-effects" title="'+esc(summary)+'">'+visible.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(ordered.length>3?'<span class="effect-icon effect-neutral">+'+(ordered.length-3)+'</span>':"")+'</span>':"";
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(92/Math.max(1,list.length))+'%">'+tiles.join("")+'</div>';
     const start=Math.max(0,Math.floor((5-tiles.length)/2));
@@ -351,7 +356,7 @@ function render() {
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<div class="top-left">'+btn("menu","☰ 菜单","menu")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
-    '<section class="effect-panel"><div class="inspector-heading">效果提示</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
+    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
     '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
@@ -369,14 +374,16 @@ function showInspector(zone,index,pin=false) {
   if(!c)return;
   if(pin)focusCard={zone,index};
   const id=idOf(c), [name,cost,atk,hp,text,,,evo]=cards[id]||[], ops=valid(zone,index);
-  const kw=["守护","疾驰","突进","必杀","吸血","屏障","离场消失","灵气","威压","潜伏","无视守护","攻击两次","攻击三次","无法攻击","最多受伤 3","免疫破坏","优先指定"].filter((_,i)=>c.keywords&(1<<i));
+  const active=cardEffects(c,zone);
   const attack=ops.find(a=>["Attack","AttackLeader"].includes(a.moveKind));
   const buttons=(attack?btn("aim:"+attack.index,"选择攻击目标","primary"):"")+ops.filter(a=>!["Attack","AttackLeader"].includes(a.moveKind)).map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join("");
-  const delta=Number(c.costModifier||0)+Number(c.tempCostDelta||0);
+  const delta=replay&&c.cost!=null&&cost!=null?Number(c.cost)-Number(cost):Number(c.costModifier||0)+Number(c.tempCostDelta||0);
   node.innerHTML='<div class="inspector-name">'+esc(name||ops[0]?.cardName||id)+'</div><div class="inspector-meta">费用 '+esc(cost==null?"—":Math.max(0,Number(cost)+delta))+(c.type==="follower"?'　'+esc(c.attack)+' / '+esc(c.maxDefense-c.damage):atk||hp?'　'+esc(atk)+' / '+esc(hp):"")+'</div>'+
-    '<div class="inspector-keywords">'+esc(kw.join(" · "))+'</div><div class="inspector-text">'+esc(((c.isEvolved||c.isSuperEvolved)&&evo)||text||"暂无卡牌描述")+'</div>'+
+    '<div class="inspector-text">'+esc(((c.isEvolved||c.isSuperEvolved)&&evo)||text||"暂无卡牌描述")+'</div>'+
     (pin?'<div class="inspector-actions">'+buttons+btn("unpin","取消选中","link")+'</div>':"");
-  if(effects)effects.textContent=ops.length?"可用："+[...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"):zone==="enemy"?"对手卡牌":"当前无可用操作";
+  if(effects)effects.innerHTML=(active.length?'<div class="active-effects">'+active.map(x=>'<div class="active-effect"><span class="effect-icon effect-'+x.tone+'">'+esc(x.short)+'</span><span>'+esc(x.detail)+'</span></div>').join("")+'</div>':'<p class="no-effects">未记录其他生效状态</p>')+
+    (ops.length?'<div class="available-ops">可用操作：'+esc([...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"))+'</div>':"")+
+    (replay?'<small class="effect-note">重播仅展示官方公开字段</small>':"");
 }
 document.addEventListener("pointerover",e=>{
   if(focusCard||busy||modal.open)return;
@@ -408,25 +415,7 @@ async function history() {
 }
 function detail(id, c, ops = []) {
   const [name, cost, atk, hp, text, , , evo] = cards[id] || [];
-  const kw = [
-    "守护",
-    "疾驰",
-    "突进",
-    "必杀",
-    "吸血",
-    "屏障",
-    "离场消失",
-    "灵气",
-    "威压",
-    "潜伏",
-    "无视守护",
-    "攻击两次",
-    "攻击三次",
-    "无法攻击",
-    "最多受伤 3",
-    "免疫破坏",
-    "优先指定",
-  ].filter((_, i) => c?.keywords & (1 << i));
+  const kw=cardEffects(c||{}, "board").map(x=>x.detail);
   panel(
     esc(name || ops[0]?.cardName || id),
     `<div class="detail">${tile(id, "close", "", c?.isEvolved || c?.isSuperEvolved)}<div>编号 ${id}　费用 ${cost ?? "—"}　${atk || hp ? atk + " / " + hp : ""}

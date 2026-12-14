@@ -729,3 +729,23 @@ em {
 .replay-steps {display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .replay-controls input {padding:0;margin:0;width:100%;min-width:0}
 .replay-controls small {text-align:center;font-size:clamp(10px,.8vw,14px)}
+
+
+/* Current effects overlay: independent from readiness, evolution and ATK/DEF. */
+.reference-board .row .tile .card-effects {position:absolute;left:5%;right:5%;bottom:23%;z-index:5;display:flex;justify-content:center;gap:2px;pointer-events:none;flex-wrap:nowrap}
+.reference-board .hand .tile .card-effects {bottom:19%}
+.effect-icon {display:inline-flex;justify-content:center;align-items:center;min-width:1.35em;min-height:1.35em;padding:1px 3px;border:1px solid #aebbc3;border-radius:4px;background:#344957;color:#fff;font-weight:700;line-height:1.15;font-size:clamp(10px,.9vw,15px);white-space:nowrap;text-shadow:0 1px 2px #000;box-shadow:0 1px 3px #0009}
+.effect-danger {background:#843c45;border-color:#e29c9c;color:#ffe4e0}
+.effect-guard {background:#31566b;border-color:#a1c7e1;color:#e5f5ff}
+.effect-swift {background:#806326;border-color:#f5d488;color:#fff1c5}
+.effect-buff {background:#386b54;border-color:#a6dbad;color:#e8ffe6}
+.effect-evo {background:#624982;border-color:#d8b5ec;color:#f5e7ff}
+.effect-neutral {background:#45525d}
+.reference-board .effect-panel #effect-info {flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.active-effects {display:grid;gap:4px}
+.active-effect {display:flex;align-items:center;gap:6px;padding:3px 5px;border:1px solid #55717f;border-radius:4px;background:#243947;line-height:1.25;overflow-wrap:anywhere}
+.active-effect>.effect-icon {flex:none}
+.active-effect>span:last-child {min-width:0}
+.available-ops {margin-top:6px;padding-top:5px;border-top:1px solid #526670;color:#a3e6d8}
+.no-effects,.effect-note {color:#aabac3;font-size:.9em}
+.effect-note {display:block;margin-top:6px}
