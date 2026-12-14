@@ -684,11 +684,7 @@ function paintOpponentTurn(){
  const heading=$("#opponent-turn-heading");
  if(heading)heading.textContent=result.complete?"对手上一轮行动":"对手近期行动";
  const scroll=host.scrollTop;
- const index=historyNameIndex(cards);
- host.innerHTML=result.rows.length?result.rows.map(l=>{
-   const v=visualLog(l,cards,index);
-   return '<div class="opponent-turn-row" title="'+esc(v.original)+'">'+esc(v.text)+'</div>';
- }).join(""):'<span class="cue-placeholder">'+(!logs&&!demo&&!replay?"等待行动记录":"暂无行动记录")+'</span>';
+ host.innerHTML=result.rows.length?historyLogRows(result.rows,true):'<span class="cue-placeholder">'+(!logs&&!demo&&!replay?"等待行动记录":"暂无行动记录")+'</span>';
  host.scrollTop=scroll;
 }
 function refreshOpponentTurn(state){
@@ -966,12 +962,12 @@ function historyStrip({id,text,sub="",meta="",side="",count="",evolved=false,ori
  return '<'+tag+attrs+' class="history-strip '+(side?"history-"+side:"")+'"'+(original?' title="'+esc(original)+'"':"")+'>'+
   historyArt(id,evolved)+'<span class="history-strip-copy">'+(meta?'<small class="history-meta">'+esc(meta)+'</small>':"")+'<strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</span>'+(count?'<b class="history-count">'+esc(count)+'</b>':"")+'</'+tag+'>';
 }
-function historyLogRows(logs){
+function historyLogRows(logs,compact=false){
  const names=historyNameIndex(cards);
  return (logs||[]).map(l=>{
    const v=visualLog(l,cards,names), own=Number(l.seat)===Number(game.yourSeat), side=l.seat==null?"neutral":own?"self":"opponent";
    const time=l.createdAt?new Date(l.createdAt):null, stamp=time&&!Number.isNaN(time.getTime())?time.toLocaleTimeString("zh-CN",{hour12:false}):"";
-   const meta=String(l.seq??"")+' · '+(side==="neutral"?"系统":own?"自己":"对手")+(stamp?" · "+stamp:"");
+   const meta=compact?String(l.seq??"")+(stamp?" · "+stamp:""):String(l.seq??"")+' · '+(side==="neutral"?"系统":own?"自己":"对手")+(stamp?" · "+stamp:"");
    return '<div class="history-event">'+historyStrip({id:v.ids[0],text:v.text,meta,side,evolved:v.evolved,original:v.original})+
      (v.ids.length>1?'<div class="history-related">'+v.ids.slice(1).map(id=>historyStrip({id,text:cards[id]?.[0]||id,side})).join("")+'</div>':"")+'</div>';
  }).join("");
