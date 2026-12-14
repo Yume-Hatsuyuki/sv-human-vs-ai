@@ -1040,7 +1040,7 @@ export function battlefieldStatusPlan(c={},catalogue=[],zone="board"){
 export function battlefieldStatusMarkup(plan={}){
   const masks=Array.isArray(plan.masks)?plan.masks:[];
   const known=battlefieldMaskKinds.filter(m=>masks.some(s=>s.kind===m.kind));
-  // Non-overlapping color zones avoid stacking alpha above 20%.
+  // Non-overlapping color zones avoid stacking alpha above 50%.
   const tint=known.length?'<span class="battlefield-tint" aria-hidden="true">'+known.map(m=>'<span class="battlefield-tint-'+m.kind+'"></span>').join("")+'</span>':"";
   const skull=plan.lastWord===true?'<svg class="battlefield-last-word" viewBox="0 0 80 80" role="img" aria-label="谢幕曲" xmlns="http://www.w3.org/2000/svg"><title>谢幕曲</title><circle cx="40" cy="40" r="37" fill="#19232f" stroke="#d7b774" stroke-width="3"/><circle cx="40" cy="40" r="32" fill="none" stroke="#806a43" stroke-width="1"/><path fill="#f2e6cb" d="M40 17c-14 0-23 10-23 22 0 9 5 15 12 18v7h22v-7c7-3 12-9 12-18 0-12-9-22-23-22Z"/><g fill="#19232f"><ellipse cx="31" cy="39" rx="7" ry="8"/><ellipse cx="49" cy="39" rx="7" ry="8"/><path d="m40 47-4 7h8Z"/><path d="M33 57h3v7h-3zm10 0h3v7h-3z"/></g></svg>':"";
   return tint+skull;

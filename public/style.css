@@ -1277,7 +1277,7 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 
 /* Battle status tint is restricted to the central illustration. Printed
    cost, title, frame, and live ATK/DEF are deliberately outside this layer. */
-.tile .battlefield-tint{position:absolute;inset:25% 13% 19%;display:flex;overflow:hidden;border-radius:5% 5% 3% 3%;z-index:1;opacity:.2;pointer-events:none;mask-image:radial-gradient(ellipse at center,#000 65%,transparent 100%)}
+.tile .battlefield-tint{position:absolute;inset:25% 13% 19%;display:flex;overflow:hidden;border-radius:5% 5% 3% 3%;z-index:1;opacity:.5;pointer-events:none;mask-image:radial-gradient(ellipse at center,#000 65%,transparent 100%)}
 .battlefield-tint>span{flex:1;min-width:0}
 .battlefield-tint-ward{background:#7edc51}
 .battlefield-tint-bane{background:#a26be2}

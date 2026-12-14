@@ -46,11 +46,11 @@ test("Last Words skull is independent from masks and includes an accessible labe
  assert.match(battlefieldStatusMarkup(p),/aria-label="谢幕曲"/);
  assert.match(battlefieldStatusMarkup(p),/battlefield-tint-ward/);
 });
-test("art tint uses a single 20 percent opacity layer and does not intercept clicks",async()=>{
+test("art tint uses a single 50 percent opacity layer and does not intercept clicks",async()=>{
  const {readFile}=await import("node:fs/promises");
  const css=await readFile(new URL("./public/style.css",import.meta.url),"utf8");
  const rule=css.match(/\.tile \.battlefield-tint\{([^}]+)\}/)?.[1]||"";
- assert.match(rule,/opacity:\.2/);
+ assert.match(rule,/opacity:\.5/);
  assert.match(rule,/pointer-events:none/);
  assert.match(rule,/inset:25% 13% 19%/);
 });
