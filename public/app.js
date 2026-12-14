@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -271,17 +271,17 @@ document.addEventListener("change", async (e) => {
 });
 
 const verbs = {
-  Play: "打出",
+  Play: "使用",
   PlayEnhanced: "爆能强化",
-  Act: "发动能力",
+  Act: "启动",
   Evolve: "进化",
   SuperEvolve: "超进化",
   Attack: "攻击",
   AttackLeader: "攻击主战者",
   Fuse: "融合",
   PlayAsAccelerate: "激奏",
-  PlayAsAmulet: "作为护符打出",
-  ExtraPp: "额外费用",
+  PlayAsAmulet: "结晶",
+  ExtraPp: "额外能量点",
 };
 const idOf = (c) => c.card.cardId;
 function sides() {
@@ -293,8 +293,8 @@ function valid(zone, i) {
 }
 function crestBar(p) {
   return '<div class="crests">' + (p.crests || []).map(c => {
-    const text = [c.definition, c.countdown != null ? "倒数 " + c.countdown : "", +c.stage ? "阶段 " + c.stage : "", +c.faith ? "信仰 " + c.faith : "", c.usedThisTurn ? "本轮已发动" : ""].filter(Boolean).join(" · ");
-    return '<span class="crest '+(c.usedThisTurn ? 'crest-used' : '')+'" title="'+esc(text)+'">✧ '+esc(c.definition)+' '+esc(c.countdown ?? "")+'</span>';
+    const text = [c.definition??c.name, c.countdown != null ? "吟唱 " + c.countdown : "", +c.stage ? "阶段 " + c.stage : "", +c.faith ? "信仰 " + c.faith : "", c.usedThisTurn ? "本回合已使用" : ""].filter(Boolean).join(" · ");
+    return '<span class="crest '+(c.usedThisTurn ? 'crest-used' : '')+'" title="'+esc(text)+'">✧ '+esc(c.definition??c.name)+' '+esc(c.countdown ?? "")+'</span>';
   }).join("") + '</div>';
 }
 function render() {
@@ -308,18 +308,18 @@ function render() {
   function stats(p,name,own) {
     const ep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="Evolve");
     const sep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="SuperEvolve");
-    const leader='<strong>'+esc(name)+'</strong><small>'+(p.isSecond?"后手":"先手")+'</small><b class="life">'+esc(p.life)+'</b>';
+    const leader='<strong>'+esc(name)+'</strong><small>'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
       '<span class="evo-points"><span class="'+(ep?'ep-live':'')+'">EP '+esc(p.ep)+'</span><span class="'+(sep?'sep-live':'')+'">SEP '+esc(p.sep)+'</span></span>'+crestBar(p)+'</div>';
   }
   function counters(p,own) {
-    return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b></span><span>手牌 <b>'+esc(p.handCount)+'</b>　牌库 <b>'+esc(p.deckCount)+'</b></span></div>';
+    return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b>'+(p.banishedCount!=null?'　消失 <b>'+esc(p.banishedCount)+'</b>':"")+'</span><span>手牌 <b>'+esc(p.handCount)+'</b>　牌库 <b>'+esc(p.deckCount)+'</b></span></div>';
   }
   function row(list, z) {
     const tiles=list.map((c,i)=>{
       const ops=valid(z,i), signal=readiness(z,c,ops,ownTurn,other.board);
-      const status=c.type==="follower" ? '<b class="attack-stat">'+esc(c.attack)+'</b><b class="defense-stat">'+esc(c.maxDefense-c.damage)+'</b>' : c.countdown!=null ? '<b>'+esc(c.countdown)+'</b>' : "";
+      const status=c.type==="follower" ? '<b class="attack-stat">'+esc(c.attack)+'</b><b class="defense-stat">'+esc(c.maxDefense-c.damage)+'</b>' : c.countdown!=null ? '<b>吟唱 '+esc(c.countdown)+'</b>' : c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"";
       const cost=cards[idOf(c)]?.[1];
       const delta=replay&&c.cost!=null&&cost!=null?Number(c.cost)-Number(cost):Number(c.costModifier||0)+Number(c.tempCostDelta||0);
       const handCost=z==="hand" && cost!=null && delta!==0 ? '<b class="cost-stat '+(delta<0?'reduced':'increased')+'">'+Math.max(0,Number(cost)+delta)+'</b>' : "";
@@ -332,16 +332,16 @@ function render() {
       const effects=cardEffects(c,z).filter(x=>x.tone!=="evo");
       // Prioritize dangerous/targeting effects; keep the artwork and stat badges clear.
       const ordered=effects.slice().sort((a,b)=>({danger:0,guard:1,swift:2,buff:3,neutral:4}[a.tone]??5)-({danger:0,guard:1,swift:2,buff:3,neutral:4}[b.tone]??5));
-      const visible=ordered.slice(0,3), summary=ordered.map(x=>x.detail).join(" · ");
-      const badges=visible.length?'<span class="card-effects" title="'+esc(summary)+'">'+visible.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(ordered.length>3?'<span class="effect-icon effect-neutral">+'+(ordered.length-3)+'</span>':"")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+badges,c.isSuperEvolved||c.isEvolved,classes);
+      const visible=ordered.filter(x=>x.label.length<=4&&x.tone!=="neutral"), summary=ordered.map(x=>x.detail).join(" · ");
+      const badges=ordered.length?'<span class="card-effects" title="'+esc(summary)+'">'+visible.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(ordered.length>visible.length?'<span class="effect-icon effect-neutral">更多</span>':"")+'</span>':"";
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(92/Math.max(1,list.length))+'%">'+tiles.join("")+'</div>';
     const start=Math.max(0,Math.floor((5-tiles.length)/2));
     return '<div class="row '+z+'"><div class="slot-grid">'+Array.from({length:5},(_,i)=>'<div class="board-slot">'+(tiles[i-start]||"")+'</div>').join("")+'</div></div>';
   }
   const result = replay&&done&&game.battle.winner==null ? "对局结束" : game.battle.isBothLose ? "双方落败" : game.battle.isDraw ? "平局" : game.battle.winner == game.yourSeat ? "胜利" : "败北";
-  const turnText=done?result:mull?"起手换牌": "第 "+esc(me.turnCount)+" 回合";
+  const turnText=done?result:mull?"开局重新抽取": "第 "+esc(me.turnCount)+" 回合"+(game.battle.totalTurns!=null?" · 总回合 "+esc(game.battle.totalTurns)+(game.battle.turnLimit!=null?"/"+esc(game.battle.turnLimit):""):"");
   const prompt=replay?(replay.replayFrames[replayIndex].description||"重播"):done?"对局结束":!game.isYourTurn?"等待对手":mull?"选择要换掉的卡":attackSource!=null?"选择攻击目标": "我方行动";
   const extra=replay?{available:me.canUseExtraPp===true,label:me.canUseExtraPp?"可用 · 重播记录":"不可用 · 重播记录"}:extraPpStatus(me,ownTurn);
   function pp(p,own) {
@@ -354,14 +354,14 @@ function render() {
   }
   const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
-    '<div class="top-left">'+btn("menu","☰ 菜单","menu")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
+    '<div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
     '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
     '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
     (replay?replayControls():done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
     (attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
-    (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外 PP +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
+    (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>额外能量点 +1</strong><small>'+esc(replay?extra.label:extra.available?"可用 · 出牌时自动扣除":extra.label)+'</small></div>':"")+'</div></aside>'+
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
     (notices.length?'<div class="unlock-toast" role="status">'+esc(notices.join("　·　"))+'</div>':"")+resultHtml+'</section>';
   if(focusCard)showInspector(focusCard.zone,focusCard.index,true);
@@ -378,10 +378,10 @@ function showInspector(zone,index,pin=false) {
   const attack=ops.find(a=>["Attack","AttackLeader"].includes(a.moveKind));
   const buttons=(attack?btn("aim:"+attack.index,"选择攻击目标","primary"):"")+ops.filter(a=>!["Attack","AttackLeader"].includes(a.moveKind)).map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join("");
   const delta=replay&&c.cost!=null&&cost!=null?Number(c.cost)-Number(cost):Number(c.costModifier||0)+Number(c.tempCostDelta||0);
-  node.innerHTML='<div class="inspector-name">'+esc(name||ops[0]?.cardName||id)+'</div><div class="inspector-meta">费用 '+esc(cost==null?"—":Math.max(0,Number(cost)+delta))+(c.type==="follower"?'　'+esc(c.attack)+' / '+esc(c.maxDefense-c.damage):atk||hp?'　'+esc(atk)+' / '+esc(hp):"")+'</div>'+
+  node.innerHTML='<div class="inspector-name">'+esc(name||c.name||ops[0]?.cardName||id)+'</div><div class="inspector-meta">费用 '+esc(c.cost??(cost==null?"—":Math.max(0,Number(cost)+delta)))+(c.type==="follower"?'　'+esc(c.attack)+' / '+esc(c.maxDefense-c.damage)+'（上限 '+esc(c.maxDefense)+'）':atk||hp?'　'+esc(Number(atk)+Number(c.atkMod||0))+' / '+esc(Number(hp)+Number(c.defMod||0)):"")+(formName(c.card)?" · "+esc(formName(c.card)):"")+'</div>'+
     '<div class="inspector-text">'+esc(((c.isEvolved||c.isSuperEvolved)&&evo)||text||"暂无卡牌描述")+'</div>'+
     (pin?'<div class="inspector-actions">'+buttons+btn("unpin","取消选中","link")+'</div>':"");
-  if(effects)effects.innerHTML=(active.length?'<div class="active-effects">'+active.map(x=>'<div class="active-effect"><span class="effect-icon effect-'+x.tone+'">'+esc(x.short)+'</span><span>'+esc(x.detail)+'</span></div>').join("")+'</div>':'<p class="no-effects">未记录其他生效状态</p>')+
+  if(effects)effects.innerHTML=(active.length?'<div class="active-effects">'+active.map(x=>'<div class="active-effect"><span class="effect-full effect-'+x.tone+'">'+esc(x.detail)+'</span></div>').join("")+'</div>':'<p class="no-effects">未记录其他生效状态</p>')+
     (ops.length?'<div class="available-ops">可用操作：'+esc([...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"))+'</div>':"")+
     (replay?'<small class="effect-note">重播仅展示官方公开字段</small>':"");
 }
@@ -390,25 +390,42 @@ document.addEventListener("pointerover",e=>{
   const b=e.target.closest?.('[data-id^="card:"]');
   if(b){const [,z,i]=b.dataset.id.split(":");showInspector(z,+i);}
 });
+function stateInfo(){
+ const [me,other]=sides();
+ const metadata=[["对局 ID",game.gameId],["行动序号",game.seq],["规则版本",game.rulesVersion],["阶段",game.phase],["当前行动席次",game.battle.current],["总回合",game.battle.totalTurns],["回合上限",game.battle.turnLimit]];
+ const raw=replay?{frame:replay.replayFrames[replayIndex],state:game}:game;
+ panel("局面数据",'<div class="fact-list">'+metadata.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v??"未提供")+'</b></div>').join("")+'</div><h3>双方计数</h3><div class="fact-list">'+playerFacts(me).map((x,i)=>'<div><span>'+esc(x.label)+'</span><b>'+esc(x.value)+' / '+esc(playerFacts(other)[i].value)+'</b></div>').join("")+'</div><details><summary>原始局面 JSON（调试）</summary><pre class="raw-state">'+esc(JSON.stringify(raw,null,2))+'</pre></details>');
+}
 async function history() {
   const [me, other] = sides(), p = historySide ? other : me;
-  const tabs = [["logs","记录"],["used","使用"],["destroyed","破坏"],["details","详细信息"]];
+  const tabs = [["logs","记录"],["used","使用"],["destroyed","破坏"],["details","详细信息"],["initial","初始牌组"],["deck","剩余牌组"],["public","公开手牌"],["artifacts","创造物"]];
   let content = "";
   if (historyTab === "logs") {
     try {
       const logs=replay?(replay.logs||[]).filter(l=>Number(l.seq)<=Number(game.seq)):demo?demoLogs:(await api("games/"+game.gameId+"/spectate",undefined,"GET",true)).logs;
-      content='<div class="history-list">'+(logs||[]).map(l=>'<p><small>'+esc(l.seq)+' · '+(Number(l.seat)===Number(game.yourSeat)?"自己":"对手")+'</small><br>'+esc(l.description)+'</p>').join("")+'</div>';
+      content='<div class="history-list">'+(logs||[]).map(l=>'<p><small>'+esc(l.seq)+' · '+(Number(l.seat)===Number(game.yourSeat)?"自己":"对手")+'</small><br>'+esc(l.description)+'<br><small>'+esc(l.createdAt??"")+'</small></p>').join("")+'</div>';
       if (!logs?.length) content='<p>暂无记录</p>';
     } catch(e) { content='<p>记录获取失败：'+esc(e.message)+'</p>'+btn("history","重试"); }
   } else if (historyTab === "details") {
     const costs=originalCosts(p.playedOrigCostMask), shown=Array.from({length:8},(_,i)=>i+1);
-    content='<p>已使用的原始费用种类（1–8）：'+(replay?"重播未提供":shown.filter(x=>costs.includes(x)).length)+'</p><div class="cost-grid">'+shown.map(x=>'<span class="'+(costs.includes(x)?"used-cost":"")+'">'+x+'</span>').join("")+'</div>'+
-      '<p>全部已使用原始费用：'+esc(replay?"重播未提供":costs.join("、")||"无")+'</p><p>连击 '+esc(p.combo??"—")+'　协作 '+esc(p.rally??"—")+'　创物种类 '+esc(p.artifactKinds?.length??"—")+'</p>';
+    content='<p>已使用的原始费用种类（1–8）：'+(p.playedOrigCostMask==null?"未提供":shown.filter(x=>costs.includes(x)).length)+'</p><div class="cost-grid">'+shown.map(x=>'<span class="'+(costs.includes(x)?"used-cost":"")+'">'+x+'</span>').join("")+'</div>'+
+      '<p>全部已使用原始费用：'+esc(p.playedOrigCostMask==null?"未提供":costs.join("、")||"无")+'</p><div class="fact-list">'+playerFacts(p).map(x=>'<div><span>'+esc(x.label)+'</span><b>'+esc(x.value)+'</b></div>').join("")+'</div>';
   } else {
-    const source=historyTab==="used"?p.publicSpent:p.destroyedFollowers, groups=new Map();
-    for(const c of source||[]) {const k=String(c.cardId)+":"+(c.form||"base"); const item=groups.get(k)||{id:c.cardId,form:c.form,count:0};item.count++;groups.set(k,item);}
-    content=(replay&&historyTab==="used"?'<small>官方重播未提供此帧的完整消耗卡片列表。</small>':historyTab==="used"?'<small>平台公开消耗卡片，非严格的出牌历史。</small>':'<small>平台记录的被破坏随从等。</small>')+'<div class="grid history-cards">'+[...groups.values()].sort((a,b)=>(cards[a.id]?.[1]??99)-(cards[b.id]?.[1]??99)).map(c=>tile(c.id,"history-card:"+c.id,"<b>×"+c.count+"</b>")).join("")+'</div>';
-    if(!groups.size)content+='<p>暂无记录</p>';
+    const sources={used:p.publicSpent,destroyed:p.destroyedFollowers,initial:p.initialDeck,deck:p.deck,public:p.publicHand,artifacts:p.artifactKinds};
+    const source=sources[historyTab];
+    if(source==null)content='<p>此视角未提供该数据。</p>';
+    else if(!source.length)content='<p>暂无记录</p>';
+    else {
+      const groups=new Map();
+      for(const entry of source){
+        const ref=entry.card||entry, id=ref.cardId;
+        const mods=entry.card?Object.entries(entry).filter(([k,v])=>k!=="card"&&v!=null&&v!==false&&Number(v)!==0):[];
+        const k=JSON.stringify([id,ref.form,mods]),item=groups.get(k)||{id,ref,mods,count:0};item.count++;groups.set(k,item);
+      }
+      const labels={atkOffset:"攻击力修正",defOffset:"生命值修正",costMod:"费用修正",boosts:"增幅计数",atkMod:"攻击力修正",costDiscount:"费用减少",x:"X",fused:"已融合"};
+      content=(historyTab==="deck"?'<p>剩余牌组按卡牌与修正排序，不代表抽牌顺序。</p>':historyTab==="public"?'<p>仅显示 Arena 公开的对手衍生手牌，不含手牌位置。</p>':historyTab==="used"?'<p>已公开的消耗卡牌，非完整出牌记录。</p>':"")+
+        '<div class="grid history-cards">'+[...groups.values()].map(c=>'<div>'+tile(c.id,"history-card:"+c.id,"<b>×"+c.count+"</b>")+'<small>'+esc([formName(c.ref),...c.mods.map(([k,v])=>(labels[k]||k)+(v===true?"":" "+v))].filter(Boolean).join(" · "))+'</small></div>').join("")+'</div>';
+    }
   }
   panel("对战记录",'<nav class="history-tabs">'+tabs.map(([k,v])=>btn("history-tab:"+k,v,historyTab===k?"primary":"")).join("")+'</nav>'+
     (historyTab!=="logs"?'<nav class="history-tabs">'+btn("history-side:0","自己",!historySide?"primary":"")+btn("history-side:1","对手",historySide?"primary":"")+'</nav>':"")+content);
@@ -846,6 +863,8 @@ async function click(id) {
       resultDismissed=true; return render();
     case "show-result":
       resultDismissed=false; return render();
+    case "state-info":
+      if(replay)stopReplay(); return stateInfo();
     case "history":
       if(replay)stopReplay(); return history();
     case "history-tab":
@@ -877,6 +896,8 @@ async function click(id) {
         !replay && game.phase.startsWith("mulligan") &&
         game.isYourTurn
       ) {
+        const allowed=actions.find(a=>a.actionType==="mulligan")?.choices;
+        if(Array.isArray(allowed)&&!allowed.some(i=>+i===+n))return;
         selection.has(+n) ? selection.delete(+n) : selection.add(+n);
         return render();
       }
@@ -904,7 +925,7 @@ async function click(id) {
         return send(a);
       panel(
         verbs[a.moveKind],
-        `<p>${esc(cards[a.cardId]?.[0] || a.cardName)} · ${esc(a.label)}</p><p>按效果结算顺序输入候选序号，从 0 开始，多项用逗号分隔。自动结算时留空。</p>${(a.choices || []).map((x, i) => btn("pick:" + i, "候选 " + i + "（" + esc(x) + "）")).join(" ")}<input id="choices" placeholder="例如 0,1 或留空">${btn("submit:" + v, "确认操作", "primary")}`,
+        `<p>${esc(cards[a.cardId]?.[0] || a.cardName)} · ${esc(a.label)}</p><p>按效果结算顺序输入候选序号，从 0 开始，多项用逗号分隔。自动结算时留空。</p>${(a.choices || []).map((x, i) => btn("pick:" + i, "选择第 " + (i+1) + " 项（接口位置 " + esc(x) + "）")).join(" ")}<input id="choices" placeholder="例如 0,1 或留空">${btn("submit:" + v, "确认操作", "primary")}`,
       );
       return;
     }
@@ -914,7 +935,10 @@ async function click(id) {
     case "submit": {
       const raw = $("#choices").value.trim();
       if (raw && !/^\d+([,， ]+\d+)*$/.test(raw)) throw Error("请输入整数序号");
-      return send(actions[v], raw ? raw.split(/[,， ]+/).map(Number) : []);
+      const a=actions[v], picks=raw?raw.split(/[,， ]+/).map(Number):[];
+      if(!a)return;
+      if(picks.length&&Array.isArray(a.choices)&&picks[0]>=a.choices.length)throw Error("首次选择超出候选范围");
+      return send(a,picks);
     }
   }
 }

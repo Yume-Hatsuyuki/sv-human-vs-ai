@@ -53,7 +53,7 @@ export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
   const rush = card.rushReady || (card.playedThisTurn && ((keywords & 4) || card.isEvolved || card.isSuperEvolved));
   if (!enemyBoard.some(c => c.type === "follower") && rush &&
       !card.cantAttack && !(keywords & 8192) && !card.used &&
-      Number(card.attacksThisTurn || 0) < max && Number(card.attack) > 0)
+      Number(card.attacksThisTurn || 0) < max)
     return "ready-yellow";
   return "";
 }
@@ -123,11 +123,11 @@ export function replayState(replay,index,seat=1) {
         maxDefense:c.maxDefense??c.defense,damage:c.defense==null?0:Number(c.maxDefense??c.defense)-Number(c.defense)})),
       destroyedFollowers:(p.destroyedFollowerCardIds||[]).map(cardId=>({cardId,form:"base"})),
       artifactKinds:(p.artifactKindCardIds||[]).map(cardId=>({cardId,form:"base"})),
-      publicSpent:null,playedOrigCostMask:null,crests:p.crests||[]};
+      publicSpent:null,playedOrigCostMask:null,crests:(p.crests||[]).map(c=>({...c,definition:c.definition??c.name}))};
   }
   const done=index===frames.length-1;
   return {gameId:replay.gameId,seq:frame.seq,phase:frame.phase,status:done?"finished":"playing",yourSeat:seat,
-    isYourTurn:false,legalActions:[],battle:{first:player(frame.first,frame.firstHand,false),
+    isYourTurn:false,legalActions:[],battle:{totalTurns:frame.turnCount,first:player(frame.first,frame.firstHand,false),
       second:player(frame.second,frame.secondHand,true),winner:done?replay.winnerSeat:null,isDraw:false,isBothLose:false}};
 }
 
@@ -138,13 +138,13 @@ const keywordDefs = [
  ["守护","守","guard","Ward|Guard|守護"],
  ["疾驰","驰","swift","Storm|疾馳"],
  ["突进","突","swift","Rush|突進"],
- ["必杀","杀","danger","Bane|必殺"],
- ["吸血","吸","buff","Drain"],
+ ["毁灭","毁灭","danger","Bane|必殺|必杀|毀滅"],
+ ["虹吸","虹吸","buff","Drain|吸血"],
  ["屏障","盾","guard","Barrier"],
  ["离场时消失","消","danger","BanishOnLeave|離場時消失|离场消失"],
  ["灵气","灵","guard","Aura|靈氣"],
- ["威压","威","guard","Intimidate|Intimidation"],
- ["潜伏","潜","guard","Ambush|Stealth|潛行|潜行|潛伏"],
+ ["威慑","威慑","guard","Intimidate|Intimidation|威壓|威压|威懾"],
+ ["潜行","潜行","guard","Ambush|Stealth|潛行|潜伏|潛伏"],
  ["无视守护","穿","swift","IgnoreWard|無視守護"],
  ["2次攻击","双","swift","DoubleAttack|AttackTwice|攻击两次"],
  ["3次攻击","三","swift","TripleAttack|AttackThrice|攻击三次"],
@@ -175,7 +175,7 @@ function readKeywords(value) {
 }
 export function cardEffects(card={},zone="board"){
  const out=new Map();
- const add=(label,short,tone,detail=label)=>{if(!out.has(label))out.set(label,{label,short,tone,detail});};
+ const add=(label,short,tone,detail=label)=>{if(!out.has(label))out.set(label,{label,short:label,tone,detail});};
  const keyword=readKeywords(card.keywords),granted=readKeywords(card.kwMod);
  for(const i of [...new Set([...keyword.ids,...granted.ids])]){
    const [label,short,tone]=keywordDefs[i];
@@ -185,7 +185,7 @@ export function cardEffects(card={},zone="board"){
  if(card.isSuperEvolved)add("已超进化","超","evo");
  else if(card.isEvolved)add("已进化","进","evo");
  if(card.tempAttack2)add("2次攻击","双","swift","临时二次攻击");
- if(card.tempStealth)add("潜伏","潜","guard","临时潜伏");
+ if(card.tempStealth)add("潜行","潜行","guard","临时获得潜行");
  if(card.cantAttack)add("无法攻击","禁","danger");
  if(card.markedForDestroy)add("已标记破坏","毁","danger","已被标记为待破坏");
  if(card.abilitiesLost)add("能力丧失","失","danger");
@@ -200,8 +200,43 @@ export function cardEffects(card={},zone="board"){
    if(Number(card.atkMod)||Number(card.defMod))add("身材修正 "+signed(card.atkMod||0)+"/"+signed(card.defMod||0),"强化","buff");
    if(Number(card.costModifier))add("费用修正 "+signed(card.costModifier),"费"+signed(card.costModifier),"buff");
    if(Number(card.tempCostDelta))add("临时费用 "+signed(card.tempCostDelta),"费"+signed(card.tempCostDelta),"buff");
-   if(Number(card.boosts))add("增幅 "+Number(card.boosts),"增"+Number(card.boosts),"buff");
+   if(Number(card.boosts))add("增幅计数 "+Number(card.boosts),"","buff");
  }
- if(card.fused)add("已融合","融","buff");
+ if(card.fused)add("已融合","","buff");
+ if(card.fusedThisTurn)add("本回合已融合","","neutral");
+ if(card.actedThisTurn)add("本回合已启动","","neutral");
+ if(card.usedThisTurn)add("本回合已使用","","neutral");
+ if(card.playedThisTurn)add("本回合进入战场","","neutral");
+ if(card.attacksThisTurn!=null&&Number(card.attacksThisTurn)>0)add("本回合已攻击 "+Number(card.attacksThisTurn)+" 次","","neutral");
+ if(card.countdown!=null)add("吟唱 "+Number(card.countdown),"","buff");
+ if(card.stackCount!=null&&Number(card.stackCount)>0)add("叠加数 "+Number(card.stackCount),"","buff");
+ if(card.stage!=null&&Number(card.stage)>0)add("阶段 "+Number(card.stage),"","buff");
+ if(card.x!=null&&Number(card.x)!==0)add("X = "+Number(card.x),"","neutral");
+ if(Number(card.costDiscount))add("费用减少 "+Number(card.costDiscount),"","buff");
  return [...out.values()];
+}
+
+export function entryCountFromMask(mask){
+  return mask==null?null:(Number(mask)>>>24)&127;
+}
+export function formName(ref){
+  return ref?.form==="amulet"?"结晶":ref?.form==="spell"?"激奏":ref?.form==="base"||ref?.form==null?"":String(ref.form);
+}
+export function playerFacts(p={}){
+  const fact=(label,value)=>({label,value:value==null?"未提供":String(value)});
+  const yes=(v)=>v==null?null:v?"是":"否";
+  return [
+    fact("生命值上限",p.maxLife),fact("连击",p.combo),fact("协作",p.rally),fact("消失卡牌数量",p.banishedCount),
+    fact("创造物种类数",p.artifactKinds?.length),
+    fact("subjectsEntered（接口计数）",p.subjectsEntered),fact("牌组随从强化值",p.deckFollowerBuff),
+    fact("回合开始时已破坏记录数",p.destroyedCountAtTurnStart),
+    fact("本回合新增破坏记录数",p.destroyedCountAtTurnStart!=null&&p.destroyedFollowers!=null?p.destroyedFollowers.length-Number(p.destroyedCountAtTurnStart):null),
+    fact("进场次数（费用掩码高位）",entryCountFromMask(p.playedOrigCostMask)),
+    fact("本回合已进化",yes(p.evolvedThisTurn)),fact("本回合已启动",yes(p.actedThisTurn)),
+    fact("actedEvidenceThisTurn（接口状态）",yes(p.actedEvidenceThisTurn)),
+    fact("本回合曾攻击主战者",yes(p.attackedLeaderThisTurn)),fact("上一回合曾攻击主战者",yes(p.attackedLeaderPrevTurn)),
+    fact("前期额外能量点已使用",yes(p.extraPpEarlyUsed)),fact("后期额外能量点已使用",yes(p.extraPpLateUsed)),
+    fact("本回合额外能量点已使用",yes(p.extraPpUsedThisTurn)),fact("本回合额外能量点已消耗",yes(p.extraPpSpentThisTurn)),
+    fact("可消耗的能量点（重播）",p.availablePp),fact("额外能量点可用（重播）",yes(p.canUseExtraPp))
+  ];
 }

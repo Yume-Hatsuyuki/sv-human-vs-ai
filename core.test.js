@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -111,12 +111,25 @@ test("finished public replay converts observed fields and never creates legal ac
 
 test("dynamic status keywords work for live bitsets, replay strings and granted hand effects",()=>{
  const labels=(c,z)=>cardEffects(c,z).map(e=>e.label);
- assert.deepEqual(labels({keywords:"11"}),["守护","疾驰","必杀"]);
- assert.deepEqual(labels({keywords:"Ward, Rush, Bane"}),["守护","突进","必杀"]);
+ assert.deepEqual(labels({keywords:"11"}),["守护","疾驰","毁灭"]);
+ assert.deepEqual(labels({keywords:"Ward, Rush, Bane"}),["守护","突进","毁灭"]);
  assert.deepEqual(labels({keywords:"守護、疾馳"}),["守护","疾驰"]);
  assert.deepEqual(labels({kwMod:"2",atkMod:1,defMod:2},"hand"),["疾驰","身材修正 +1/+2"]);
  assert.equal(labels({keywords:2048,tempAttack2:true}).filter(x=>x==="2次攻击").length,1);
  assert.ok(labels({isSuperEvolved:true,markedForDestroy:true,grantOppTurnEndDestroy:true}).includes("对手回合结束时破坏"));
  assert.deepEqual(labels({keywords:"Unrecognized"}),["关键词：Unrecognized"]);
  assert.deepEqual(labels({keywords:"None"}),[]);
+});
+
+test("official simplified keywords, additional field states and mask",()=>{
+ const labels=(c,z)=>cardEffects(c,z).map(e=>e.label);
+ assert.deepEqual(labels({keywords:"8, Drain"}),["虹吸","关键词：8"]);
+ assert.deepEqual(labels({keywords:8|16|256|512}),["毁灭","虹吸","威慑","潜行"]);
+ assert.ok(labels({stackCount:"3",countdown:"0",actedThisTurn:true}).includes("吟唱 0"));
+ assert.ok(labels({fusedThisTurn:true},"hand").includes("本回合已融合"));
+ assert.equal(entryCountFromMask(String((7<<24)|256)),7);
+ assert.equal(entryCountFromMask(null),null);
+ assert.equal(formName({form:"amulet"}),"结晶");
+ assert.equal(playerFacts({maxLife:"25",combo:"0"}).find(x=>x.label==="连击").value,"0");
+ assert.equal(readiness("board",{type:"follower",attack:0,keywords:4,playedThisTurn:true},[],true,[]),"ready-yellow");
 });

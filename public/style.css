@@ -749,3 +749,14 @@ em {
 .available-ops {margin-top:6px;padding-top:5px;border-top:1px solid #526670;color:#a3e6d8}
 .no-effects,.effect-note {color:#aabac3;font-size:.9em}
 .effect-note {display:block;margin-top:6px}
+
+.reference-board .row .tile .card-effects {flex-wrap:wrap;bottom:23%;max-height:52%;overflow:hidden;align-content:center}
+.reference-board .row .tile .card-effects .effect-icon {font-size:clamp(9px,.75vw,13px);padding:1px 3px;font-weight:600}
+.effect-full {display:block;width:100%;padding:2px 5px;border-radius:3px;line-height:1.35}
+.card-form {position:absolute;top:16%;left:4%;z-index:4;background:#2c4356;color:white;padding:1px 4px;border-radius:3px;font-size:clamp(9px,.8vw,14px)}
+.fact-list {display:grid;gap:3px}
+.fact-list>div {display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #385565;font-size:13px}
+.fact-list b {overflow-wrap:anywhere;text-align:right}
+.raw-state {font:11px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
+.history-cards>div {min-width:0}
+.history-cards>div small {display:block;font-size:11px;line-height:1.2}
