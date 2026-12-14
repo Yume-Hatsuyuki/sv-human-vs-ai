@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -273,4 +273,22 @@ test("battle visual diff is read-only and separates public net changes from acti
  assert.ok(ambiguous.some(e=>e.kind==="copies"&&e.delta===-1));
  assert.ok(!ambiguous.some(e=>e.zone==="enemy"&&["leave","stats"].includes(e.kind)));
  assert.equal(old.battle.first.life,20);
+});
+
+test("hand visibility detects duplicate gains and preserves unknown public data",()=>{
+ const card=id=>({card:{cardId:id}});
+ const make=()=>({gameId:"g",yourSeat:1,isYourTurn:true,phase:"playing",status:"playing",battle:{
+   first:{handCount:4,deckCount:30,publicHand:[card(2)],board:[]},
+   second:{handCount:8,deckCount:30,hand:[card(1)],board:[]}}});
+ const a=make(),b=make();b.battle.first.publicHand.push(card(2),card(3));b.battle.second.hand.push(card(1));b.battle.second.handCount=9;b.battle.second.deckCount=28;
+ const d=battleVisualDiff(battleVisualSnapshot(a),battleVisualSnapshot(b));
+ assert.ok(d.some(x=>x.kind==="handNew"&&x.id==="1"&&x.count===1&&x.index===null));
+ assert.ok(d.some(x=>x.kind==="publicHandNew"&&x.id==="2"&&x.count===1));
+ assert.ok(d.some(x=>x.kind==="handFull"&&x.zone==="board"));
+ assert.ok(d.some(x=>x.kind==="overflowRisk"&&x.zone==="board"));
+ delete a.battle.first.publicHand;
+ assert.ok(!battleVisualDiff(battleVisualSnapshot(a),battleVisualSnapshot(b)).some(x=>x.kind==="publicHandNew"));
+ assert.deepEqual(publicHandGroups([card(2),{cardId:2},card(3)]),[{id:"2",count:2},{id:"3",count:1}]);
+ assert.equal(publicHandGroups(null),null);
+ assert.equal(handCapacity(8).tone,"warn");assert.equal(handCapacity(9).tone,"full");
 });

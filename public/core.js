@@ -433,6 +433,7 @@ export function battleVisualSnapshot(state){
  const seat=Number(state.yourSeat);
  if(seat!==0&&seat!==1)return null;
  const player=p=>({life:fxNumber(p.life),pp:fxNumber(p.pp),handCount:fxNumber(p.handCount),
+  deckCount:fxNumber(p.deckCount),publicHand:Array.isArray(p.publicHand)?p.publicHand.map(fxCard).filter(Boolean):null,
   board:(p.board||[]).map(fxCard).filter(Boolean)});
  const own=seat?state.battle.second:state.battle.first,enemy=seat?state.battle.first:state.battle.second;
  return {gameId:state.gameId??"local",seat,ownTurn:!!state.isYourTurn,turn:fxNumber(own.turnCount),
@@ -473,8 +474,32 @@ export function battleVisualDiff(before,after){
        changes.push({...base,kind:"keywords"});
    }
  }
- const x=fxGroups(before.hand),y=fxGroups(after.hand);
- for(const [key,cards] of y)if(!x.has(key))for(const c of cards)
-   changes.push({kind:"handNew",zone:"hand",id:c.id,index:c.index});
+ for(const [oldList,newList,zone,kind] of [[before.hand,after.hand,"hand","handNew"],[before.enemy.publicHand,after.enemy.publicHand,"enemy","publicHandNew"]]){
+   if(!Array.isArray(oldList)||!Array.isArray(newList))continue;
+   const x=fxGroups(oldList),y=fxGroups(newList);
+   for(const [key,list] of y){
+     const count=list.length-(x.get(key)?.length||0);
+     if(count>0)changes.push({kind,zone,id:list[0].id,count,index:zone==="hand"&&list.length===1?list[0].index:null});
+   }
+ }
+ for(const zone of ["board","enemy"]){
+   const a=before[zone],b=after[zone];
+   if(a.handCount==null||b.handCount==null)continue;
+   if(a.handCount<8&&b.handCount===8)changes.push({kind:"handWarn",zone,count:8});
+   if(a.handCount<9&&b.handCount>=9)changes.push({kind:"handFull",zone,count:b.handCount});
+   if(a.deckCount!=null&&b.deckCount!=null&&a.deckCount>b.deckCount&&b.handCount>=9&&a.deckCount-b.deckCount>Math.max(0,b.handCount-a.handCount))
+     changes.push({kind:"overflowRisk",zone,count:a.deckCount-b.deckCount});
+ }
  return changes;
+}
+
+export function handCapacity(count){
+ const n=fxNumber(count);
+ return {count:n,remaining:n==null?null:Math.max(0,9-n),tone:n==null?"":n>=9?"full":n===8?"warn":""};
+}
+export function publicHandGroups(list){
+ if(!Array.isArray(list))return null;
+ const map=new Map();
+ for(const c of list){const id=fxCardId(c);if(id!=null)map.set(String(id),(map.get(String(id))||0)+1);}
+ return [...map].map(([id,count])=>({id,count}));
 }

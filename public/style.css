@@ -1014,3 +1014,30 @@ body {
 .battle-recent>div {padding:2px 3px 2px 5px;margin-bottom:2px;border-left:2px solid #73c5ed;overflow-wrap:anywhere}
 .battle-recent>div.recent-enemy {border-color:#e38a88;color:#ffe0dc}
 @media(prefers-reduced-motion:reduce){#battle-fx-layer{display:none}}
+
+/* Public hand strip and capacity warnings. */
+.reference-top .opponent-hand-wrap {grid-column:1;display:flex;flex-direction:column;gap:2px;height:100%;min-height:0;min-width:0;overflow:hidden}
+.reference-top .opponent-hand-wrap .opponent-cards {height:42%;min-height:15px;flex:0 0 42%;padding:2px;box-sizing:border-box}
+.public-hand-title {font-size:clamp(9px,.72vw,12px);color:#c7dce6;line-height:1.15;text-align:left;flex:none}
+.public-hand-list {display:flex;gap:3px;overflow-x:auto;overflow-y:hidden;min-height:0;flex:1;scrollbar-width:thin}
+.hand-mini {display:flex;align-items:center;gap:4px;min-width:0;text-align:left;line-height:1.2;padding:2px 4px;margin:0;border:1px solid #7997ad;background:#162f42;color:#f2f6fc;border-radius:4px;font-size:clamp(9px,.75vw,12px)}
+.hand-mini img {height:38px;width:29px;object-fit:contain;flex:none;border-radius:2px}
+.hand-mini span {min-width:0;overflow-wrap:anywhere;flex:1}
+.hand-mini b {flex:none;color:#ffe1a0}
+.public-hand-list .hand-mini {flex:0 0 auto;max-width:105px}
+.public-hand-list .hand-mini img {height:min(100%,34px);width:auto;max-width:28px}
+.reference-counts .hand-capacity.hand-warn {background:#a47b2c;color:#fff4c6;border:1px solid #ffdc83;font-weight:700}
+.reference-counts .hand-capacity.hand-full {background:#8e3439;color:#fff1e8;border:1px solid #ff9b91;font-weight:800}
+.hand-cap-label {display:block;font-size:clamp(9px,.76vw,12px);line-height:1.2;margin-top:3px}
+.reference-board .effect-panel .hand-recent {flex:0 1 auto;min-height:0;max-height:64%;overflow:auto;scrollbar-width:thin;border-top:1px solid #91acb566;padding:3px 0;font-size:clamp(9px,.75vw,13px)}
+.hand-recent>small {display:block;color:#d4e8f3;font-weight:700;margin:2px 0}
+.hand-event {padding:2px 3px;border-left:2px solid #73c5ed;margin:2px 0;overflow-wrap:anywhere}
+.hand-event-enemy {border-color:#e38a88;color:#ffe0dc}
+.hand-event-alert {background:#632e32;color:#ffddd0}
+.hand-event .hand-mini {width:100%;margin-top:2px}
+.reference-board .effect-panel:has(.hand-recent) .battle-recent {max-height:33%}
+@media(max-width:760px) and (orientation:portrait){
+ .reference-top .opponent-hand-wrap .opponent-cards {height:38%;flex-basis:38%;flex-wrap:nowrap}
+ .reference-top .opponent-hand-wrap .opponent-cards span {height:100%;flex:1}
+ .public-hand-list .hand-mini {max-width:85px}
+}
