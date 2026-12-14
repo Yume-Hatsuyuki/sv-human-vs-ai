@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, visualCardStats, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, soilCount, abilityVariables, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -458,4 +458,20 @@ test("drag to play only routes server-authorized moves and rejects stale or inva
  const g={gameId:"g",seq:4,phase:"playing",status:"playing",isYourTurn:true};
  assert.equal(dragStateMatches(g,g),true);
  for(const patch of [{seq:5},{gameId:"other"},{isYourTurn:false},{status:"finished"},{phase:"mulligan_first"}])assert.equal(dragStateMatches(g,{...g,...patch}),false);
+});
+
+test("enhanced target selection and official mode labels use relative choices",()=>{
+ const a={actionType:"move",moveKind:"PlayEnhanced",index:0,choices:[0,1,2,3]};
+ const enemy={board:[{type:"follower"},{type:"amulet"},...Array.from({length:3},()=>({type:"follower"}))]};
+ const strategist=["暴烈的参谋",4,2,1,"【入场曲】选择对手的战场上的1个随从，破坏该随从。\n【爆能强化_6】回复自己3点能量点。将1张『勇烈的士兵』加入手牌。"];
+ const plan=directChoicePlan(a,strategist,{},enemy);
+ assert.deepEqual(plan.targets,[{index:0,ordinal:0},{index:2,ordinal:1},{index:3,ordinal:2},{index:4,ordinal:3}]);
+ assert.equal(directChoicePlan(a,[...strategist.slice(0,4),strategist[4]+"\n【爆能强化_9】本随从进化。"],{},enemy),null);
+ assert.equal(directChoicePlan({...a,choices:[0,1]},strategist,{},enemy),null);
+ const gold=["闪耀的金币",0,0,0,"【模式】选择1个能力发动。\n（1）抽取1张卡牌。\n（2）对对手的战场上的随机1个随从造成2点伤害。",null,null,"",null,{skillText:"【<color=Keyword>模式</color>】选择1个能力发动。\n<ridx=0>（1）抽取1张卡牌。</ridx>\n<ridx=1>（2）对对手的战场上的随机1个随从造成2点伤害。</ridx>"}];
+ const move={...a,moveKind:"Play",choices:[0,1]};
+ assert.deepEqual(modeChoicePlan(move,gold),{options:[{ordinal:0,text:"抽取1张卡牌。"},{ordinal:1,text:"对对手的战场上的随机1个随从造成2点伤害。"}],simple:true});
+ assert.equal(modeChoicePlan({...move,choices:[0]},gold),null);
+ assert.equal(modeChoicePlan({...move,choices:[1,2]},gold),null);
+ assert.equal(modeChoicePlan(move,gold.slice(0,9)),null);
 });

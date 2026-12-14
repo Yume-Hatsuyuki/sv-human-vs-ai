@@ -1194,3 +1194,22 @@ body.hand-dragging,body.hand-dragging *{cursor:grabbing!important}
 .reference-board .row.board.hand-drop-zone::after{content:"拖至此处使用卡牌";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 14px;border:1px solid #91d5e8;border-radius:5px;background:#142a3bea;color:#e4f7ff;font-weight:700;white-space:nowrap;pointer-events:none;z-index:10}
 .reference-board .row.board.hand-drop-active::after{content:"松开使用";border-color:#ffe09b;color:#ffedb4;background:#4f3b20ed}
 @media(prefers-reduced-motion:reduce){.hand-drag-ghost{transform:none}}
+
+/* A grid item, not the legacy absolute-positioned aside. */
+.table.reference-board>.battle-left-rail{position:static;inset:auto;transform:none;align-self:stretch;justify-self:stretch;width:auto;height:auto;max-height:100%;overflow:hidden;text-align:left;grid-template-rows:auto minmax(0,1fr) auto}
+.reference-board .battle-left-rail>.reference-side{min-height:0;overflow:hidden}
+.reference-board .battle-left-rail>.top-left{min-width:0;flex-wrap:nowrap}
+.reference-board .battle-left-rail .inspector-body,.reference-board .battle-left-rail #effect-info{text-align:left;overflow:auto}
+.reference-board .battle-left-rail .inspector-identity{text-align:left}
+.reference-board .battle-left-rail>.own-counts{text-align:center}
+.choice-card-summary{display:flex;gap:12px;align-items:flex-start;border:1px solid #64889c;border-radius:6px;padding:9px;background:#132c3e;max-height:30vh;overflow:auto}
+.choice-card-summary>img.history-art{width:clamp(44px,7vw,90px);height:auto;aspect-ratio:530/687;object-fit:contain;flex:none}
+.choice-card-summary>div{flex:1;min-width:0}
+.choice-card-summary .ability-copy{font-size:.9em;line-height:1.5}
+.mode-options{display:grid;gap:8px;margin:10px 0}
+.mode-options .mode-option{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;margin:0;padding:10px 12px;white-space:normal;overflow-wrap:anywhere}
+.mode-choice-title{font-size:.78em;color:#a4c6d9}
+.mode-options .mode-selected{border-color:#ffda8c;background:linear-gradient(100deg,#655023,#2b4653);box-shadow:0 0 8px #f5ce7366;color:#fff1ce}
+.choice-selected{min-height:1.6em;margin:8px 0;color:#f6d997;font-size:.9em;overflow-wrap:anywhere}
+.choice-footer{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;margin-top:8px}
+.choice-footer button{margin:0}

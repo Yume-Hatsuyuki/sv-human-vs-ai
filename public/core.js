@@ -289,18 +289,26 @@ export function directChoicePlan(action, card, me, other) {
     if(c&&String(c.card?.cardId)===String(action.targetCardId))return {zone:"hand",targets:[{index,ordinal:null}],explicit:true};
     return null;
   }
-  if(!["Play","Evolve","SuperEvolve","Act"].includes(kind))return null;
+  if(!["Play","PlayEnhanced","Evolve","SuperEvolve","Act"].includes(kind))return null;
   const choices=action.choices;
   if(!Array.isArray(choices)||choices.length<2||!choices.every((v,i)=>String(v)===String(i)))return null;
   const text=String((kind==="Evolve"||kind==="SuperEvolve"?card[7]||card[4]:card[4])||"");
   const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   const get=tag=>lines.find(s=>s.startsWith("【"+tag+"】"))?.slice(tag.length+2);
   let effect;
-  if(kind==="Play"){
+  if(kind==="Play"||kind==="PlayEnhanced"){
     effect=get("入场曲");
     // Spells begin with the actual effect; never assume another trigger is play.
     if(effect==null&&lines[0]?.startsWith("选择"))effect=lines[0];
-    if(/【爆能强化|【激奏|【结晶|【模式/.test(text))return null;
+    if(/【激奏|【结晶|【模式/.test(text))return null;
+    if(kind==="PlayEnhanced"){
+      // Enhanced play is safe to map only if the added effect cannot ask
+      // for another selection or trigger a separate evolution ability.
+      const enh=lines.filter(l=>/^【爆能强化[_ ]\d+】/.test(l));
+      if(enh.length!==1||/选择|进化|启动|融合|亡者召还|随机|抽取|若|如果/.test(enh[0])||!/^(?:【爆能强化[_ ]\d+】)(?:回复|使本随从|本随从|改为|将1张)/.test(enh[0]))return null;
+      if(lines.some(l=>l!==enh[0]&&/【爆能强化/.test(l)))return null;
+    }else if(/【爆能强化/.test(text)&&lines.some(l=>/【爆能强化/.test(l)&&!/^【爆能强化[_ ]\d+】/.test(l)))return null;
+    if(lines.some(l=>l.startsWith("【入场曲】")&&l.slice("【入场曲】".length)!==effect))return null;
   }else if(kind==="Act")effect=get("启动");
   else {
     if(kind==="SuperEvolve"&&get("超进化时")!=null)return null;
@@ -316,7 +324,7 @@ export function directChoicePlan(action, card, me, other) {
   // We deliberately do not guess which candidates were excluded by engine
   // targeting rules. Map only when the entire matching board set agrees.
   const targets=board.map((c,index)=>({c,index})).filter(({c,index})=>
-    (match[3]==="卡牌"||c.type==="follower")&&(!match[2]||(kind!=="Play"&&index!==Number(action.index))));
+    (match[3]==="卡牌"||c.type==="follower")&&(!match[2]||(!kind.startsWith("Play")&&index!==Number(action.index))));
   if(targets.length!==choices.length)return null;
   // If targetability is not a simple visible set, do not infer its order.
   if(zone==="enemy"&&targets.some(({c})=>!Number.isFinite(Number(c.keywords??0))||((Number(c.keywords||0)&(128|512|65536))!==0)||c.tempStealth))return null;
@@ -766,4 +774,31 @@ export function dragPlayRoute(ops,practice=false){
 export function dragStateMatches(start,state){
  return !!start&&!!state&&start.gameId===state.gameId&&String(start.seq)===String(state.seq)&&
  state.isYourTurn===true&&state.status!=="finished"&&!String(state.phase).startsWith("mulligan");
+}
+
+// Arena choice numbers are relative, not catalogue ridx values. Map a
+// complete, single immediate mode list only when all branches are present.
+export function modeChoicePlan(action,card){
+ const choices=action?.choices,kind=action?.moveKind;
+ if(!card||!["Play","PlayEnhanced","Act","Evolve","SuperEvolve"].includes(kind)||!Array.isArray(choices)||!choices.length||!choices.every((v,i)=>String(v)===String(i)))return null;
+ const evolved=kind==="Evolve"||kind==="SuperEvolve";
+ const raw=(evolved?card[9]?.evoSkillText:card[9]?.skillText)||"";
+ if(!raw)return null;
+ const text=abilityText(card,evolved);
+ const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+ const heads=lines.filter(l=>/【模式】选择1个能力发动。/.test(l));
+ if(heads.length!==1)return null;
+ const head=heads[0];
+ if(!/^(?:【入场曲】|【启动】|【进化时】|【超进化时】)?(?:破坏本卡牌。)?【模式】选择1个能力发动。$/.test(head))return null;
+ if(kind==="PlayEnhanced"&&/【爆能强化/.test(text))return null;
+ if(kind==="Act"&&!head.startsWith("【启动】"))return null;
+ if(evolved&&!head.startsWith(kind==="Evolve"?"【进化时】":"【超进化时】"))return null;
+ if(kind.startsWith("Play")&&/^(?:【启动】|【进化时】|【超进化时】)/.test(head))return null;
+ const modes=[...raw.matchAll(/<ridx=(\d+)>([\s\S]*?)<\/ridx>/g)].map(m=>({index:Number(m[1]),text:m[2].replace(/<[^>]*>/g,"").replace(/^（\d+）\s*/,"").trim()}));
+ if(modes.length!==choices.length||!modes.every((m,i)=>m.index===i&&m.text))return null;
+ // Single-mode list can still contain an extra target choice. In that case
+ // show descriptive buttons but retain manual sequential selection.
+ const simple=modes.every(m=>!/选择|【模式】|进化|融合|启动|亡者召还/.test(m.text))&&
+  lines.filter(l=>!/^（\d+）/.test(l)&&l!==head).every(l=>/^(?:【守护】|【疾驰】|【突进】|【毁灭】|【虹吸】|【潜行】)$/.test(l));
+ return {options:modes.map(m=>({ordinal:m.index,text:m.text})),simple};
 }

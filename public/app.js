@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -40,6 +40,7 @@ const error = (e) => {
   msgTimer = setTimeout(() => (n.textContent = ""), 6000);
 };
 function close() {
+  choiceContext=null;
   document.body.append($("#notice"));
   modal.close();
 }
@@ -1414,20 +1415,38 @@ function practiceAction(a) {
   render(a.actionType?a:null);
 }
 
+let choiceContext=null;
 function choicePanel(a){
   const v=actions.indexOf(a);
   if(v<0)return;
   const [me,other]=sides();
   const id=a.cardId??(a.moveKind.startsWith("Play")?me.hand:me.board)?.[Number(a.index)]?.card?.cardId;
-  const name=cards[id]?.[0]||a.cardName||"卡牌能力";
+  const name=cards[id]?.[0]||a.cardName||"卡牌能力", card=cards[id];
   const choices=Array.isArray(a.choices)?a.choices:[];
-  // A null candidate list is ambiguous: automatic or not yet determined.
-  // Keep confirmation and advanced manual selection instead of guessing.
-  panel(verbs[a.moveKind]||"使用能力",'<p>'+esc(name)+'</p><p>'+ (choices.length?"此能力的候选范围无法可靠对应棋盘，暂时使用兼容选择。":"如无需指定目标，可直接确认。")+'</p>'+
-    (choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"候选 "+(i+1))).join("")+'</div>':"")+
-    '<details '+(choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入候选序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>'+
-    btn("submit:"+v,"确认操作","primary"));
+  const mode=modeChoicePlan(a,card);
+  const summary='<div class="choice-card-summary">'+historyArt(id,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve")+'<div><strong>'+esc(name)+'</strong><div class="ability-copy">'+esc(abilityText(card,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve"))+'</div></div></div>';
+  const options=mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
+    choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"第 "+(i+1)+" 项")).join("")+'</div>':"";
+  panel(verbs[a.moveKind]||"使用能力",summary+
+    '<p class="choice-help">'+(mode?"请选择要发动的能力。":choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
+    options+'<div id="choice-selected" class="choice-selected" aria-live="polite">尚未选择</div>'+
+    '<details '+(!mode&&choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>'+
+    '<div class="choice-footer">'+btn("choice-clear","清空选择")+btn("submit:"+v,"确认操作","primary")+'</div>');
+  choiceContext={action:a,seq:game.seq,gameId:game.gameId,mode};
 }
+function activeChoiceContext(){
+ return modal.open&&choiceContext&&game?.gameId===choiceContext.gameId&&String(game.seq)===String(choiceContext.seq)&&game.isYourTurn&&!replay&&actions.includes(choiceContext.action)?choiceContext:null;
+}
+function displayChoiceSelection(){
+ const c=activeChoiceContext(),input=$("#choices"),label=$("#choice-selected");
+ if(!c||!input||!label)return;
+ const picks=input.value.trim().split(/[,， ]+/).filter(Boolean);
+ label.textContent=picks.length?picks.map((n,i)=>i===0&&c.mode?.options[Number(n)]?c.mode.options[Number(n)].text:"第 "+(Number(n)+1)+" 项").join(" → "):"尚未选择";
+ for(const b of modal.querySelectorAll(".mode-option")){
+   const selected=picks[0]===b.dataset.id.split(":")[1];b.classList.toggle("mode-selected",selected);b.setAttribute("aria-pressed",String(selected));
+ }
+}
+document.addEventListener("input",e=>{if(e.target.id==="choices")displayChoiceSelection();});
 // Pointer-based dragging works with mouse, pen and touch; no HTML5 ghost image.
 // A drop is a request to use an existing legal action, never a new move.
 let handDrag=null, suppressHandClickUntil=0;
@@ -1781,15 +1800,26 @@ async function click(id) {
       if((demo&&!fixture)||(["Evolve","SuperEvolve"].includes(a.moveKind)&&!a.choices?.length))return send(a);
       return choicePanel(a);
     }
+    case "mode-pick": {
+      const c=activeChoiceContext();if(!c||!c.mode?.options.some(o=>o.ordinal===Number(v)))return;
+      const input=$("#choices");input.value=v;
+      if(!c.mode.simple)input.closest("details").open=true;
+      displayChoiceSelection();return;
+    }
+    case "choice-clear":
+      if(activeChoiceContext()){$("#choices").value="";displayChoiceSelection();}return;
     case "pick":
+      if(!activeChoiceContext())return;
       $("#choices").closest("details").open=true;
       $("#choices").value += ($("#choices").value ? "," : "") + v;
-      return;
+      displayChoiceSelection();return;
     case "submit": {
       const raw = $("#choices").value.trim();
       if (raw && !/^\d+([,， ]+\d+)*$/.test(raw)) throw Error("请输入整数序号");
-      const a=actions[v], picks=raw?raw.split(/[,， ]+/).map(Number):[];
-      if(!a)return;
+      const context=activeChoiceContext(),a=actions[v], picks=raw?raw.split(/[,， ]+/).map(Number):[];
+      if(!context||a!==context.action)return;
+      if(context.mode&&!picks.length)throw Error("请先选择要发动的能力");
+      if(context.mode?.simple&&picks.length!==1)throw Error("请选择一项能力");
       if(picks.length&&Array.isArray(a.choices)&&picks[0]>=a.choices.length)throw Error("首次选择超出候选范围");
       return send(a,picks);
     }
