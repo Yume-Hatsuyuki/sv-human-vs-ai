@@ -692,6 +692,40 @@ export function battleVisualDiff(before,after){
  return changes;
 }
 
+// The API has no dedicated burn event. A full-hand transition can reveal
+// missing draw IDs via the own deck multiset, but it does not prove why a
+// card left the deck. Never attribute hidden opponent cards.
+export function overflowDrawEvidence(before,after){
+ if(!before?.battle||!after?.battle||before.gameId!==after.gameId||Number(before.yourSeat)!==Number(after.yourSeat)||Number(after.seq)<=Number(before.seq)||String(before.phase).startsWith("mulligan")||String(after.phase).startsWith("mulligan"))return [];
+ const seat=Number(after.yourSeat);if(![0,1].includes(seat))return [];
+ const side=seat?"second":"first",a=before.battle[side],b=after.battle[side];
+ if(!Array.isArray(a?.deck)||!Array.isArray(b?.deck)||!Array.isArray(a.hand)||!Array.isArray(b.hand)||Number(b.handCount)!==9||b.hand.length!==9||Number(a.handCount)!==a.hand.length||a.deck.length!==Number(a.deckCount)||b.deck.length!==Number(b.deckCount))return [];
+ const key=c=>{const ref=c?.card??c;return ref?.cardId==null?null:JSON.stringify([String(ref.cardId),ref.form??"base"]);};
+ const counts=list=>{const m=new Map();for(const c of list){const k=key(c);if(k==null)return null;m.set(k,(m.get(k)||0)+1);}return m;};
+ const oldDeck=counts(a.deck),newDeck=counts(b.deck),oldHand=counts(a.hand),newHand=counts(b.hand);
+ if(!oldDeck||!newDeck||!oldHand||!newHand)return [];
+ const lost=new Map();
+ for(const [k,n] of newDeck)if(n>(oldDeck.get(k)||0))return [];
+ for(const [k,n] of oldDeck){const delta=n-(newDeck.get(k)||0);if(delta>0)lost.set(k,delta);}
+ if(!lost.size)return [];
+ // For an unambiguous one-action turn-start draw, require unchanged hand
+ // multiset and board; any other effects still make this an inference.
+ const unchanged=(x,y)=>x.size===y.size&&[...x].every(([k,n])=>y.get(k)===n);
+ const start=Number(after.seq)===Number(before.seq)+1&&!before.isYourTurn&&after.isYourTurn&&Number(a.handCount)===9&&unchanged(oldHand,newHand);
+ const removed=[...lost.values()].reduce((x,y)=>x+y,0);
+ if(start&&removed===1&&JSON.stringify(a.board||[])===JSON.stringify(b.board||[])){
+   const [id]=JSON.parse(lost.keys().next().value);
+   return [{kind:"overflowCard",zone:"hand",id,count:1,seq:after.seq,inferred:true}];
+ }
+ // When all observable hand increases are consistent with deck losses,
+ // keep a candidate set instead of asserting which cards actually burned.
+ // Hand removals or generated cards make the attribution ambiguous.
+ let additions=0;
+ for(const [k,n] of oldHand)if((newHand.get(k)||0)<n)return [];
+ for(const [k,n] of newHand){const delta=n-(oldHand.get(k)||0);if(delta>0){if(delta>(lost.get(k)||0))return [];additions+=delta;lost.set(k,lost.get(k)-delta);}}
+ if(removed<=additions)return [];
+ return [...lost].filter(([,n])=>n>0).map(([k,count])=>({kind:"overflowCard",zone:"hand",id:JSON.parse(k)[0],count,seq:after.seq,inferred:true}));
+}
 export function handCapacity(count){
  const n=fxNumber(count);
  return {count:n,remaining:n==null?null:Math.max(0,9-n),tone:n==null?"":n>=9?"full":n===8?"warn":""};

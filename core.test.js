@@ -733,3 +733,17 @@ test("10844120 captured state: eight remaining cards, seven first ordinals for t
  assert.equal(choiceStagePayload(p.stages,[]),null);
  assert.equal(choiceStagePayload(p.stages,[1]),null);
 });
+
+test("full-hand draw identifies only own deck-difference candidates, not opponent or stale state",async()=>{
+ const {overflowDrawEvidence}=await import("./public/core.js");
+ const card=id=>({card:{cardId:id,form:"base"}});
+ const hand=Array.from({length:9},(_,i)=>card(i+1));
+ const before={gameId:"g",seq:20,yourSeat:0,isYourTurn:false,phase:"playing",battle:{first:{hand,handCount:9,deck:[card(99),card(99),card(88)],deckCount:3,board:[]},second:{}}};
+ const after={...before,seq:21,isYourTurn:true,battle:{...before.battle,first:{...before.battle.first,deck:[card(99),card(88)],deckCount:2}}};
+ assert.deepEqual(overflowDrawEvidence(before,after),[{kind:"overflowCard",zone:"hand",id:"99",count:1,seq:21,inferred:true}]);
+ assert.deepEqual(overflowDrawEvidence(after,after),[]);
+ assert.deepEqual(overflowDrawEvidence(before,{...after,gameId:"other"}),[]);
+ assert.deepEqual(overflowDrawEvidence(before,{...after,battle:{...after.battle,first:{...after.battle.first,deck:null}}}),[]);
+ const changed={...after,battle:{...after.battle,first:{...after.battle.first,hand:[...hand.slice(0,8),card(99)]}}};
+ assert.deepEqual(overflowDrawEvidence(before,changed),[]);
+});

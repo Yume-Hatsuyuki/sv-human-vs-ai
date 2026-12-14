@@ -1,4 +1,4 @@
-import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -28,7 +28,7 @@ let key = read("key") || "",
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
   msgTimer, evoToastTimer, evoToastQueue=[],
-  visualPrevious=null, visualArchive=[], lastLifeFeedback=[], lifePopupTimer=null, cueQueue=[], cueTimer=null, cueEpoch=0, cueRequests=Promise.resolve(), activeBattleCue=null, opponentLogCache=null,
+  visualPrevious=null, visualArchive=[], overflowArchive=[], historyRequest=0, lastLifeFeedback=[], lifePopupTimer=null, cueQueue=[], cueTimer=null, cueEpoch=0, cueRequests=Promise.resolve(), activeBattleCue=null, opponentLogCache=null,
   busy = false,
   selection = new Set(),
   actions = [],
@@ -71,6 +71,7 @@ const error = (e) => {
 };
 function close() {
   choiceContext=null;confirmContext=null;resignContext=null;
+  historyRequest++;delete modal.dataset.historyView;
   document.body.append($("#notice"));
   modal.close();
   modal.classList.remove("deck-dialog");
@@ -524,7 +525,7 @@ function resetBattleVisuals(){
  cancelPresentation(false);
  resetCardVoices();
  cancelHandDrag();clearTurnNotice();turnNoticeKey=null;
- visualPrevious=null;visualArchive=[];lastLifeFeedback=[];opponentLogCache=null;
+ visualPrevious=null;visualArchive=[];overflowArchive=[];lastLifeFeedback=[];opponentLogCache=null;
  clearLifePopup();clearActionCues();
  document.getElementById("battle-fx-layer")?.remove();
 }
@@ -654,8 +655,17 @@ function describeVisual(e){
  case "handWarn":return side+" 手牌 8/9 · 仅剩1格";
  case "handFull":return side+" 手牌已满";
  case "overflowRisk":return side+" 牌库减少 "+e.count+" · 满手，可能爆牌";
+ case "overflowCard":return "疑似爆牌 · "+name+" ×"+(e.count||1)+"（牌库差分）";
  default:return "";
  }
+}
+function overflowHistoryHtml(){
+ return overflowArchive.length?'<p class="muted">以下卡牌由满手时的己方牌库与手牌变化推断，Arena 未提供独立爆牌事件。</p><div class="history-list">'+overflowArchive.map(e=>historyStrip({id:e.id,text:describeVisual(e),meta:"Seq "+e.seq,side:"self"})).join("")+'</div>':'<p>尚无可识别的爆牌卡牌。无法唯一确定时不会猜测卡名。</p>';
+}
+function overflowNoticeHtml(){
+ const e=overflowArchive[0];if(!e)return "";
+ const recent=overflowArchive.filter(x=>String(x.seq)===String(e.seq));
+ return '<div class="overflow-notice" role="status"><small>最近疑似爆牌</small>'+recent.map(x=>'<button data-id="hand-info:'+esc(x.id)+'" class="overflow-card">'+historyArt(x.id)+'<span>'+esc(cards[x.id]?.[0]||x.id)+' ×'+esc(x.count)+'</span></button>').join("")+btn("history-tab:overflow","查看爆牌记录")+'</div>';
 }
 function handMini(id,count=1){
  const name=cards[id]?.[0]||id,hash=cards[id]?.[5];
@@ -1229,7 +1239,7 @@ function startPresentation(before,after,confirmed=null,info=null){
  return true;
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&presentationActive)cancelPresentation(true);});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&presentationActive){e.preventDefault();cancelPresentation(true);}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&presentationActive&&!modal.open){e.preventDefault();cancelPresentation(true);}});
 
 function render(confirmed=null,settled=false) {
   if(presentationActive)return;
@@ -1284,7 +1294,7 @@ function render(confirmed=null,settled=false) {
   const battleMarkup='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<aside class="battle-left-rail"><div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div>'+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
-    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+counters(me,true)+'</aside>'+
+    '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section>'+overflowNoticeHtml()+'</div>'+counters(me,true)+'</aside>'+
     '<div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-field"><div class="battle-info-lane" role="complementary" aria-label="战场临时信息"><section class="battle-info-history"><small id="opponent-turn-heading">对手上一轮行动</small><div id="opponent-turn-log"></div></section><section class="battle-info-current"><small>临时行动</small><div id="battle-cue-dock"></div></section></div><div class="field-half enemy-field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half own-field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
     '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
@@ -1309,7 +1319,7 @@ function render(confirmed=null,settled=false) {
   // Critical information remains available even when animations are disabled.
   if(done){clearLifePopup();clearActionCues();}
   else if(lifeEvents.length&&!settled)showLifePopup(lifeEvents);
-
+  if(modal.open&&modal.dataset.historyView==="list"&&historyTab==="changes")void history(true);
 }
 function officialClassHtml(value){
  const icon=classIcon(value);
@@ -1411,18 +1421,29 @@ function historyCardRows(groups,labels){
  }
  return '<div class="history-list history-grouped">'+out+'</div>';
 }
-async function history() {
+async function history(live=false) {
+  if(!game||live&&(!modal.open||modal.dataset.historyView!=="list"))return;
   const [me, other] = sides(), p = historySide ? other : me;
-  const tabs = [["logs","记录"],["changes","局面变化"],["used","使用"],["destroyed","破坏"],["details","详细信息"],["initial","初始牌组"],["deck","剩余牌组"],["public","公开手牌"],["artifacts","创造物"]];
+  const tabs = [["logs","记录"],["changes","局面变化"],["overflow","爆牌"],["used","使用"],["destroyed","破坏"],["details","详细信息"],["initial","初始牌组"],["deck","剩余牌组"],["public","公开手牌"],["artifacts","创造物"]];
+  const tab=historyTab,side=historySide,id=game.gameId;
+  if(!live){
+    panel("对战记录",'<nav class="history-tabs history-main-tabs">'+tabs.map(([k,v])=>btn("history-tab:"+k,v,tab===k?"primary":"")).join("")+'</nav>'+
+      (!["logs","changes","overflow"].includes(tab)?'<nav class="history-tabs history-side-tabs">'+btn("history-side:0","自己",!side?"primary":"")+btn("history-side:1","对手",side?"primary":"")+'</nav>':"")+'<div id="history-content"><p>正在读取记录…</p></div>');
+    modal.dataset.historyView="list";
+  }
+  const request=++historyRequest;
   let content = "";
   if (historyTab === "logs") {
     try {
-      const logs=replay?(replay.logs||[]).filter(l=>Number(l.seq)<=Number(game.seq)):demo?demoLogs:(await api("games/"+game.gameId+"/spectate",undefined,"GET",true)).logs;
+      const logs=replay?(replay.logs||[]).filter(l=>Number(l.seq)<=Number(game.seq)):demo?demoLogs:Array.isArray(game.actionHistory)?game.actionHistory:(await api("games/"+id+"/spectate",undefined,"GET",true)).logs;
+      if(request!==historyRequest||!game||game.gameId!==id)return;
       content='<div class="history-list history-timeline">'+historyLogRows(logs)+'</div>';
       if (!logs?.length) content='<p>暂无记录</p>';
     } catch(e) { content='<p>记录获取失败：'+esc(e.message)+'</p>'+btn("history","重试"); }
   } else if (historyTab === "changes") {
     content='<div class="history-list visual-history">'+(visualArchive.length?visualArchive.map(e=>historyStrip({id:e.id,text:describeVisual(e),side:e.zone==="enemy"?"opponent":"self"})).join(""):"<p>暂无局面变化记录</p>")+'</div>';
+  } else if (historyTab === "overflow") {
+    content=overflowHistoryHtml();
   } else if (historyTab === "details") {
     const costs=originalCosts(p.playedOrigCostMask), shown=Array.from({length:8},(_,i)=>i+1);
     content='<p>已使用的原始费用种类（1–8）：'+(p.playedOrigCostMask==null?"未提供":shown.filter(x=>costs.includes(x)).length)+'</p><div class="cost-grid">'+shown.map(x=>'<span class="'+(costs.includes(x)?"used-cost":"")+'">'+x+'</span>').join("")+'</div>'+
@@ -1444,10 +1465,14 @@ async function history() {
         historyCardRows(groups,labels);
     }
   }
-  panel("对战记录",'<nav class="history-tabs history-main-tabs">'+tabs.map(([k,v])=>btn("history-tab:"+k,v,historyTab===k?"primary":"")).join("")+'</nav>'+
-    (!["logs","changes"].includes(historyTab)?'<nav class="history-tabs history-side-tabs">'+btn("history-side:0","自己",!historySide?"primary":"")+btn("history-side:1","对手",historySide?"primary":"")+'</nav>':"")+content);
-  const list=modal.querySelector(".history-timeline");
-  if(list)list.scrollTop=list.scrollHeight;
+  if(request!==historyRequest||!modal.open||modal.dataset.historyView!=="list"||game?.gameId!==id||historyTab!==tab||historySide!==side)return;
+  const root=modal.querySelector("#history-content");if(!root)return;
+  const old=root.querySelector(".history-list"),top=old?.scrollTop||0,outer=modal.scrollTop;
+  const bottom=!old||old.scrollHeight-old.clientHeight-top<24;
+  if(root.innerHTML!==content)root.innerHTML=content;
+  const list=root.querySelector(".history-list");
+  if(list)list.scrollTop=tab==="logs"&&(!live||bottom)?list.scrollHeight:top;
+  if(live)modal.scrollTop=outer;
 }
 function detail(id, c, ops = []) {
   const [name, cost, atk, hp, text, , , evo] = cards[id] || [];
@@ -1649,13 +1674,19 @@ function accept(data, submittedAt=null, confirmed=null) {
   const previous=game;
   if(game?.gameId!==data.gameId){announced.clear();clearEvolutionToast();}
   if(game?.gameId!==data.gameId||String(game?.seq)!==String(data.seq)||!data.isYourTurn||data.status==='finished')pendingChoice=null;
-  if (game?.seq !== data.seq) {
+  const sameGame=previous?.gameId===data.gameId;
+  const readOnlyHistory=sameGame&&modal.open&&["list","detail"].includes(modal.dataset.historyView);
+  if(!sameGame)overflowArchive=[];
+  const overflow=overflowDrawEvidence(previous,data);
+  if(overflow.length)overflowArchive=[...overflow,...overflowArchive].slice(0,80);
+  if (game?.seq !== data.seq||!sameGame) {
     selection.clear();
     attackSource = null;
     focusCard = null;
-    close();
+    if(!readOnlyHistory)close();
   }
   game = data;
+  if(readOnlyHistory&&modal.dataset.historyView==="list")void history(true);
   if(previous?.gameId!==data.gameId){cancelPresentation(false);resetCardVoices();}
   prepareTurnClock(data,submittedAt);
   const staged=startPresentation(previous,data,confirmed);
@@ -2195,7 +2226,7 @@ function moveHandDrag(e){
 }
 async function runCommand(id){
  if(busy)return;
- if(presentationActive){
+ if(presentationActive&&!(["history","history-tab","history-side","history-card","hand-info","close"].includes(commandParts(id)?.[0])&&(modal.dataset.historyView||["history","history-tab"].includes(commandParts(id)?.[0])))){
    // Only an explicit skip (or leaving the board) cancels the animation.
    // Clicks on stale cards are ignored, not reinterpreted or used to skip.
    if(id!=="presentation-skip"&&id!=="menu"&&id!=="home")return;
@@ -2410,8 +2441,11 @@ async function click(id) {
       historySide=+v; return history();
     case "hand-info":
       return detail(v);
-    case "history-card":
-      detail(v);modal.insertAdjacentHTML("beforeend",btn("history","返回对战记录"));return;
+    case "history-card": {
+      const fromHistory=modal.open&&["list","detail"].includes(modal.dataset.historyView);
+      detail(v);if(fromHistory)modal.dataset.historyView="detail";
+      modal.insertAdjacentHTML("beforeend",btn("history","返回对战记录"));return;
+    }
     case "cancel-choice":
       pendingChoice=null;focusCard=null;return render();
     case "choice-advanced": {
