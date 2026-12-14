@@ -1,4 +1,4 @@
-import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, discardSelectionPayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, alternateModes, alternateModeKind, alternateModeLabel, resolveAlternateMode, alternatePlayPlan, alternateFormCard, abilityConditions, relatedCards, classIcon, catalogueKind, leaderResourcePlan, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, discardSelectionPayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, alternateModes, alternateModeKind, alternateModeLabel, resolveAlternateMode, alternatePlayPlan, alternatePreviewPlan, alternateFormCard, abilityConditions, relatedCards, classIcon, catalogueKind, leaderResourcePlan, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -847,10 +847,12 @@ function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOp
     const tiles=list.map((c,i)=>{
       const ops=interactive?valid(z,i):[], signal=readiness(z,c,ops,ownTurn,other.board);
       const baseCard=cards[idOf(c)]||[];
-      const pp=Number(me.pp),extra=extraPpStatus(me,ownTurn).available?1:0;
-      const alt=z==="hand"?alternatePlayPlan(baseCard,ops,Number.isFinite(pp)?pp+extra:null):[];
+      const pp=resourceNumber(me.pp),extra=extraPpStatus(me,ownTurn).available?1:0;
+      const availablePp=pp==null?null:pp+extra;
+      const alt=z==="hand"?alternatePlayPlan(baseCard,ops,availablePp):[];
       const formKind=c.card?.form==="amulet"?"crystallize":c.card?.form==="spell"?"accelerate":null;
-      const activeAlt=z==="hand"&&alt.length===1&&!ops.some(a=>["Play","PlayEnhanced"].includes(a.moveKind))?alt[0].mode:null;
+      const preview=z==="hand"&&!mull&&!done?alternatePreviewPlan(baseCard,c,ops,availablePp):null;
+      const activeAlt=preview?.mode||null;
       const formMode=formKind?resolveAlternateMode(baseCard,formKind):activeAlt;
       const appearance=formMode?.imageHash?alternateFormCard(baseCard,formMode):baseCard;
       const battlefieldStatus=battlefieldStatusPlan(c,appearance,z);
@@ -859,12 +861,12 @@ function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOp
       let statPlan=officialStatPlan(c,appearance,z);
       if(z==="hand"&&activeAlt){
         statPlan=statPlan.filter(s=>s.kind!=="cost"&&(!activeAlt.imageHash||!["attack","health"].includes(s.kind)));
-        if(!activeAlt.imageHash&&baseCard[5])statPlan.push({kind:"cost",value:activeAlt.cost,tone:"stat-up",overlay:true});
+        if(!activeAlt.imageHash&&baseCard[5])statPlan.push({kind:"cost",value:activeAlt.cost,tone:preview.legal?"stat-up":"",overlay:true});
       }
       const officialStats=officialStatMarkup(statPlan.filter(s=>s.overlay),z+"-"+i);
       const legacyStats=statPlan.filter(s=>!s.overlay).map(s=>stat(s.kind==="health"?"defense-stat":s.kind+"-stat",s.value,s.tone)).join("");
       const status=battlefieldStatusMarkup(battlefieldStatus)+officialStats+legacyStats+(c.type==="follower"?"":c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"");
-      const handCost=alt.length?'<span class="alternate-play-badge">'+alt.map(x=>esc(x.label+(x.mode?" "+x.mode.cost:" · 费用未知"))).join(" / ")+'</span>':formKind&&!formMode?.imageHash?'<span class="alternate-play-badge">'+esc(alternateModeLabel(formKind))+'</span>':"";
+      const handCost=preview?'<span class="alternate-play-badge'+(preview.legal?"":" alternate-preview")+'" title="'+esc(preview.legal?"当前可用":"形态预览 · 当前不可使用")+'">'+esc(alternateModeLabel(activeAlt.kind)+" "+activeAlt.cost)+'</span>':alt.length?'<span class="alternate-play-badge">'+alt.map(x=>esc(x.label+(x.mode?" "+x.mode.cost:" · 费用未知"))).join(" / ")+'</span>':formKind&&!formMode?.imageHash?'<span class="alternate-play-badge">'+esc(alternateModeLabel(formKind))+'</span>':"";
       const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
       const draggable=z==="hand"&&ownTurn&&!replay&&!pendingChoice&&dragPlayActions(actions,me.hand,i).length>0;
       const attackDraggable=z==="board"&&ownTurn&&!replay&&!pendingChoice&&dragAttackTargets(actions,me.board,other.board,i).length>0;

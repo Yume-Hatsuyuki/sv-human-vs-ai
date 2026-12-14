@@ -789,3 +789,19 @@ test("alternate play modes use legal action type and keep base fanfare separate"
  const me={hand:[1,2,3,4,5].map(cardId=>({card:{cardId}}))};
  assert.ok(sequentialChoicePlan({actionType:"move",moveKind:"Play",index:0,choices:[0,1,2]},base,me,{board:[]}));
 });
+
+test("alternate cost preview follows affordability even with no legal move",async()=>{
+ const {alternatePreviewPlan}=await import("./public/core.js");
+ const mode={kind:"accelerate",cost:3,text:"使自己的能量点最大值+1。"};
+ const card=["双子",8,6,6,"","base",null,"",null,{alternateModes:[mode]}];
+ const hand={card:{cardId:10844120,form:"base"},costModifier:0,tempCostDelta:0};
+ for(const pp of [0,1,2,3,7])assert.deepEqual(alternatePreviewPlan(card,hand,[],pp),{mode,legal:false});
+ assert.deepEqual(alternatePreviewPlan(card,hand,[{moveKind:"PlayAsAccelerate"}],3),{mode,legal:true});
+ assert.equal(alternatePreviewPlan(card,hand,[{moveKind:"Play"}],8),null);
+ assert.equal(alternatePreviewPlan(card,hand,[],8),null);
+ assert.equal(alternatePreviewPlan(card,{...hand,costModifier:-5},[],3),null);
+ assert.equal(alternatePreviewPlan(card,hand,[],null),null);
+ const crystallize={kind:"crystallize",cost:2,text:"【吟唱_3】"};
+ const amulet=["结晶测试",7,4,4,"","base",null,"",null,{alternateModes:[crystallize]}];
+ assert.deepEqual(alternatePreviewPlan(amulet,hand,[],1),{mode:crystallize,legal:false});
+});

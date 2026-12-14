@@ -874,6 +874,23 @@ export function alternatePlayPlan(card,ops=[],availablePp=null){
  const kinds=[...new Set(ops.map(a=>alternateModeKind(a.moveKind)).filter(Boolean))];
  return kinds.map(kind=>({kind,label:alternateModeLabel(kind),mode:resolveAlternateMode(card,kind,availablePp)}));
 }
+// Display the lower-cost form even when neither form is affordable.
+ // Only legalActions can authorize a play. A preview must not create one.
+export function alternatePreviewPlan(card,instance={},ops=[],availablePp=null){
+ const actual=alternatePlayPlan(card,ops,availablePp);
+ if(ops.some(a=>["Play","PlayEnhanced"].includes(a.moveKind)))return null;
+ if(actual.length)return actual.length===1&&actual[0].mode?{mode:actual[0].mode,legal:true}:null;
+ if(instance.card?.form&&instance.card.form!=="base")return null;
+ const pp=resourceNumber(availablePp),cost=visualCardStats(instance,card,"hand").cost;
+ if(pp==null||cost==null||pp>=cost)return null;
+ const modes=alternateModes(card).filter(m=>m.cost<cost).sort((a,b)=>a.cost-b.cost);
+ if(!modes.length)return null;
+ // When multiple alternatives exist, show the highest affordable mode
+ // only when unique; if none is affordable, show the cheapest unique one.
+ const payable=modes.filter(m=>m.cost<=pp);
+ const target=payable.length?payable[payable.length-1]:modes[0];
+ return modes.filter(m=>m.cost===target.cost).length===1?{mode:target,legal:false}:null;
+}
 export function alternateFormCard(card=[],mode=null){
  if(!mode)return card;
  const c=[...card];
