@@ -623,3 +623,95 @@ em {
  .pp-beads {gap:1px}
  .stable-board .orb {font-size:11px;border-width:2px}
 }
+
+/* Reference wireframe. Explicit non-overlapping tracks; the only overlays are
+   transient notices/results. Full card images always retain their aspect ratio. */
+.table.reference-board {
+  display:grid;grid-template-columns:minmax(0,15fr) minmax(0,68fr) minmax(0,17fr);
+  grid-template-rows:minmax(0,17fr) minmax(0,50fr) minmax(0,10fr) minmax(0,23fr);
+  gap:clamp(5px,.7vh,10px) clamp(6px,.7vw,14px);padding:clamp(8px,1.2vh,18px) clamp(8px,1vw,18px);
+  background:#202b32;color:#e5e9e5;overflow:hidden;isolation:isolate;
+}
+.reference-board::before {display:none}
+.reference-board>* {min-width:0;min-height:0}
+.reference-board .top-left {grid-area:1/1;display:flex;align-items:flex-start;justify-content:flex-start}
+.reference-board .menu,.reference-board .history-button {position:static;margin:0;padding:7px 10px;font-size:clamp(11px,1.1vw,18px);border:1px solid #7692a0;background:linear-gradient(#425865,#2d414d);border-radius:7px;line-height:1.3}
+.reference-top {grid-area:1/2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
+.reference-top .opponent-cards {grid-column:1;display:flex;width:100%;max-width:none;gap:2px;height:72%;padding:3px;border:1px solid #6d899a;border-radius:5px;background:#2b4655;align-items:stretch}
+.reference-top .opponent-cards span {flex:1;min-width:0;aspect-ratio:auto;height:100%;font-size:clamp(9px,1.2vw,18px);border-color:#7993a2;background:radial-gradient(#376476,#20313c 65%)}
+.reference-leader {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;align-self:center;justify-self:center;width:100%;max-width:250px;height:100%;padding:4px 24px 4px 5px;border:1px solid #a693bb;border-radius:12px;background:#554768;line-height:1.15}
+.reference-top .enemy-leader {grid-column:2;height:95%}
+.reference-board>.own-leader {grid-area:3/2;width:30%;height:100%}
+.reference-leader strong {font-size:clamp(12px,1.4vw,22px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reference-leader small {color:#e1d5e9;font-size:clamp(9px,.75vw,13px)}
+.reference-leader .life {position:absolute;right:4px;top:8%;min-width:1.65em;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:#974f4f;color:#fff7e7;font-size:clamp(15px,2vw,30px);box-shadow:0 2px 5px #0005}
+.reference-leader .evo-points {display:flex;justify-content:center;gap:5px;font-size:clamp(10px,1vw,16px)}
+.reference-leader .evo-points span {border:1px solid #a192b4;padding:2px 5px;border-radius:4px;white-space:nowrap}
+.reference-leader .evo-points .ep-live {border-color:#f9d978}
+.reference-leader .evo-points .sep-live {border-color:#e0acff}
+.reference-leader .leader-target {background:none;border:0;display:flex;flex-direction:column;align-items:center;padding:0;margin:0}
+.reference-leader .crests {position:absolute;left:calc(100% + 6px);top:10%;width:10vw;max-width:none;flex-wrap:wrap;overflow:visible;z-index:2}
+.reference-leader .crest {max-width:100%;background:#303b43}
+.reference-counts {display:flex;flex-direction:column;justify-content:center;gap:5px;text-align:center;font-size:clamp(10px,1.05vw,16px)}
+.reference-counts span {padding:5px 3px;border-radius:5px;background:#354650;line-height:1.2}
+.reference-counts span:first-child {background:#623f42}
+.enemy-counts {grid-area:1/3;align-self:start}
+.own-counts {grid-area:4/1;align-self:end}
+.reference-side {grid-area:2/1/4/2;display:grid;grid-template-rows:minmax(0,58fr) auto minmax(0,32fr);gap:8px}
+.inspector,.effect-panel {display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#35434c;border:1px solid #718794;border-radius:7px;padding:7px;color:#e0e7e9}
+.inspector-heading {text-align:center;flex:none;font-size:clamp(11px,1.15vw,18px);padding-bottom:5px;border-bottom:1px solid #74828b}
+.inspector-body {overflow:auto;min-height:0;flex:1;padding:5px 1px;line-height:1.45;font-size:clamp(11px,.95vw,16px);scrollbar-width:thin}
+.inspector-body .muted {color:#b1c2c9;text-align:center;font-size:.95em}
+.inspector-name {font-weight:700;color:#fff4d5;overflow-wrap:anywhere}
+.inspector-meta,.inspector-keywords {color:#b6e0cf;font-size:.9em}
+.inspector-text {white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0}
+.inspector-actions {display:grid;gap:3px}
+.inspector-actions button {font-size:clamp(10px,.9vw,14px);padding:4px;margin:0;overflow-wrap:anywhere}
+.effect-panel {background:#303d46}
+#effect-info {padding:7px 1px;font-size:clamp(11px,.95vw,16px);overflow:auto}
+.reference-field {grid-area:2/2;display:grid;grid-template-rows:minmax(0,47fr) minmax(0,6fr) minmax(0,47fr);min-height:0;min-width:0;border:1px solid #7a8b70;border-radius:18px;padding:5px 2%;background:radial-gradient(ellipse at center,#455349,#303e38);box-shadow:inset 0 0 35px #14242344}
+.field-half {display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0}
+.field-label {text-align:center;color:#c0c9bd;font-size:clamp(10px,1.05vw,16px);line-height:1.1;padding:3px}
+.reference-board .reference-field .row {display:block;position:static;width:auto;height:100%;padding:0;min-height:0;min-width:0}
+.slot-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,.85vw,14px);width:min(91%,85vh);height:100%;min-height:0;margin:auto;align-items:center}
+.board-slot {height:100%;min-height:0;max-height:100%;min-width:0;display:grid;place-items:center;border:1px dashed #89958a;border-radius:10px;background:#ffffff08;container-type:size}
+.reference-board .board-slot .tile {width:min(93cqw,72cqh);height:auto;max-height:none;max-width:none;aspect-ratio:530/687;margin:0;flex:none;overflow:visible}
+.reference-board .tile img {border-radius:inherit;object-fit:contain}
+.reference-board .turn {position:static;min-height:0;font-size:clamp(10px,.95vw,16px);color:#e3d7ad;border-top:1px dashed #829080;background:none;letter-spacing:.04em;line-height:1}
+.reference-board .hand {grid-area:4/2;display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;gap:clamp(4px,.65vw,11px);padding:2px 4px 4px;background:#29353c;border-radius:7px;container-type:size;min-height:0;min-width:0;overflow:visible}
+.reference-board .hand .tile {width:min(74cqh,var(--share,12%));height:auto;aspect-ratio:530/687;max-height:none;flex:0 0 auto;margin:0;overflow:visible}
+.reference-board .hand .tile+.tile {margin-left:0}
+.reference-board .hand .tile:hover,.reference-board .hand .tile:focus-visible {transform:translateY(-5%) scale(1.06);z-index:8}
+.reference-board .row .tile .evo-badge {inset:0 auto auto 0;width:1.7em;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:2px solid #ffe09b;background:#836224;color:#fff;font-size:clamp(11px,1.1vw,18px);line-height:1;z-index:4}
+.reference-board .row .tile .super-badge {background:#5d3887;border-color:#e6bfff}
+.reference-board .hand .cost-stat {inset:0 auto auto 0;width:23%;aspect-ratio:1;padding:0;display:grid;place-items:center;font-size:clamp(11px,1.25vw,20px);line-height:1}
+.reference-board .reference-controls {position:static;grid-area:2/3/4/4;display:grid;grid-template-rows:minmax(0,26fr) minmax(0,40fr) minmax(0,34fr);align-items:center;gap:6px;transform:none;min-width:0;min-height:0;padding:0 0 2px}
+.reference-controls .enemy-control,.reference-controls .turn-control,.reference-controls .own-control {grid-row:auto;align-self:center;padding:0}
+.reference-controls .own-control {gap:5px}
+.reference-controls .orb {width:min(100%,18vh);margin:0 auto;display:grid;place-items:center;line-height:1.25;font-size:clamp(12px,1.8vw,28px);border-color:#82bce5;background:radial-gradient(#216198,#17436d 75%);box-shadow:0 0 10px #7ab7d24d}
+.reference-controls .waiting-orb {background:radial-gradient(#6a3d4a,#291d38)}
+.reference-controls .pp-box {background:#2c493e;border-color:#789680}
+.reference-controls .extra-pp.extra-live {background:#a87534}
+.reference-board.reference-mulligan .hand {grid-area:2/2;z-index:6;align-items:center;background:#202e3e;gap:4%;border:2px solid #a6b1b8}
+.reference-board.reference-mulligan .hand .tile {width:min(74cqh,24%);margin:0}
+.reference-board.reference-mulligan .reference-controls .orb {aspect-ratio:auto;width:100%;border-radius:9px;padding:10px}
+@media(max-width:760px) and (orientation:portrait){
+ .table.reference-board {grid-template-columns:minmax(0,22fr) minmax(0,59fr) minmax(0,19fr);grid-template-rows:16fr 49fr 10fr 25fr;gap:4px;padding:5px}
+ .reference-top {grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:3px}
+ .reference-top .opponent-cards {height:55%;flex-wrap:wrap}
+ .reference-top .opponent-cards span {height:45%;flex:1 1 20%}
+ .reference-board>.own-leader {width:85%}
+ .reference-leader {padding:2px 18px 2px 2px;border-radius:6px}
+ .reference-leader .life {right:2px}
+ .reference-leader .crests {display:none}
+ .reference-field {padding:2px;border-radius:7px}
+ .slot-grid {width:100%;gap:3px}
+ .board-slot {border-radius:4px}
+ .reference-board .hand {gap:2px;padding:1px}
+ .reference-board .hand .tile {width:min(74cqh,var(--share,12%))}
+ .reference-controls .pp-box {padding:3px 2px}
+ .reference-controls .orb {font-size:11px;border-width:2px}
+ .reference-board .menu,.reference-board .history-button {padding:4px 2px;font-size:10px}
+ .reference-side {gap:4px}
+ .inspector,.effect-panel {padding:4px}
+}

@@ -27,7 +27,7 @@ let key = read("key") || "",
   busy = false,
   selection = new Set(),
   actions = [],
-  demo = false, historyTab = "logs", historySide = 0, demoLogs = [], attackSource = null, announced = new Set(), resultDismissed = false;
+  demo = false, historyTab = "logs", historySide = 0, demoLogs = [], attackSource = null, announced = new Set(), resultDismissed = false, focusCard = null;
 const error = (e) => {
   const n = $("#notice");
   (modal.open ? modal : document.body).append(n);
@@ -134,6 +134,7 @@ function home() {
   attackSource = null;
   announced.clear();
   resultDismissed = false;
+  focusCard = null;
   close();
   main.innerHTML = `<header><strong>✧　SV　/　ARENA</strong><small>●　${agent ? esc(agent.name) : "尚未连接"}</small></header>
  <section class="hero"><small>✦　 H U M A N　 V S　 A I</small><h1>影之诗超凡世界 <span>人类对战AI 客户端</span></h1><div class="rule">◆</div>
@@ -302,18 +303,19 @@ function render() {
   actions = game.isYourTurn && !done ? (game.legalActions || []) : [];
   const evolutions = actions.filter(a => a.moveKind === "Evolve" || a.moveKind === "SuperEvolve");
   const attackOps = attackSource == null ? [] : valid("board", attackSource).filter(a => ["Attack","AttackLeader"].includes(a.moveKind));
-  function stats(p, name, own) {
-    const ep = own && evolutions.some(a => a.moveKind === "Evolve");
-    const sep = own && evolutions.some(a => a.moveKind === "SuperEvolve");
-    const leader = '<strong>'+esc(name)+'</strong><small>'+(p.isSecond?"后手":"先手")+'</small><b class="life">♥ '+esc(p.life)+'</b>';
-    return '<div class="leader '+(own?'own-leader':'enemy-leader')+'">'+
-      (!own && attackOps.some(a => a.moveKind === "AttackLeader") ? btn("attack-leader",leader,"leader-target") : leader)+
-      '<span class="evo-points"><span class="'+(ep?'ep-live':'')+'">EP '+esc(p.ep)+'</span><span class="'+(sep?'sep-live':'')+'">SEP '+esc(p.sep)+'</span></span>'+
-      '<span>牌库 '+esc(p.deckCount)+'　手牌 '+esc(p.handCount)+'　墓场 '+esc(p.graveyardCount)+'</span>'+
-      crestBar(p)+'</div>';
+  function stats(p,name,own) {
+    const ep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="Evolve");
+    const sep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="SuperEvolve");
+    const leader='<strong>'+esc(name)+'</strong><small>'+(p.isSecond?"后手":"先手")+'</small><b class="life">'+esc(p.life)+'</b>';
+    return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
+      (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
+      '<span class="evo-points"><span class="'+(ep?'ep-live':'')+'">EP '+esc(p.ep)+'</span><span class="'+(sep?'sep-live':'')+'">SEP '+esc(p.sep)+'</span></span>'+crestBar(p)+'</div>';
+  }
+  function counters(p,own) {
+    return '<div class="reference-counts '+(own?"own-counts":"enemy-counts")+'"><span>墓场 <b>'+esc(p.graveyardCount)+'</b></span><span>手牌 <b>'+esc(p.handCount)+'</b>　牌库 <b>'+esc(p.deckCount)+'</b></span></div>';
   }
   function row(list, z) {
-    return '<div class="row '+z+'" style="--share:'+ (91/Math.max(1,list.length))+'%">'+list.map((c,i)=>{
+    const tiles=list.map((c,i)=>{
       const ops=valid(z,i), signal=readiness(z,c,ops,ownTurn,other.board);
       const status=c.type==="follower" ? '<b class="attack-stat">'+esc(c.attack)+'</b><b class="defense-stat">'+esc(c.maxDefense-c.damage)+'</b>' : c.countdown!=null ? '<b>'+esc(c.countdown)+'</b>' : "";
       const cost=cards[idOf(c)]?.[1];
@@ -326,7 +328,10 @@ function render() {
       const markers=(ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge" title="可超进化">S</span>':ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge" title="可进化">E</span>':"")+
         (c.isSuperEvolved?'<em>超</em>':c.isEvolved?'<em>进</em>':"");
       return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers,c.isSuperEvolved||c.isEvolved,classes);
-    }).join("")+'</div>';
+    });
+    if(z==="hand")return '<div class="row hand" style="--share:'+(92/Math.max(1,list.length))+'%">'+tiles.join("")+'</div>';
+    const start=Math.max(0,Math.floor((5-tiles.length)/2));
+    return '<div class="row '+z+'"><div class="slot-grid">'+Array.from({length:5},(_,i)=>'<div class="board-slot">'+(tiles[i-start]||"")+'</div>').join("")+'</div></div>';
   }
   const result = game.battle.isBothLose ? "双方落败" : game.battle.isDraw ? "平局" : game.battle.winner == game.yourSeat ? "胜利" : "败北";
   const turnText=done?result:mull?"起手换牌": "第 "+esc(me.turnCount)+" 回合";
@@ -341,16 +346,41 @@ function render() {
     if(ownTurn&&evolutions.some(a=>a.moveKind===kind)&&!announced.has(kind)){announced.add(kind);notices.push(label);}
   }
   const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+btn("dismiss-result","查看战场")+btn(demo?"demo":"home",demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
-  main.innerHTML='<section class="table stable-board '+(mull&&game.isYourTurn&&!done?'mulligan':'')+'">'+
-    '<div class="left-rail">'+btn("menu","☰ 菜单","menu")+ '<div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+btn("history","▤ 对战记录","history-button")+'</div>'+
-    stats(other,opponent||"对手",false)+row(other.board,"enemy")+
-    '<div class="turn">'+(demo?"演练 · ":"")+turnText+'　'+prompt+'</div>'+row(me.board,"board")+stats(me,agent&&!demo?agent.name:"我方",true)+row(me.hand||[],"hand")+
-    '<aside class="right-rail"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
-    (done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束回合","orb"):""):'<div class="orb waiting-orb">对手回合</div>')+
+  main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
+    '<div class="top-left">'+btn("menu","☰ 菜单","menu")+'</div><div class="reference-top"><div class="opponent-cards" title="对手手牌">'+Array.from({length:Math.min(9,Number(other.handCount)||0)},()=>'<span>◇</span>').join("")+'</div>'+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
+    '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
+    '<section class="effect-panel"><div class="inspector-heading">效果提示</div><div id="effect-info">'+esc(prompt)+'</div></section></div>'+
+    '<div class="reference-field"><div class="field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(demo?"演练 · ":"")+turnText+'　'+prompt+'</div><div class="field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
+    '<aside class="reference-controls"><div class="enemy-control">'+pp(other,false)+'</div><div class="turn-control">'+
+    (done?btn("show-result",result,"orb"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束<br>回合","orb"):""):'<div class="orb waiting-orb">对手<br>回合</div>')+
     (attackSource!=null?btn("cancel-attack","取消攻击"):"")+'</div><div class="own-control">'+pp(me,true)+
     (me.isSecond?'<div class="extra-pp '+(extra.available?'extra-live':'')+'"><strong>能量点 +1</strong><small>'+esc(extra.label)+'</small></div>':"")+'</div></aside>'+
+    stats(me,agent&&!demo?agent.name:"我方",true)+counters(me,true)+row(me.hand||[],"hand")+
     (notices.length?'<div class="unlock-toast" role="status">'+esc(notices.join("　·　"))+'</div>':"")+resultHtml+'</section>';
+  if(focusCard)showInspector(focusCard.zone,focusCard.index,true);
+
 }
+function showInspector(zone,index,pin=false) {
+  const node=$("#card-inspector"), effects=$("#effect-info");
+  if(!node||!game)return;
+  const [me,other]=sides(), c=(zone==="enemy"?other.board:me[zone])?.[index];
+  if(!c)return;
+  if(pin)focusCard={zone,index};
+  const id=idOf(c), [name,cost,atk,hp,text,,,evo]=cards[id]||[], ops=valid(zone,index);
+  const kw=["守护","疾驰","突进","必杀","吸血","屏障","离场消失","灵气","威压","潜伏","无视守护","攻击两次","攻击三次","无法攻击","最多受伤 3","免疫破坏","优先指定"].filter((_,i)=>c.keywords&(1<<i));
+  const attack=ops.find(a=>["Attack","AttackLeader"].includes(a.moveKind));
+  const buttons=(attack?btn("aim:"+attack.index,"选择攻击目标","primary"):"")+ops.filter(a=>!["Attack","AttackLeader"].includes(a.moveKind)).map(a=>btn("act:"+actions.indexOf(a),esc(verbs[a.moveKind]||a.moveKind)+(a.target!=null?" → "+esc(cards[a.targetCardId]?.[0]||a.targetCardName||(+a.target+1)):""),"primary")).join("");
+  const delta=Number(c.costModifier||0)+Number(c.tempCostDelta||0);
+  node.innerHTML='<div class="inspector-name">'+esc(name||ops[0]?.cardName||id)+'</div><div class="inspector-meta">费用 '+esc(cost==null?"—":Math.max(0,Number(cost)+delta))+(c.type==="follower"?'　'+esc(c.attack)+' / '+esc(c.maxDefense-c.damage):atk||hp?'　'+esc(atk)+' / '+esc(hp):"")+'</div>'+
+    '<div class="inspector-keywords">'+esc(kw.join(" · "))+'</div><div class="inspector-text">'+esc(((c.isEvolved||c.isSuperEvolved)&&evo)||text||"暂无卡牌描述")+'</div>'+
+    (pin?'<div class="inspector-actions">'+buttons+btn("unpin","取消选中","link")+'</div>':"");
+  if(effects)effects.textContent=ops.length?"可用："+[...new Set(ops.map(a=>verbs[a.moveKind]||a.moveKind))].join("、"):zone==="enemy"?"对手卡牌":"当前无可用操作";
+}
+document.addEventListener("pointerover",e=>{
+  if(focusCard||busy||modal.open)return;
+  const b=e.target.closest?.('[data-id^="card:"]');
+  if(b){const [,z,i]=b.dataset.id.split(":");showInspector(z,+i);}
+});
 async function history() {
   const [me, other] = sides(), p = historySide ? other : me;
   const tabs = [["logs","记录"],["used","使用"],["destroyed","破坏"],["details","详细信息"]];
@@ -444,6 +474,7 @@ function accept(data) {
   if (game?.seq !== data.seq) {
     selection.clear();
     attackSource = null;
+    focusCard = null;
     close();
   }
   game = data;
@@ -453,6 +484,7 @@ function accept(data) {
 }
 async function send(a, choices = []) {
   attackSource = null;
+  focusCard = null;
   if (demo) {
     practiceAction(a);
     return;
@@ -478,6 +510,7 @@ function practice() {
   demoLogs = [];
   announced.clear();
   resultDismissed = false;
+  focusCard = null;
   attackSource = null;
   selection.clear();
   const unit = (cardId, attack, maxDefense) => ({
@@ -707,6 +740,8 @@ async function click(id) {
       selection.clear();
       return joined(data);
     }
+    case "unpin":
+      focusCard=null; return render();
     case "dismiss-result":
       resultDismissed=true; return render();
     case "show-result":
@@ -748,7 +783,7 @@ async function click(id) {
         const a=valid("board",attackSource).find(a=>a.moveKind==="Attack"&&+a.target===+n);
         if(a)return send(a);
       }
-      return detail(idOf(c), c, valid(v, +n));
+      if(c)showInspector(v,+n,true); return;
     }
     case "redraw":
       return send(
@@ -760,9 +795,10 @@ async function click(id) {
     case "extra":
       return;
     case "aim":
-      attackSource=+v; close(); return render();
+      attackSource=+v; focusCard=null; close(); return render();
     case "act": {
       const a = actions[v];
+      if(!a)return;
       if (demo || ["Attack", "AttackLeader"].includes(a.moveKind) || (["Evolve","SuperEvolve"].includes(a.moveKind) && !a.choices?.length))
         return send(a);
       panel(
