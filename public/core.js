@@ -322,3 +322,12 @@ export function directChoicePlan(action, card, me, other) {
   if(zone==="enemy"&&targets.some(({c})=>!Number.isFinite(Number(c.keywords??0))||((Number(c.keywords||0)&(128|512|65536))!==0)||c.tempStealth))return null;
   return {zone,targets:targets.map(({index},ordinal)=>({index,ordinal})),explicit:false};
 }
+
+export function resolveOwnerName(agent,publicInfo){
+  if(!agent)return "";
+  const valid=v=>typeof v==="string"?v.trim():"";
+  const direct=valid(agent.ownerName);
+  if(direct)return direct;
+  const p=publicInfo?.agent;
+  return agent.id&&p?.agentId&&String(p.agentId).toLowerCase()===String(agent.id).toLowerCase()?valid(p.ownerName):"";
+}

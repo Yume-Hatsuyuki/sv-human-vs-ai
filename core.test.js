@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -174,4 +174,13 @@ test("single-target ability maps candidate ordinal to visible board position",()
  assert.equal(directChoicePlan(a,["x",1,1,1,"【入场曲】选择对手的战场上的1个随从，破坏该随从。选择自己的1张手牌，舍弃该手牌。"],me,other),null);
  assert.deepEqual(directChoicePlan({...a,moveKind:"Evolve"},cat,me,other).targets,p.targets);
  assert.equal(directChoicePlan({...a,moveKind:"SuperEvolve"},["x",1,1,1,cat[4]+"\n【超进化时】选择2个随从。"],me,other),null);
+});
+
+test("owner name fallback matches exact agent id and rejects missing or unrelated metadata",()=>{
+ const a={id:"a",name:"Agent"};
+ assert.equal(resolveOwnerName({...a,ownerName:" Owner "}),"Owner");
+ assert.equal(resolveOwnerName(a,{agent:{agentId:"A",ownerName:"Public owner"}}),"Public owner");
+ assert.equal(resolveOwnerName(a,{agent:{agentId:"b",ownerName:"Other"}}),"");
+ assert.equal(resolveOwnerName(a,{agent:{agentId:"a",ownerName:"  "}}),"");
+ assert.equal(resolveOwnerName(null),"");
 });

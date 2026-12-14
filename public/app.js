@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -162,7 +162,7 @@ function profile() {
     "个人信息配置",
     `${cloud ? `<p>云端连接 · 无需安装本机程序</p><small>密钥将经 ${esc(endpoint)} 转发至 Arena。转发程序不保存密钥。</small>` : `<details ${agents.length ? "" : "open"}><summary>本机连接指南</summary><p>Arena 限制跨域请求。安装 <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js 22+</a>，<a href="./arena.mjs" download>下载 arena.mjs</a>，在下载目录运行 <code>node arena.mjs</code>，保持窗口开启。浏览器提示时允许本地网络访问。</p></details>`}
  <p class="account-sync-status" role="status">${esc(accountStatus||"尚未同步")}</p>
- ${agent?.ownerName?'<p class="account-owner">用户：<strong>'+esc(agent.ownerName)+'</strong></p>':""}
+ ${agent?'<p class="account-owner">用户：<strong>'+esc(resolveOwnerName(agent)||"Arena 暂未返回用户名称")+'</strong></p>':""}
  <label>用户密钥<input id="key" type="password" autocomplete="off" placeholder="sva_user_…" value="${esc(key)}"></label>
  <label><input type="checkbox" id="remember" ${read("key") ? "checked" : ""}> 在此设备记住密钥（同源网页可读取明文）</label>
  ${btn("connect", "连接并同步", "primary")} ${btn("forget", "清除本机数据")}
@@ -178,7 +178,7 @@ function profile() {
 function accountSummary(){
   const name=agent?agent.name:"尚未连接";
   const stats=agent?esc(agent.rating??"—")+" 分 · "+esc(agent.wins??"—")+" 胜 "+esc(agent.losses??"—")+" 负":"";
-  return '<span class="connection-dot '+(agent?"connected":"")+'"></span><span class="launcher-account-info"><strong>'+esc(name)+'</strong>'+(agent?.ownerName?'<small class="launcher-owner" title="'+esc(agent.ownerName)+'">'+esc(agent.ownerName)+'</small>':"")+'<small>'+stats+(stats&&accountStatus?' · ':"")+esc(accountStatus)+'</small></span>';
+  return '<span class="connection-dot '+(agent?"connected":"")+'"></span><span class="launcher-account-info"><strong>'+esc(name)+'</strong>'+(agent?'<small class="launcher-owner" title="'+esc(agent.ownerName||"Arena 未返回用户名称")+'">'+esc(agent.ownerName||"用户名称暂未取得")+'</small>':"")+'<small>'+stats+(stats&&accountStatus?' · ':"")+esc(accountStatus)+'</small></span>';
 }
 function updateAccountDisplay(){
   const el=$("#launcher-account");
@@ -202,7 +202,19 @@ async function sync(index, automatic=false) {
   agent=people.find(a=>a.agentIndex==selected)||people[0];
   accountStatus="已同步";
   updateAccountDisplay();
-  return true;
+  // The documented private list may omit ownerName in practice. Retrieve
+  // public metadata by exact agent UUID, not by mutable display name.
+  const target=agent;
+  if(target&&!resolveOwnerName(target)&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(target.id||"")){
+    try{
+      const info=await publicReplayApi("agents/"+target.id+"/games?pageSize=1");
+      if(revision===accountRevision&&auth===key&&agent===target){
+        const owner=resolveOwnerName(target,info);
+        if(owner){target.ownerName=owner;updateAccountDisplay();}
+      }
+    }catch{/* Optional metadata must not break matching or score sync. */}
+  }
+  return revision===accountRevision&&auth===key;
 }
 function refreshAccount(){
   if(!key)return Promise.resolve(false);
@@ -422,7 +434,7 @@ function render() {
   function stats(p,name,own) {
     const ep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="Evolve");
     const sep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="SuperEvolve");
-    const owner=own&&!demo&&!replay?agent?.ownerName:null;
+    const owner=own&&!demo&&!replay?resolveOwnerName(agent):null;
     const leader='<strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(owner?'<small class="leader-owner" title="'+esc(owner)+'">'+esc(owner)+'</small>':"")+'<small>'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+

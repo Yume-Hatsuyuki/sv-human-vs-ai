@@ -132,3 +132,15 @@ test("public history endpoints need no key and reject arbitrary queries",async()
  assert.equal((await call("OPTIONS","/api/games?status=playing",h)).status,404);
  assert.equal((await call("OPTIONS","/api/games/12345678-1234-1234-1234-123456789abc/spectate",h)).status,204);
 });
+
+test("public owner lookup forwards only one documented page without credentials",async(t)=>{
+ const url="/api/agents/01234567-89ab-cdef-0123-456789abcdef/games?pageSize=1";
+ const stub=t.mock.method(globalThis,"fetch",async()=>Response.json({agent:{ownerName:"Owner"}}));
+ assert.equal((await call("OPTIONS",url,{"Access-Control-Request-Method":"GET"})).status,204);
+ const response=await call("GET",url,{"X-Api-Key":"sva_user_demo","X-Agent-Index":"1"});
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).agent.ownerName,"Owner");
+ assert.equal(stub.mock.calls[0].arguments[1].headers["X-Api-Key"],undefined);
+ assert.equal(stub.mock.calls[0].arguments[1].headers["X-Agent-Index"],undefined);
+ assert.equal((await call("GET",url.replace("=1","=100"))).status,404);
+});
