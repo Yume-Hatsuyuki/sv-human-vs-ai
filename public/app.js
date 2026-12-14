@@ -899,7 +899,7 @@ function sceneAnimate(node,frames,duration,stamp,easing="ease-in-out"){
  try{
   const a=node.animate(frames,{duration:duration*speed,easing,fill:"forwards"});
   presentationAnimations.add(a);
-  return Promise.race([a.finished.catch(()=>{}),sceneDelay(duration*speed+120)]).finally(()=>presentationAnimations.delete(a));
+  return Promise.race([a.finished.catch(()=>{}),sceneDelay(duration*speed+120)]).finally(()=>{if(a.playState==="running"||a.playState==="pending")a.cancel();presentationAnimations.delete(a);});
  }catch{return Promise.resolve();}
 }
 function sceneGhost(node,rect,id,evolved=false){
