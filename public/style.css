@@ -10,13 +10,12 @@
 }
 body {
   margin: 0;
-  background: #071426;
+  background: #0b1428;
   color: #f6f1e5;
   font:
     16px/1.6 system-ui,
     sans-serif;
 }
-#sky,
 main {
   position: fixed;
   inset: 0;
@@ -763,7 +762,7 @@ em {
 
 
 /* Launcher only: official key visual, with a compact game-launch menu.
-   The existing canvas is the fallback and the battle layout is unchanged. */
+   A static CSS color field is the fallback; the battle layout is unchanged. */
 .launcher {position:relative;isolation:isolate;width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:auto;color:#fff;min-height:0}
 .launcher-video,.launcher-shade {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .launcher-video {object-fit:cover;object-position:center;z-index:-2}
@@ -815,4 +814,16 @@ em {
  .launcher-caption p {font-size:14px}
  .launcher-actions {gap:6px}
  .launcher-actions button {padding:6px 14px;font-size:14px}
+}
+
+
+/* Static fallback matches the cool blue/violet key visual without the old moon,
+   starfield or magic-circle canvas. No animation or extra network requests. */
+body {
+  background:
+    radial-gradient(ellipse at 12% 70%, #217b9d50 0%, transparent 48%),
+    radial-gradient(ellipse at 30% 8%, #7653ba45 0%, transparent 52%),
+    radial-gradient(ellipse at 85% 18%, #92607a35 0%, transparent 42%),
+    linear-gradient(135deg, #172b45 0%, #28334f 42%, #101a30 72%, #070f1e 100%);
+  background-attachment: fixed;
 }
