@@ -1,0 +1,14 @@
+{
+  "name": "sv-human-vs-ai",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "start": "node public/arena.mjs"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0"
+  }
+}

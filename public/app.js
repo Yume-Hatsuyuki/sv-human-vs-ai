@@ -1,0 +1,690 @@
+import { decodeDeck, payload } from "./core.js";
+const $ = (s) => document.querySelector(s),
+  main = $("main"),
+  modal = $("dialog");
+const esc = (v) =>
+  String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const btn = (id, label, cls = "") =>
+  `<button data-id="${esc(id)}" class="${cls}">${label}</button>`;
+const save = (k, v) => localStorage.setItem("nova:" + k, JSON.stringify(v)),
+  read = (k) => JSON.parse(localStorage.getItem("nova:" + k) || "null");
+let key = read("key") || "",
+  agents = [],
+  decks = [],
+  agent,
+  cards = {},
+  draft = read("deck") || [],
+  game,
+  opponent,
+  waiting = false,
+  epoch = 0,
+  timer,
+  msgTimer,
+  busy = false,
+  selection = new Set(),
+  actions = [],
+  demo = false;
+const error = (e) => {
+  const n = $("#notice");
+  (modal.open ? modal : document.body).append(n);
+  n.textContent = e.message || e;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => (n.textContent = ""), 6000);
+};
+function close() {
+  document.body.append($("#notice"));
+  modal.close();
+}
+modal.addEventListener("cancel", close);
+function panel(title, html) {
+  close();
+  modal.innerHTML =
+    btn("close", "×", "close") + "<h2>" + title + "</h2>" + html;
+  modal.showModal();
+}
+function draw() {
+  const canvas = $("#sky"),
+    c = canvas.getContext("2d"),
+    w = (canvas.width = innerWidth * 1.5),
+    h = (canvas.height = innerHeight * 1.5);
+  let seed = 784;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const x = w * 0.69,
+    y = h * 0.43,
+    r = Math.min(w * 0.194, h * 0.3);
+  const g = c.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * 0.75);
+  ["#90fff7", "#288594", "#143550", "#101932", "#060c19"].forEach((v, i) =>
+    g.addColorStop([0, 0.19, 0.39, 0.65, 1][i], v),
+  );
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1100; i++) {
+    c.fillStyle = "rgba(222,248,255," + rand() + ")";
+    c.fillRect(rand() * w, rand() * h, rand() * 2.6, rand() * 2.6);
+  }
+  c.save();
+  c.translate(x, y);
+  for (const factor of [0.66, 0.72, 0.93, 0.96, 1.16, 1.52]) {
+    c.strokeStyle = "#f1daa580";
+    c.beginPath();
+    c.arc(0, 0, r * factor, 0, 7);
+    c.stroke();
+  }
+  for (let i = 0; i < 120; i++) {
+    c.rotate(Math.PI / 60);
+    c.fillStyle = "#ffe4abac";
+    c.fillRect(0, 0.96 * r, 1, i % 5 ? 5 : r * 0.1);
+  }
+  for (let i = 0; i < 8; i++) {
+    c.rotate(Math.PI / 4);
+    c.beginPath();
+    c.moveTo(0, -r * (i % 2 ? 1.36 : 1));
+    c.lineTo(r * 0.115, -r * 0.14);
+    c.lineTo(0, 0);
+    c.lineTo(-r * 0.115, -r * 0.14);
+    c.closePath();
+    c.fillStyle = i % 2 ? "#f3d99c30" : "#1c607965";
+    c.fill();
+    c.stroke();
+  }
+  c.shadowBlur = 35;
+  c.shadowColor = "#d9ffff";
+  c.fillStyle = "#ffffe6";
+  c.beginPath();
+  c.arc(0, 0, r * 0.49, 0, 7);
+  c.fill();
+  c.shadowBlur = 0;
+  c.fillStyle = "#1b586b";
+  c.beginPath();
+  c.arc(r * 0.105, -r * 0.105, r * 0.465, 0, 7);
+  c.fill();
+  c.restore();
+  for (let j = 0; j < 5; j++) {
+    c.fillStyle = ["#326078", "#24465e", "#142c45", "#0b1b31", "#060e1e"][j];
+    c.beginPath();
+    c.moveTo(0, h);
+    for (let i = 0; i <= 250; i++) {
+      const t = i / 250;
+      c.lineTo(
+        t * w,
+        h *
+          (0.68 +
+            j * 0.067 +
+            0.054 * Math.sin(t * 17 + j * 6) +
+            0.029 * Math.cos(t * 36 - j) +
+            rand() * 0.035 -
+            0.27 * Math.abs(t - 0.63)),
+      );
+    }
+    c.lineTo(w, h);
+    c.fill();
+  }
+}
+draw();
+addEventListener("resize", draw);
+function home() {
+  clearTimeout(timer);
+  epoch++;
+  game = null;
+  waiting = demo = false;
+  close();
+  main.innerHTML = `<header><strong>✧　SV　/　ARENA</strong><small>●　${agent ? esc(agent.name) : "尚未连接"}</small></header>
+ <section class="hero"><small>✦　 H U M A N　 V S　 A I</small><h1>星穹决斗</h1><div class="rule">◆</div>
+ ${btn("profile", "<i>♙</i>个人信息配置")}${btn("deck", "<i>❖</i>卡组配置")}${btn("match", "<i>⚔</i>匹配对局", "primary")}</section>
+ <footer>非官方客户端　 /　 <a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener">Arena 文档 ↗</a>${btn("demo", "演练棋盘　→", "link")}</footer>`;
+}
+async function api(
+  path,
+  body,
+  method = body ? "POST" : "GET",
+  asAgent = false,
+) {
+  if (!key) throw Error("请先连接个人密钥");
+  const headers = { "X-Api-Key": key, "Content-Type": "application/json" };
+  if (asAgent) headers["X-Agent-Index"] = agent.agentIndex;
+  let res;
+  try {
+    res = await fetch("http://127.0.0.1:37961/api/" + path, {
+      method,
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw Error("无法连接。请运行 arena.mjs 并允许浏览器访问本地网络。");
+  }
+  const data = await res.json();
+  if (!res.ok)
+    throw Error(data.message || data.error || "连接失败 " + res.status);
+  return data;
+}
+function profile() {
+  panel(
+    "个人信息配置",
+    `<details ${agents.length ? "" : "open"}><summary>本机连接指南</summary><p>Arena 限制跨域请求。安装 <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js 22+</a>，<a href="./arena.mjs" download>下载 arena.mjs</a>，在下载目录运行 <code>node arena.mjs</code>，保持窗口开启。浏览器提示时允许本地网络访问。</p></details>
+ <label>用户密钥<input id="key" type="password" autocomplete="off" placeholder="sva_user_…" value="${esc(key)}"></label>
+ <label><input type="checkbox" id="remember" ${read("key") ? "checked" : ""}> 在此设备记住密钥（同源网页可读取明文）</label>
+ ${btn("connect", "连接并同步", "primary")} ${btn("forget", "清除本机数据")}
+ ${agents.map((a, i) => `<p>${btn("select:" + i, (a === agent ? "◆ " : "") + esc(a.name))}　${a.rating} 分 · ${a.wins} 胜 ${a.losses} 负</p>`).join("")}
+ ${
+   key
+     ? `<hr><label>对战身份名称<input id="name" maxlength="32" value="${esc(agent?.name)}"></label><label>绑定卡组<select id="bind"><option value="">保留当前卡组</option>${decks.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select></label>
+ ${agent ? btn("update", "保存身份更新") : ""} ${btn("create", "创建新身份")} ${btn("deck", "卡组配置")}`
+     : ""
+ }`,
+  );
+}
+async function sync(index) {
+  const [people, lists] = await Promise.all([
+    api("agent/user-key"),
+    api("deck/user-key"),
+  ]);
+  agents = people;
+  decks = lists;
+  agent = people.find((a) => a.agentIndex == index) || people[0];
+}
+function tile(id, action, extra = "", evo = false, cls = "") {
+  const [name, , , , , normal, up] = cards[id] || [],
+    hash = (evo && up) || normal;
+  return btn(
+    action,
+    `${hash ? `<img loading="lazy" alt="${esc(name)}" src="https://shadowverse-wb.com/uploads/card_image/chs/card/${esc(hash)}.png">` : `<span>${esc(name || id)}</span>`}${extra}`,
+    "tile " + cls,
+  );
+}
+function deck() {
+  const ids = [...new Set(draft)].sort(
+    (a, b) => (cards[a]?.[1] || 0) - (cards[b]?.[1] || 0),
+  );
+  panel(
+    "卡组配置",
+    `<a href="https://shadowverse-wb.com/chs/deck/build/" target="_blank" rel="noopener">前往组牌工具 ↗</a>
+ <label>导入二维码图片或完整截图<input type="file" accept="image/*" id="qr"></label>
+ <textarea id="hash" placeholder="粘贴分享链接、Hash 或 40 个卡牌 ID"></textarea>${btn("decode", "解析并保存到本机")}
+ <h3>云端卡组</h3>${decks.map((d, i) => btn("load:" + i, esc(d.name))).join(" ") || "暂无卡组"} ${btn("profile", "身份与绑定")}
+ <h3>本机预览 · ${draft.length} / 40</h3>
+ ${
+   draft.length
+     ? `<input id="deckname" maxlength="48" placeholder="新卡组名称">${btn("register", "注册到 Arena", "primary")}
+ <div class="grid">${ids.map((id) => tile(id, "info:" + id, "<b>×" + draft.filter((x) => x === id).length + "</b>")).join("")}</div>`
+     : ""
+ }`,
+  );
+}
+function load(ids) {
+  draft = ids;
+  save("deck", draft);
+  deck();
+}
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "qr" || !e.target.files.length) return;
+  try {
+    const img = await createImageBitmap(e.target.files[0]),
+      c = document.createElement("canvas"),
+      ctx = c.getContext("2d"),
+      s = Math.min(1, 2600 / Math.max(img.width, img.height));
+    c.width = img.width * s;
+    c.height = img.height * s;
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    img.close();
+    const result = jsQR(
+      ctx.getImageData(0, 0, c.width, c.height).data,
+      c.width,
+      c.height,
+    );
+    if (!result) throw Error("没有识别到二维码，请使用清晰截图");
+    load(decodeDeck(result.data));
+  } catch (err) {
+    error(err);
+  }
+});
+
+const verbs = {
+  Play: "打出",
+  PlayEnhanced: "爆能强化",
+  Act: "发动能力",
+  Evolve: "进化",
+  SuperEvolve: "超进化",
+  Attack: "攻击",
+  AttackLeader: "攻击主战者",
+  Fuse: "融合",
+  PlayAsAccelerate: "激奏",
+  PlayAsAmulet: "作为护符打出",
+  ExtraPp: "额外费用",
+};
+const idOf = (c) => c.card.cardId;
+function sides() {
+  const { first, second } = game.battle;
+  return +game.yourSeat ? [second, first] : [first, second];
+}
+function valid(zone, i) {
+  return actions.filter(
+    (a) =>
+      a.actionType === "move" &&
+      +a.index === i &&
+      zone ===
+        (a.moveKind.startsWith("Play") || a.moveKind === "Fuse"
+          ? "hand"
+          : "board"),
+  );
+}
+function render() {
+  const [me, other] = sides(),
+    done = game.status === "finished",
+    mull = game.phase.startsWith("mulligan");
+  actions = game.isYourTurn && !done ? game.legalActions : [];
+  function stats(p, name) {
+    return `<div class="leader"><strong>${esc(name)}</strong><b>♥ ${p.life}</b><em>PP ${p.pp}/${p.maxPp}</em><span>EP ${p.ep}　SEP ${p.sep}</span><span>牌库 ${p.deckCount}　手牌 ${p.handCount}　墓场 ${p.graveyardCount}</span>${p.isSecond ? `<small>额外 PP · 自动　前期${p.extraPpEarlyUsed ? "已用" : "待用"} / 后期${p.extraPpLateUsed ? "已用" : "待用"}</small>` : ""}</div>`;
+  }
+  function row(list, z) {
+    return `<div class="row ${z}">${list
+      .map((c, i) => {
+        const status =
+          c.type === "follower"
+            ? c.attack + " / " + (c.maxDefense - c.damage)
+            : c.countdown != null
+              ? "倒数 " + c.countdown
+              : "";
+        return tile(
+          idOf(c),
+          "card:" + z + ":" + i,
+          (status ? "<b>" + status + "</b>" : "") +
+            (c.isSuperEvolved
+              ? "<em>超</em>"
+              : c.isEvolved
+                ? "<em>进</em>"
+                : ""),
+          c.isSuperEvolved || c.isEvolved,
+          selection.has(i) && z === "hand"
+            ? "selected"
+            : valid(z, i).length
+              ? "ready"
+              : "",
+        );
+      })
+      .join("")}</div>`;
+  }
+  const result = game.battle.isBothLose
+    ? "双方落败"
+    : game.battle.isDraw
+      ? "平局"
+      : game.battle.winner == game.yourSeat
+        ? "胜利"
+        : "败北";
+  main.innerHTML = `<section class="table">${btn("menu", "☰　菜单", "menu")}
+ ${stats(other, opponent || "对手")}${row(other.board, "enemy")}
+ <div class="turn">${demo ? "演练 · " : ""}${done ? result : mull ? "起手换牌" : `第 ${me.turnCount} 回合`}　${done ? "对局结束" : game.isYourTurn ? (mull ? "选择要换掉的卡" : "我方行动") : "等待对手"}</div>
+ ${row(me.board, "board")}${stats(me, agent && !demo ? agent.name : "我方")}${row(me.hand || [], "hand")}
+ <aside>${done ? btn("home", "返回大厅") : game.isYourTurn ? (mull ? btn("redraw", selection.size ? "换牌 ×" + selection.size : "全部保留", "orb") : actions.some((a) => a.actionType === "end_turn") ? btn("end", "结束回合", "orb") : "") : "等待中"}
+ ${actions.some((a) => a.moveKind === "ExtraPp") ? btn("extra", "额外 PP") : ""}</aside></section>`;
+}
+function detail(id, c, ops = []) {
+  const [name, cost, atk, hp, text, , , evo] = cards[id] || [];
+  const kw = [
+    "守护",
+    "疾驰",
+    "突进",
+    "必杀",
+    "吸血",
+    "屏障",
+    "离场消失",
+    "灵气",
+    "威压",
+    "潜伏",
+    "无视守护",
+    "攻击两次",
+    "攻击三次",
+    "无法攻击",
+    "最多受伤 3",
+    "免疫破坏",
+    "优先指定",
+  ].filter((_, i) => c?.keywords & (1 << i));
+  panel(
+    esc(name || ops[0]?.cardName || id),
+    `<div class="detail">${tile(id, "close", "", c?.isEvolved || c?.isSuperEvolved)}<div>编号 ${id}　费用 ${cost ?? "—"}　${atk || hp ? atk + " / " + hp : ""}
+ <p>${esc(kw.join(" · "))}</p><p>${esc(((c?.isEvolved || c?.isSuperEvolved) && evo) || text || "")}</p>
+ ${c?.costModifier ? "费用修正 " + c.costModifier : ""}
+ </div></div>${ops.map((a) => btn("act:" + actions.indexOf(a), verbs[a.moveKind] + (a.target != null ? " → " + (+a.target + 1) + " 号 " + esc(cards[a.targetCardId]?.[0] || a.targetCardName) : ""), "primary")).join(" ")}`,
+  );
+}
+function poll(path, delay = 2300) {
+  clearTimeout(timer);
+  const stamp = epoch;
+  timer = setTimeout(async () => {
+    if (busy) return poll(path);
+    try {
+      const data = await api(path, waiting ? {} : undefined, undefined, true);
+      if (stamp !== epoch) return;
+      if (waiting) joined(data);
+      else accept(data);
+    } catch (e) {
+      if (stamp === epoch) {
+        error(e);
+        poll(path, 5000);
+      }
+    }
+  }, delay);
+}
+function joined(data) {
+  waiting = !data.gameId;
+  if (waiting) {
+    const path = (data.pollPath || "").replace(/^\/?(api\/)?/, "");
+    if (!/^matchmaking\/[\w-]+$/.test(path)) throw Error("无法识别匹配凭据");
+    main.innerHTML =
+      '<section class="hero"><h2>正在寻找对手…</h2><p>停止轮询后，服务器仍可能短暂匹配。</p>' +
+      btn("home", "停止轮询") +
+      "</section>";
+    poll(path, 4000);
+  } else {
+    opponent = data.opponentName;
+    main.innerHTML =
+      '<section class="hero">正在载入对局… ' +
+      btn("home", "返回大厅") +
+      "</section>";
+    poll("games/" + data.gameId + "/state", 0);
+  }
+}
+function accept(data) {
+  if (game?.seq !== data.seq) {
+    selection.clear();
+    close();
+  }
+  game = data;
+  render();
+  if (!game.isYourTurn && game.status !== "finished")
+    poll("games/" + game.gameId + "/state");
+}
+async function send(a, choices = []) {
+  if (demo) {
+    practiceAction(a);
+    return;
+  }
+  const path = "games/" + game.gameId + "/";
+  try {
+    const data = await api(
+      path + "action",
+      payload(game.seq, a, choices),
+      "POST",
+      true,
+    );
+    close();
+    accept(data);
+  } catch (e) {
+    poll(path + "state", 500);
+    throw e;
+  }
+}
+function practice() {
+  demo = true;
+  opponent = "星环守卫";
+  selection.clear();
+  const unit = (cardId, attack, maxDefense) => ({
+    card: { cardId },
+    type: "follower",
+    attack,
+    maxDefense,
+    damage: 0,
+  });
+  const p = {
+    life: 20,
+    pp: 6,
+    maxPp: 6,
+    ep: 2,
+    sep: 2,
+    turnCount: 6,
+    deckCount: 28,
+    handCount: 5,
+    graveyardCount: 4,
+  };
+  game = {
+    phase: "playing",
+    isYourTurn: true,
+    yourSeat: 0,
+    battle: {
+      first: {
+        ...p,
+        board: [unit(10751110, 2, 1)],
+        hand: [10752110, 10654110, 10753110, 10751110, 10752110].map(
+          (cardId) => ({ card: { cardId } }),
+        ),
+      },
+      second: { ...p, isSecond: true, board: [unit(10751110, 2, 1)] },
+    },
+  };
+  practiceAction({});
+}
+function practiceAction(a) {
+  close();
+  const [m, o] = sides(),
+    u = m.board[a.index],
+    t = o.board[a.target];
+  if (a.actionType === "end_turn") {
+    m.turnCount++;
+    m.pp = m.maxPp = Math.min(10, m.maxPp + 1);
+    m.board.forEach((x) => (x.used = false));
+    m.evolvedThisTurn = false;
+  }
+  if (a.moveKind === "Evolve") {
+    u.isEvolved = true;
+    u.attack += 2;
+    u.maxDefense += 2;
+    m.ep--;
+    m.evolvedThisTurn = true;
+  }
+  if (a.moveKind === "AttackLeader") {
+    o.life -= u.attack;
+    u.used = true;
+  }
+  if (a.moveKind === "Attack") {
+    u.damage += t.attack;
+    t.damage += u.attack;
+    u.used = true;
+  }
+  if (a.moveKind === "Play") {
+    const [h] = m.hand.splice(a.index, 1),
+      [, cost, atk, hp] = cards[idOf(h)];
+    m.pp -= cost;
+    m.handCount--;
+    m.board.push({
+      ...h,
+      type: "follower",
+      attack: atk,
+      maxDefense: hp,
+      damage: 0,
+      used: true,
+    });
+  }
+  for (const p of [m, o])
+    p.board = p.board.filter((x) => x.maxDefense > x.damage);
+  if (o.life <= 0) {
+    game.status = "finished";
+    game.battle.winner = 0;
+  }
+  game.legalActions = [{ actionType: "end_turn" }];
+  const add = (moveKind, index, target) =>
+    game.legalActions.push({
+      actionType: "move",
+      moveKind,
+      index,
+      target,
+      targetCardId: o.board[target]?.card.cardId,
+    });
+  m.board.forEach((x, i) => {
+    if (!x.isEvolved && m.ep && !m.evolvedThisTurn) add("Evolve", i);
+    if (!x.used) {
+      add("AttackLeader", i);
+      o.board.forEach((_, j) => add("Attack", i, j));
+    }
+  });
+  m.hand.forEach((x, i) => {
+    if (cards[idOf(x)]?.[3] && cards[idOf(x)][1] <= m.pp && m.board.length < 5)
+      add("Play", i);
+  });
+  render();
+}
+
+async function click(id) {
+  const [cmd, v, n] = id.split(":");
+  switch (cmd) {
+    case "home":
+      return home();
+    case "close":
+      return close();
+    case "profile":
+      return profile();
+    case "deck":
+      return deck();
+    case "demo":
+      close();
+      return practice();
+    case "connect": {
+      const temp = $("#key").value.trim(),
+        remember = $("#remember").checked;
+      if (!temp.startsWith("sva_user_")) throw Error("请输入用户密钥");
+      const prev = key;
+      key = temp;
+      try {
+        await sync(read("index"));
+      } catch (e) {
+        key = prev;
+        throw e;
+      }
+      save("key", remember ? key : null);
+      home();
+      return profile();
+    }
+    case "forget":
+      for (const k of ["key", "deck", "index"])
+        localStorage.removeItem("nova:" + k);
+      key = "";
+      agents = [];
+      agent = null;
+      decks = [];
+      draft = [];
+      return home();
+    case "select":
+      agent = agents[v];
+      save("index", agent.agentIndex);
+      return home();
+    case "create":
+    case "update": {
+      const name = $("#name").value.trim(),
+        savedDeckId = $("#bind").value || undefined;
+      if (name.length < 2 || (cmd === "create" && !savedDeckId))
+        throw Error("请输入至少两个字符的名称，新身份须绑定卡组");
+      const result =
+        cmd === "create"
+          ? await api("agent/user-key", { name, savedDeckId })
+          : await api(
+              "agent/user-key/" + agent.agentIndex,
+              { name, savedDeckId },
+              "PUT",
+            );
+      await sync(
+        result.agent?.agentIndex ?? result.agentIndex ?? agent?.agentIndex,
+      );
+      save("index", agent.agentIndex);
+      home();
+      return profile();
+    }
+    case "load":
+      return load(decks[v].cardIds);
+    case "decode":
+      return load(decodeDeck($("#hash").value));
+    case "info":
+      return detail(v);
+    case "register": {
+      const name = $("#deckname").value.trim();
+      if (!name) throw Error("请输入卡组名称");
+      await api("deck/user-key", { name, cardIds: draft });
+      await sync(agent?.agentIndex);
+      return profile();
+    }
+    case "match":
+      if (!agent) return profile();
+      return panel(
+        "匹配对局",
+        `<p>${esc(agent.name)} · ${agent.rating} 分</p><p>使用此身份已绑定的卡组。优先恢复现有对局，否则进入公开匹配。轮到你后 5 分钟未提交有效操作将判负。</p>${btn("join", "确认进入", "primary")} ${btn("profile", "切换身份")}`,
+      );
+    case "join": {
+      const data = await api("join-game", {}, "POST", true);
+      close();
+      selection.clear();
+      return joined(data);
+    }
+    case "menu":
+      return panel(
+        "对局菜单",
+        `<p>${demo ? "本地演练只模拟基础操作和数值，不结算卡牌能力。" : "返回大厅不会暂停计时。可用同一身份重新进入匹配以恢复。"}</p>${btn("close", "继续对局")} ${btn("home", "返回大厅")} ${demo ? btn("demo", "重新演练") : btn("refresh", "同步状态")}`,
+      );
+    case "refresh":
+      close();
+      return poll("games/" + game.gameId + "/state", 0);
+    case "card": {
+      const [m, o] = sides(),
+        c = (v === "enemy" ? o.board : m[v])[n];
+      if (
+        v === "hand" &&
+        game.phase.startsWith("mulligan") &&
+        game.isYourTurn
+      ) {
+        selection.has(+n) ? selection.delete(+n) : selection.add(+n);
+        return render();
+      }
+      return detail(idOf(c), c, valid(v, +n));
+    }
+    case "redraw":
+      return send(
+        { actionType: "mulligan" },
+        [...selection].sort((a, b) => a - b),
+      );
+    case "end":
+      return send({ actionType: "end_turn" });
+    case "extra":
+      return send(actions.find((a) => a.moveKind === "ExtraPp"));
+    case "act": {
+      const a = actions[v];
+      if (demo || ["Attack", "AttackLeader"].includes(a.moveKind))
+        return send(a);
+      panel(
+        verbs[a.moveKind],
+        `<p>${esc(cards[a.cardId]?.[0] || a.cardName)} · ${esc(a.label)}</p><p>按效果结算顺序输入候选序号，从 0 开始，多项用逗号分隔。自动结算时留空。</p>${(a.choices || []).map((x, i) => btn("pick:" + i, "候选 " + i)).join(" ")}<input id="choices" placeholder="例如 0,1 或留空">${btn("submit:" + v, "确认操作", "primary")}`,
+      );
+      return;
+    }
+    case "pick":
+      $("#choices").value += ($("#choices").value ? "," : "") + v;
+      return;
+    case "submit": {
+      const raw = $("#choices").value.trim();
+      if (raw && !/^\d+([,， ]+\d+)*$/.test(raw)) throw Error("请输入整数序号");
+      return send(actions[v], raw ? raw.split(/[,， ]+/).map(Number) : []);
+    }
+  }
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b || busy) return;
+  busy = true;
+  document.body.classList.add("busy");
+  try {
+    await click(b.dataset.id);
+  } catch (err) {
+    error(err);
+  } finally {
+    busy = false;
+    document.body.classList.remove("busy");
+  }
+});
+home();
+fetch("./cards.json")
+  .then((r) => r.json())
+  .then((d) => {
+    cards = d;
+    if (game) render();
+  })
+  .catch(() => error("卡表暂不可用，将显示卡牌编号"));
