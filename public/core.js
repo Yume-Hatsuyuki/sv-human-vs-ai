@@ -529,3 +529,31 @@ export function lifeFeedback(changes){
      critical:e.zone==="board"&&e.after<=5&&e.after<e.before,lethal:e.after<=0&&e.after<e.before}))
    .sort((a,b)=>Number(b.zone==="board")-Number(a.zone==="board"));
 }
+
+const canonicalHandValue=v=>Array.isArray(v)?v.map(canonicalHandValue):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonicalHandValue(v[k])])):v;
+// Reuse only an existing server-authorized play for an exactly equal hand copy.
+// Never invent an index, target or fusion action.
+export function equivalentHandActions(actions,hand,index){
+ const own=cardActions(actions,"hand",index);
+ if(own.length||!Array.isArray(hand)||!hand[index])return own;
+ const key=JSON.stringify(canonicalHandValue(hand[index]));
+ return actions.filter(a=>a.actionType==="move"&&["Play","PlayEnhanced","PlayAsAmulet","PlayAsAccelerate"].includes(a.moveKind)
+   &&a.index!=null&&Number(a.index)!==index&&hand[Number(a.index)]
+   &&hand[index].card?.cardId!=null
+   &&String(hand[index].card.cardId)===String(a.cardId??hand[Number(a.index)].card?.cardId)
+   &&JSON.stringify(canonicalHandValue(hand[Number(a.index)]))===key);
+}
+export function opponentActionCues(logs,from,to,seat,cards){
+ if(!Array.isArray(logs)||from==null||to==null||!Number.isFinite(Number(from))||!Number.isFinite(Number(to)))return [];
+ const index=historyNameIndex(cards),seen=new Set(),out=[];
+ for(const l of [...logs].sort((a,b)=>Number(a.seq)-Number(b.seq))){
+   if(l.seat==null||Number(l.seat)!==1-Number(seat)||Number(l.seq)<=Number(from)||Number(l.seq)>Number(to)||!Number.isFinite(Number(l.seq)))continue;
+   const d=String(l.description??"");
+   const k=/を超進化|超进化/.test(d)?"超进化":/を進化|进化/.test(d)?"进化":/をプレイ|使用/.test(d)?"使用卡牌":/攻撃|攻击/.test(d)?"攻击":/を起動|启动/.test(d)?"发动能力":/融合/.test(d)?"融合":"";
+   if(!k)continue;
+   const key=JSON.stringify([l.seq,l.seat,d]);if(seen.has(key))continue;seen.add(key);
+   const v=visualLog(l,cards,index);
+   out.push({seq:Number(l.seq),label:k,id:v.ids[0]??null,text:v.text,enemy:true});
+ }
+ return out;
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -307,4 +307,21 @@ test("life feedback reports exact before and after HP without inventing attack a
  assert.equal(lifeFeedback(battleVisualDiff(make(4,22),make(0,22,"finished")))[0].lethal,true);
  assert.deepEqual(lifeFeedback(battleVisualDiff(make(4,22),make(4,22))),[]);
  assert.deepEqual(lifeFeedback([{kind:"life",zone:"board",delta:-2}]),[]);
+});
+
+test("equivalent hand copies share an existing authorized play, never an invented source index",()=>{
+ const x={card:{cardId:1,form:"base"},costModifier:0,boosts:0}, y={...x,costModifier:-1};
+ const a={actionType:"move",moveKind:"Play",index:0,cardId:1},f={...a,moveKind:"Fuse",target:1};
+ assert.deepEqual(equivalentHandActions([a,f],[x,{...x},y],1),[a]);
+ assert.deepEqual(equivalentHandActions([a,f],[x,{...x},y],2),[]);
+ assert.deepEqual(equivalentHandActions([f],[x,{...x}],1),[]);
+ const b={...a,index:1};assert.deepEqual(equivalentHandActions([a,b],[x,{...x}],1),[b]);
+ assert.equal(equivalentHandActions([a],[x,{...x}],1)[0],a);
+});
+test("opponent action cues only use public logs in the requested sequence range",()=>{
+ const cards={1:["猫咪走绳师",5,4,5,"","x",null,"","タイトロープキャット"]};
+ const l={seq:3,seat:0,description:"タイトロープキャットをプレイ"};
+ const cues=opponentActionCues([{...l,seq:1},{...l,seat:1},l,l,{...l,seq:5}],2,4,1,cards);
+ assert.deepEqual(cues,[{seq:3,label:"使用卡牌",id:"1",text:"猫咪走绳师 使用",enemy:true}]);
+ assert.deepEqual(opponentActionCues(null,2,4,1,cards),[]);
 });

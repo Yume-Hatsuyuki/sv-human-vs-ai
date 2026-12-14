@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -25,7 +25,7 @@ let key = read("key") || "",
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
   msgTimer, evoToastTimer, evoToastQueue=[],
-  visualPrevious=null, visualArchive=[], lastLifeFeedback=[], lifePopupTimer=null,
+  visualPrevious=null, visualArchive=[], lastLifeFeedback=[], lifePopupTimer=null, cueQueue=[], cueTimer=null, cueEpoch=0, cueRequests=Promise.resolve(),
   busy = false,
   selection = new Set(),
   actions = [],
@@ -418,7 +418,7 @@ function sides() {
   return +game.yourSeat ? [second, first] : [first, second];
 }
 function valid(zone, i) {
-  return cardActions(actions, zone, i);
+  return zone==="hand"&&game?equivalentHandActions(actions,sides()[0].hand,i):cardActions(actions, zone, i);
 }
 function crestBar(p) {
   return '<div class="crests">' + (p.crests || []).map(c => {
@@ -463,7 +463,7 @@ function collectEvolutionNotices(status,ownTurn){
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
  visualPrevious=null;visualArchive=[];lastLifeFeedback=[];
- clearLifePopup();
+ clearLifePopup();clearActionCues();
  document.getElementById("battle-fx-layer")?.remove();
 }
 function clearLifePopup(){
@@ -555,7 +555,7 @@ function fxText(rect,text,tone="neutral",delay=0){
  const el=document.createElement("span");el.className="battle-fx-number fx-"+tone;el.textContent=text;
  Object.assign(el.style,{left:(rect.left+rect.width/2)+"px",top:(rect.top+rect.height*.48)+"px"});
  fxLayer().append(el);
- fxAnimate(el,[{opacity:0,transform:"translate(-50%,-35%) scale(.8)"},{opacity:1,transform:"translate(-50%,-60%) scale(1.08)",offset:.22},{opacity:1,transform:"translate(-50%,-95%)",offset:.65},{opacity:0,transform:"translate(-50%,-140%)"}],{duration:950,delay,easing:"ease-out",fill:"both"},true);
+ fxAnimate(el,[{opacity:0,transform:"translate(-50%,-35%) scale(.8)"},{opacity:1,transform:"translate(-50%,-60%) scale(1.08)",offset:.22},{opacity:1,transform:"translate(-50%,-95%)",offset:.65},{opacity:0,transform:"translate(-50%,-140%)"}],{duration:1350,delay,easing:"ease-out",fill:"both"},true);
 }
 function fxPulse(node,tone,delay=0){
  const palette={hit:"#ff695d",heal:"#76e7a1",evolve:"#f7cf70",super:"#bd8cff",enter:"#99e7ff",neutral:"#c8e9ff"};
@@ -622,22 +622,79 @@ function flyHandCards(changes){
    const label=document.createElement("span");label.className="draw-label";label.textContent=(known?(cards[e.id]?.[0]||e.id):"手牌增加")+(e.count>1?" ×"+e.count:"");el.append(label);
    fxLayer().append(el);
    const dx=cx-startX,dy=cy-startY,delay=Math.min(n++,8)*160;
-   fxAnimate(el,[{opacity:0,transform:"translate(0,0) scale(.55) rotate(-8deg)"},{opacity:1,transform:"translate("+dx*.28+"px,"+dy*.15+"px) scale(1.12)",offset:.25},{opacity:1,transform:"translate("+dx*.38+"px,"+dy*.28+"px) scale(1.12)",offset:.62},{opacity:.9,transform:"translate("+dx+"px,"+dy+"px) scale(.48)",offset:.92},{opacity:0,transform:"translate("+dx+"px,"+dy+"px) scale(.4)"}],{duration:880,delay,easing:"ease-out",fill:"both"},true);
-   if(hash)fxAnimate(el.querySelector("img"),[{opacity:0,offset:0},{opacity:0,offset:.15},{opacity:1,offset:.27},{opacity:1,offset:1}],{duration:880,delay,fill:"both"});
-   if(target)fxPulse(target,"enter",delay+650);
+   fxAnimate(el,[{opacity:0,transform:"translate(0,0) scale(.55) rotate(-8deg)"},{opacity:1,transform:"translate("+dx*.28+"px,"+dy*.15+"px) scale(1.12)",offset:.25},{opacity:1,transform:"translate("+dx*.38+"px,"+dy*.28+"px) scale(1.12)",offset:.62},{opacity:.9,transform:"translate("+dx+"px,"+dy+"px) scale(.48)",offset:.92},{opacity:0,transform:"translate("+dx+"px,"+dy+"px) scale(.4)"}],{duration:1150,delay,easing:"ease-out",fill:"both"},true);
+   if(hash)fxAnimate(el.querySelector("img"),[{opacity:0,offset:0},{opacity:0,offset:.15},{opacity:1,offset:.27},{opacity:1,offset:1}],{duration:1150,delay,fill:"both"});
+   if(target)fxPulse(target,"enter",delay+920);
  }
+}
+// Public action cards have their own nonblocking presentation queue.
+function clearActionCues(){
+ cueEpoch++;clearTimeout(cueTimer);cueTimer=null;cueQueue=[];cueRequests=Promise.resolve();
+ document.getElementById("battle-action-cue")?.remove();
+}
+function queueActionCues(items){
+ if(!items.length)return;
+ cueQueue.push(...items);
+ if(cueQueue.length>12)cueQueue=cueQueue.slice(-12);
+ if(cueTimer!=null)return;
+ const next=()=>{
+   document.getElementById("battle-action-cue")?.remove();
+   const cue=cueQueue.shift();
+   if(!cue){cueTimer=null;return;}
+   const r=fxRect(main.querySelector(".reference-field"));
+   if(!r){clearActionCues();return;}
+   const el=document.createElement("div");
+   el.id="battle-action-cue";el.className="battle-action-cue "+(cue.enemy?"cue-enemy":"cue-own")+(motionEnabled()?" cue-motion":"");
+   Object.assign(el.style,{left:(r.left+Math.min(10,r.width*.02))+"px",top:(r.top+r.height*.5)+"px",maxWidth:Math.max(100,r.width*.36)+"px"});
+   const hash=cards[cue.id]?.[5];
+   el.innerHTML=(hash?'<img alt="" src="https://shadowverse-wb.com/uploads/card_image/chs/card/'+esc(hash)+'.png">':"")+
+    '<div><small>'+ (cue.enemy?"对手 · ":"我方 · ")+esc(cue.label)+'</small><strong>'+esc(cue.text||cards[cue.id]?.[0]||"卡牌行动")+'</strong></div>';
+   el.setAttribute("role","status");document.body.append(el);
+   cueTimer=setTimeout(next,1450);
+ };
+ next();
+}
+function confirmedCue(action){
+ if(!action||action.actionType!=="move")return null;
+ const kind=action.moveKind;
+ if(!kind||kind==="ExtraPp")return null;
+ const label=kind.startsWith("Play")?"使用卡牌":kind==="SuperEvolve"?"超进化":kind==="Evolve"?"进化":kind.startsWith("Attack")?"攻击":kind==="Fuse"?"融合":"发动能力";
+ const id=action.cardId??null;
+ return {id,label,text:cards[id]?.[0]||action.cardName||label,enemy:false};
+}
+function fetchOpponentCues(previous,state,confirmed){
+ if(demo||replay||!previous||previous.gameId!==state.gameId||Number(state.seq)<=Number(previous.seq))return;
+ // A single acknowledged own action cannot contain an opponent action.
+ if(previous.isYourTurn&&confirmed&&Number(state.seq)-Number(previous.seq)===1)return;
+ const id=state.gameId,stamp=epoch,visualStamp=cueEpoch;
+ const live=()=>epoch===stamp&&cueEpoch===visualStamp&&game?.gameId===id&&!demo&&!replay&&game.status!=="finished";
+ const request=publicReplayApi("games/"+id+"/spectate").catch(()=>null);
+ cueRequests=cueRequests.then(async()=>{
+   const info=await request;
+   if(live()&&info)queueActionCues(opponentActionCues(info.logs,previous.seq,state.seq,state.yourSeat,cards));
+ }).catch(()=>{});
+}
+function fxImpact(rect,tone="hit",delay=0){
+ if(!rect)return;
+ const el=document.createElement("div");el.className="battle-impact "+(tone==="heal"?"impact-heal":tone==="super"?"impact-super":"");
+ const size=Math.max(46,Math.min(150,Math.max(rect.width,rect.height)*.9));
+ Object.assign(el.style,{left:(rect.left+rect.width/2-size/2)+"px",top:(rect.top+rect.height/2-size/2)+"px",width:size+"px",height:size+"px"});
+ fxLayer().append(el);
+ fxAnimate(el,[{opacity:0,transform:"scale(.3)"},{opacity:1,transform:"scale(.75)",offset:.2},{opacity:.7,transform:"scale(1.15)",offset:.5},{opacity:0,transform:"scale(1.55)"}],{duration:720,delay,easing:"ease-out",fill:"both"},true);
 }
 function playBattleVisuals(changes,rects,confirmed){
  if(!motionEnabled())return;
+ const isPlay=confirmed?.moveKind?.startsWith("Play");
+ const isEvo=["Evolve","SuperEvolve"].includes(confirmed?.moveKind);
+ let hitDelay=isPlay?620:isEvo?480:180;
  flyHandCards(changes);
- let hitDelay=0;
  if(confirmed&&["Attack","AttackLeader"].includes(confirmed.moveKind)){
    const from=rects.get("board:"+confirmed.index),to=rects.get("target:0");
    if(from?.r&&to?.r&&from.img){
      const dx=to.r.left+to.r.width/2-from.r.left-from.r.width/2;
      const dy=to.r.top+to.r.height/2-from.r.top-from.r.height/2;
-     fxGhost(from,[{transform:"translate(0,0)",opacity:.95},{transform:"translate("+dx*.88+"px,"+dy*.88+"px) scale(.92)",opacity:1,offset:.62},{transform:"translate("+dx*.95+"px,"+dy*.95+"px) scale(.85)",opacity:0}],{duration:270,easing:"ease-in"});
-     hitDelay=150;
+     fxGhost(from,[{transform:"translate(0,0)",opacity:.95},{transform:"translate("+dx*.88+"px,"+dy*.88+"px) scale(.92)",opacity:1,offset:.62},{transform:"translate("+dx*.95+"px,"+dy*.95+"px) scale(.85)",opacity:0}],{duration:520,easing:"ease-in"});
+     hitDelay=360;
    }
  }
  // Cap effects per packet: a fast AI may finish several moves between polls.
@@ -647,25 +704,25 @@ function playBattleVisuals(changes,rects,confirmed){
      const bar=main.querySelector(".reference-field .turn");
      fxText(fxRect(bar),e.zone==="board"?"我方回合":"对手回合",e.zone==="board"?"turn-own":"turn-enemy");
    }else if(e.kind==="life"){
-     const leader=fxLeader(e.zone);fxPulse(leader,e.delta<0?"hit":"heal",hitDelay);
+     const leader=fxLeader(e.zone);fxPulse(leader,e.delta<0?"hit":"heal",hitDelay);fxImpact(fxRect(leader),e.delta<0?"hit":"heal",hitDelay);
      fxText(fxRect(leader),fxSigned(e.delta),e.delta<0?"hit":"heal",hitDelay);
    }else if(["handWarn","handFull","overflowRisk"].includes(e.kind)){
      const anchor=main.querySelector((e.zone==="enemy"?".enemy-counts":".own-counts")+" .hand-capacity");
      fxPulse(anchor,e.kind==="handWarn"?"evolve":"hit");
      fxText(fxRect(anchor),e.kind==="handWarn"?"仅剩1格":e.kind==="handFull"?"手牌已满":"可能爆牌",e.kind==="handWarn"?"evolve":"hit",250);
    }else if(e.kind==="enter"){
-     fxAnimate(node,[{opacity:.45,transform:"translateY("+(e.zone==="enemy"?-13:13)+"px) scale(.9)"},{opacity:1,transform:"none"}],{duration:280,easing:"ease-out"});
-     fxPulse(node,"enter");if(e.kind==="enter")fxText(r,"入场","enter");
+     fxAnimate(node,[{opacity:.45,transform:"translateY("+(e.zone==="enemy"?-13:13)+"px) scale(.9)"},{opacity:1,transform:"none"}],{duration:460,delay:isPlay?220:100,easing:"ease-out",fill:"backwards"});
+     fxPulse(node,"enter",isPlay?300:180);fxImpact(r,"heal",isPlay?300:180);fxText(r,"入场","enter",isPlay?420:240);
    }else if(e.kind==="leave"){
      const old=rects.get(e.zone+":"+e.oldIndex);
-     fxGhost(old,[{opacity:.9,transform:"scale(1)"},{opacity:0,transform:"scale(.72)"}],{duration:380,delay:hitDelay,easing:"ease-in",fill:"both"});
-     fxText(old?.r,"离场","neutral",hitDelay);
+     fxGhost(old,[{opacity:.9,transform:"scale(1)"},{opacity:0,transform:"scale(.72)"}],{duration:580,delay:hitDelay+160,easing:"ease-in",fill:"both"});
+     fxImpact(old?.r,"hit",hitDelay);fxText(old?.r,"离场","neutral",hitDelay+220);
    }else if(e.kind==="evolve"){
-     fxPulse(node,e.level===2?"super":"evolve");fxText(r,e.level===2?"超进化":"进化",e.level===2?"super":"evolve");
+     fxPulse(node,e.level===2?"super":"evolve",180);fxImpact(r,e.level===2?"super":"heal",180);fxText(r,e.level===2?"超进化":"进化",e.level===2?"super":"evolve",260);
    }else if(e.kind==="stats"){
      const text=[e.atk?"攻 "+fxSigned(e.atk):"",e.hp?"命 "+fxSigned(e.hp):""].filter(Boolean).join("  ");
      const tone=e.hp<0||(!e.hp&&e.atk<0)?"hit":"heal";
-     fxPulse(node,tone,hitDelay);fxText(r,text,tone,hitDelay+(changes.some(x=>x.kind==="evolve"&&x.zone===e.zone&&x.index===e.index)?350:0));
+     fxPulse(node,tone,hitDelay);fxImpact(r,tone,hitDelay);fxText(r,text,tone,hitDelay+(changes.some(x=>x.kind==="evolve"&&x.zone===e.zone&&x.index===e.index)?350:0));
    }else if(e.kind==="countdown")fxText(r,"吟唱 "+fxSigned(e.delta),"neutral");
    else if(e.kind==="keywords")fxPulse(node,"neutral");
  }
@@ -678,7 +735,7 @@ function render(confirmed=null) {
     ownTurn = game.isYourTurn && !done && !mull;
   const nextVisual=battleVisualSnapshot(game);
   const sameVisual=visualPrevious&&nextVisual&&visualPrevious.gameId===nextVisual.gameId&&visualPrevious.seat===nextVisual.seat;
-  if(!sameVisual){visualArchive=[];lastLifeFeedback=[];clearLifePopup();document.getElementById("battle-fx-layer")?.remove();}
+  if(!sameVisual){visualArchive=[];lastLifeFeedback=[];clearLifePopup();clearActionCues();document.getElementById("battle-fx-layer")?.remove();}
   const changes=battleVisualDiff(visualPrevious,nextVisual);
   const lifeEvents=lifeFeedback(changes);
   if(lifeEvents.length)lastLifeFeedback=lifeEvents;
@@ -755,9 +812,10 @@ function render(confirmed=null) {
   else if(notices.length)showEvolutionToast(notices);
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
+  if(fxConfirmed){const cue=confirmedCue(fxConfirmed);if(cue&&!done)queueActionCues([cue]);}
   if(changes.length||fxConfirmed)playBattleVisuals(changes,rects,fxConfirmed);
   // Critical information remains available even when animations are disabled.
-  if(done)clearLifePopup();
+  if(done){clearLifePopup();clearActionCues();}
   else if(lifeEvents.length)showLifePopup(lifeEvents);
 
 }
@@ -959,6 +1017,7 @@ function paintTurnClock(){
 }
 document.addEventListener("visibilitychange",paintTurnClock);
 function accept(data, submittedAt=null, confirmed=null) {
+  const previous=game;
   if(game?.gameId!==data.gameId){announced.clear();clearEvolutionToast();}
   if(game?.gameId!==data.gameId||String(game?.seq)!==String(data.seq)||!data.isYourTurn||data.status==='finished')pendingChoice=null;
   if (game?.seq !== data.seq) {
@@ -970,7 +1029,7 @@ function accept(data, submittedAt=null, confirmed=null) {
   game = data;
   prepareTurnClock(data,submittedAt);
   render(confirmed);
-  if(!demo&&!replay)void lookupOpponent(data);
+  if(!demo&&!replay){void lookupOpponent(data);if(data.status!=="finished")fetchOpponentCues(previous,data,confirmed);}
   if(game.status==="finished")refreshAfterGame(game);
   if (!game.isYourTurn && game.status !== "finished")
     poll("games/" + game.gameId + "/state");
