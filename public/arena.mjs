@@ -6,7 +6,7 @@ const allowed = new Set([local, "https://yume-hatsuyuki.github.io"]);
 const paths = {
   DELETE:
     /^\/deck\/user-key\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i,
-  GET: /^\/(agent\/user-key|deck\/user-key|games\/[\da-f-]+\/state)$/,
+  GET: /^\/(agent\/user-key|deck\/user-key|games\/[\da-f-]+\/(state|spectate))$/,
   POST: /^\/(agent\/user-key|deck\/user-key|join-game|matchmaking\/[\w-]+|games\/[\da-f-]+\/action)$/,
   PUT: /^\/agent\/user-key\/\d+$/,
 };

@@ -6,7 +6,7 @@ const routes = new Map([
     "DELETE",
     /^\/api\/deck\/user-key\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i,
   ],
-  ["GET", /^\/api\/(agent\/user-key|deck\/user-key|games\/[\da-f-]+\/state)$/],
+  ["GET", /^\/api\/(agent\/user-key|deck\/user-key|games\/[\da-f-]+\/(state|spectate))$/],
   [
     "POST",
     /^\/api\/(agent\/user-key|deck\/user-key|join-game|matchmaking\/[\w-]+|games\/[\da-f-]+\/action)$/,

@@ -483,3 +483,57 @@ em {
   background: #472332;
   border-color: #a26067;
 }
+
+/* Battle readability: independent readiness, evolution, and targeting layers. */
+.table .row {gap: clamp(5px,1vw,16px); padding-inline: 14%; flex-wrap:nowrap}
+.table .row .tile {flex:0 1 auto; width:min(16vh,12vw); overflow:visible; isolation:isolate; border-radius:7%}
+.table .row .tile img {border-radius:inherit}
+.table .hand .tile {width:min(23vh,12vw); max-height:94%}
+.table .hand {gap:0; padding-inline:12%}
+.table .hand .tile + .tile {margin-left:clamp(-24px,-1.6vw,-8px)}
+.table .hand .tile:hover,.table .hand .tile:focus-visible {z-index:8;transform:translateY(-12%) scale(1.12)}
+.tile.ready-blue {outline:2px solid #8beaff;box-shadow:0 0 6px 3px #2cbbff,0 0 20px 6px #1597ff9c}
+.tile.ready-yellow {outline:2px solid #ffdf7b;box-shadow:0 0 6px 3px #f5c240,0 0 20px 6px #f5b3238f}
+.tile.evo-frame::after,.tile.super-frame::after {content:"";position:absolute;inset:3px;border-radius:inherit;pointer-events:none;z-index:1}
+.tile.evo-frame::after {border:3px double #f4d387;box-shadow:inset 0 0 8px #e9a83f}
+.tile.super-frame::after {border:4px solid transparent;background:linear-gradient(125deg,#ad92ff,#f9e6a5,#f7a9f3,#8beaff) border-box;mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+.tile .attack-stat,.tile .defense-stat,.tile .cost-stat {z-index:2; min-width:1.55em;padding:0 .25em;border-radius:50%;font-weight:800;text-shadow:0 1px 3px #000}
+.tile .attack-stat {left:0;background:#184ea1;border-color:#a6d1ff}
+.tile .defense-stat {right:0;background:#a1273a;border-color:#ffa0a4}
+.tile .cost-stat {top:0;left:0;bottom:auto;background:#246d36;border-color:#b2f0a5}
+.tile .evo-badge {position:absolute;bottom:24%;left:0;right:0;background:#62450de8;color:#fff2b0;font-size:clamp(10px,1vw,16px);z-index:3;font-weight:bold}
+.tile .super-badge {bottom:43%;background:#54328bdd;color:#fff0ff;border:1px solid #d8adff}
+.tile em {z-index:3}
+.tile.attack-source {outline:3px solid #fff}
+.tile.attack-target,.leader-target {outline:3px solid #ffb66d;box-shadow:0 0 14px #ff9c4b}
+.leader-target {display:flex;align-items:center;gap:.6em;padding:2px 8px}
+.evo-points {display:inline-flex;gap:.55em}
+.ep-live,.sep-live {border:1px solid #f9d978;color:#fff2bb;box-shadow:0 0 10px #ffcf5c;padding:2px 6px;border-radius:6px}
+.sep-live,.evo-hint {border-color:#d4a4ff;color:#f5dcff;box-shadow:0 0 10px #bb86ff}
+.evo-hint {padding:4px;background:#32234a;border-radius:5px}
+.history-button {position:absolute;z-index:3;left:2%;top:46%;padding:8px}
+.crests {display:flex;gap:5px;max-width:30vw;overflow:auto}
+.crest {white-space:nowrap;max-width:12vw;overflow:hidden;text-overflow:ellipsis;color:#d9c9ff;border:1px solid #8a79ad;border-radius:5px;padding:2px 5px;font-size:clamp(10px,.85vw,14px)}
+.crest-used {color:#fff4bc;border-color:#f0ce72;box-shadow:0 0 7px #f0ce72}
+.history-tabs {display:flex;gap:6px;flex-wrap:wrap}
+.history-tabs button {flex:1}
+.history-list {max-height:55vh;overflow:auto}
+.history-list p {border-bottom:1px solid #385565;margin:6px 0;padding:6px}
+.cost-grid {display:flex;gap:6px}
+.cost-grid span {display:grid;place-items:center;border:1px solid #5a6d79;border-radius:50%;width:2em;height:2em;color:#aab6c2}
+.cost-grid .used-cost {background:#326f35;color:white;border-color:#b7e694}
+.table.mulligan .hand {position:absolute;inset:16% 12% 18%;z-index:4;background:#0a162bea;border:1px solid #ad986b;border-radius:16px;align-items:center;padding:8% 4%;gap:2vw}
+.table.mulligan .hand .tile {width:min(24vw,31vh);max-height:100%;margin:0}
+.table.mulligan aside {z-index:5;right:50%;top:auto;bottom:3%;transform:translateX(50%)}
+.table.mulligan .orb {aspect-ratio:auto;width:180px;border-radius:12px;padding:10px}
+.table.mulligan .turn {z-index:5;position:absolute;top:12%;left:20%;right:20%}
+@media(max-width:760px) and (orientation:portrait) {
+ .table .row {padding-inline:6%;gap:5px}
+ .table .row .tile {width:min(16vw,12vh)}
+ .table .hand .tile {width:min(17vw,13vh)}
+ .history-button {top:32%;font-size:10px;padding:4px}
+ .crests {max-width:90vw}
+ .crest {max-width:35vw}
+ .table.mulligan .hand {inset:22% 4% 22%;padding:4%;gap:8px}
+ .table.mulligan .hand .tile {width:28vw}
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -58,4 +58,18 @@ test("send target zero, ordered choices and version without UI fields", () => {
     expectedSeq: 9,
     choices: [2, 0],
   });
+});
+
+test("action readiness is separate from evolution and rejects enemy tiles", () => {
+  const a=[{actionType:"move",moveKind:"Evolve",index:0},{actionType:"move",moveKind:"Play",index:"0"}];
+  const c={type:"follower",attack:2};
+  assert.equal(cardActions(a,"enemy",0).length,0);
+  assert.equal(readiness("board",c,cardActions(a,"board",0),true),"");
+  assert.equal(readiness("hand",c,cardActions(a,"hand",0),true),"ready-blue");
+  assert.equal(readiness("board",c,[{moveKind:"AttackLeader"}],true),"ready-blue");
+  assert.equal(readiness("board",c,[{moveKind:"Attack"}],true),"ready-yellow");
+  assert.equal(readiness("board",{...c,keywords:4,playedThisTurn:true},[],true,[]),"ready-yellow");
+  assert.equal(readiness("board",{...c,keywords:4,playedThisTurn:true,attacksThisTurn:1},[],true,[]),"");
+  assert.equal(readiness("board",c,[{moveKind:"AttackLeader"}],false),"");
+  assert.deepEqual(originalCosts((1<<1)|(1<<8)|(1<<24)),[1,8]);
 });

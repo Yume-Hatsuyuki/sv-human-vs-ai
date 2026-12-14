@@ -1,4 +1,4 @@
-import { decodeDeck, payload } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -27,7 +27,7 @@ let key = read("key") || "",
   busy = false,
   selection = new Set(),
   actions = [],
-  demo = false;
+  demo = false, historyTab = "logs", historySide = 0, demoLogs = [], attackSource = null;
 const error = (e) => {
   const n = $("#notice");
   (modal.open ? modal : document.body).append(n);
@@ -131,6 +131,7 @@ function home() {
   epoch++;
   game = null;
   waiting = demo = false;
+  attackSource = null;
   close();
   main.innerHTML = `<header><strong>✧　SV　/　ARENA</strong><small>●　${agent ? esc(agent.name) : "尚未连接"}</small></header>
  <section class="hero"><small>✦　 H U M A N　 V S　 A I</small><h1>影之诗超凡世界 <span>人类对战AI 客户端</span></h1><div class="rule">◆</div>
@@ -283,65 +284,80 @@ function sides() {
   return +game.yourSeat ? [second, first] : [first, second];
 }
 function valid(zone, i) {
-  return actions.filter(
-    (a) =>
-      a.actionType === "move" &&
-      +a.index === i &&
-      zone ===
-        (a.moveKind.startsWith("Play") || a.moveKind === "Fuse"
-          ? "hand"
-          : "board"),
-  );
+  return cardActions(actions, zone, i);
+}
+function crestBar(p) {
+  return '<div class="crests">' + (p.crests || []).map(c => {
+    const text = [c.definition, c.countdown != null ? "倒数 " + c.countdown : "", +c.stage ? "阶段 " + c.stage : "", +c.faith ? "信仰 " + c.faith : "", c.usedThisTurn ? "本轮已发动" : ""].filter(Boolean).join(" · ");
+    return '<span class="crest '+(c.usedThisTurn ? 'crest-used' : '')+'" title="'+esc(text)+'">✧ '+esc(c.definition)+' '+esc(c.countdown ?? "")+'</span>';
+  }).join("") + '</div>';
 }
 function render() {
   const [me, other] = sides(),
     done = game.status === "finished",
-    mull = game.phase.startsWith("mulligan");
-  actions = game.isYourTurn && !done ? game.legalActions : [];
-  function stats(p, name) {
-    return `<div class="leader"><strong>${esc(name)}</strong><b>♥ ${p.life}</b><em>PP ${p.pp}/${p.maxPp}</em><span>EP ${p.ep}　SEP ${p.sep}</span><span>牌库 ${p.deckCount}　手牌 ${p.handCount}　墓场 ${p.graveyardCount}</span>${p.isSecond ? `<small>额外 PP · 自动　前期${p.extraPpEarlyUsed ? "已用" : "待用"} / 后期${p.extraPpLateUsed ? "已用" : "待用"}</small>` : ""}</div>`;
+    mull = game.phase.startsWith("mulligan"),
+    ownTurn = game.isYourTurn && !done && !mull;
+  actions = game.isYourTurn && !done ? (game.legalActions || []) : [];
+  const evolutions = actions.filter(a => a.moveKind === "Evolve" || a.moveKind === "SuperEvolve");
+  const attackOps = attackSource == null ? [] : valid("board", attackSource).filter(a => ["Attack","AttackLeader"].includes(a.moveKind));
+  function stats(p, name, own) {
+    const ep = own && evolutions.some(a => a.moveKind === "Evolve");
+    const sep = own && evolutions.some(a => a.moveKind === "SuperEvolve");
+    const leader = '<strong>'+esc(name)+'</strong><b class="life">♥ '+esc(p.life)+'</b>';
+    return '<div class="leader '+(own?'own-leader':'enemy-leader')+'">'+
+      (!own && attackOps.some(a => a.moveKind === "AttackLeader") ? btn("attack-leader",leader,"leader-target") : leader)+
+      '<em class="pp">PP '+esc(p.pp)+'/'+esc(p.maxPp)+'</em><span class="evo-points"><span class="'+(ep?'ep-live':'')+'">EP '+esc(p.ep)+'</span><span class="'+(sep?'sep-live':'')+'">SEP '+esc(p.sep)+'</span></span>'+
+      '<span>牌库 '+esc(p.deckCount)+'　手牌 '+esc(p.handCount)+'　墓场 '+esc(p.graveyardCount)+'</span>'+
+      (p.isSecond ? '<small>额外 PP · 自动　前期'+(p.extraPpEarlyUsed?'已用':'待用')+' / 后期'+(p.extraPpLateUsed?'已用':'待用')+'</small>' : '')+crestBar(p)+'</div>';
   }
   function row(list, z) {
-    return `<div class="row ${z}">${list
-      .map((c, i) => {
-        const status =
-          c.type === "follower"
-            ? c.attack + " / " + (c.maxDefense - c.damage)
-            : c.countdown != null
-              ? "倒数 " + c.countdown
-              : "";
-        return tile(
-          idOf(c),
-          "card:" + z + ":" + i,
-          (status ? "<b>" + status + "</b>" : "") +
-            (c.isSuperEvolved
-              ? "<em>超</em>"
-              : c.isEvolved
-                ? "<em>进</em>"
-                : ""),
-          c.isSuperEvolved || c.isEvolved,
-          selection.has(i) && z === "hand"
-            ? "selected"
-            : valid(z, i).length
-              ? "ready"
-              : "",
-        );
-      })
-      .join("")}</div>`;
+    return '<div class="row '+z+'">'+list.map((c,i)=>{
+      const ops=valid(z,i), signal=readiness(z,c,ops,ownTurn,other.board);
+      const status=c.type==="follower" ? '<b class="attack-stat">'+esc(c.attack)+'</b><b class="defense-stat">'+esc(c.maxDefense-c.damage)+'</b>' : c.countdown!=null ? '<b>'+esc(c.countdown)+'</b>' : "";
+      const cost=cards[idOf(c)]?.[1];
+      const handCost=z==="hand" && cost!=null ? '<b class="cost-stat">'+Math.max(0,Number(cost)+Number(c.costModifier||0)+Number(c.tempCostDelta||0))+'</b>' : "";
+      const classes=[signal, c.isSuperEvolved?"super-frame":c.isEvolved?"evo-frame":"",
+        z==="hand"&&mull&&selection.has(i)?"selected":"",
+        z==="board"&&attackSource===i?"attack-source":"",
+        z==="enemy"&&attackOps.some(a=>a.moveKind==="Attack"&&+a.target===i)?"attack-target":""].join(" ");
+      const markers=(ops.some(a=>a.moveKind==="Evolve")?'<span class="evo-badge">进化</span>':"")+
+        (ops.some(a=>a.moveKind==="SuperEvolve")?'<span class="evo-badge super-badge">超进化</span>':"")+
+        (c.isSuperEvolved?'<em>超</em>':c.isEvolved?'<em>进</em>':"");
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers,c.isSuperEvolved||c.isEvolved,classes);
+    }).join("")+'</div>';
   }
-  const result = game.battle.isBothLose
-    ? "双方落败"
-    : game.battle.isDraw
-      ? "平局"
-      : game.battle.winner == game.yourSeat
-        ? "胜利"
-        : "败北";
-  main.innerHTML = `<section class="table">${btn("menu", "☰　菜单", "menu")}
- ${stats(other, opponent || "对手")}${row(other.board, "enemy")}
- <div class="turn">${demo ? "演练 · " : ""}${done ? result : mull ? "起手换牌" : `第 ${me.turnCount} 回合`}　${done ? "对局结束" : game.isYourTurn ? (mull ? "选择要换掉的卡" : "我方行动") : "等待对手"}</div>
- ${row(me.board, "board")}${stats(me, agent && !demo ? agent.name : "我方")}${row(me.hand || [], "hand")}
- <aside>${done ? btn("home", "返回大厅") : game.isYourTurn ? (mull ? btn("redraw", selection.size ? "换牌 ×" + selection.size : "全部保留", "orb") : actions.some((a) => a.actionType === "end_turn") ? btn("end", "结束回合", "orb") : "") : "等待中"}
- ${actions.some((a) => a.moveKind === "ExtraPp") ? btn("extra", "额外 PP") : ""}</aside></section>`;
+  const result = game.battle.isBothLose ? "双方落败" : game.battle.isDraw ? "平局" : game.battle.winner == game.yourSeat ? "胜利" : "败北";
+  const turnText=done?result:mull?"起手换牌": "第 "+esc(me.turnCount)+" 回合";
+  const prompt=done?"对局结束":!game.isYourTurn?"等待对手":mull?"选择要换掉的卡":attackSource!=null?"选择攻击目标": "我方行动";
+  main.innerHTML='<section class="table '+(mull&&game.isYourTurn&&!done?'mulligan':'')+'">'+btn("menu","☰ 菜单","menu")+btn("history","▤ 对战记录","history-button")+
+    stats(other,opponent||"对手",false)+row(other.board,"enemy")+
+    '<div class="turn">'+(demo?"演练 · ":"")+turnText+'　'+prompt+'</div>'+row(me.board,"board")+stats(me,agent&&!demo?agent.name:"我方",true)+row(me.hand||[],"hand")+
+    '<aside>'+ (done?btn("home","返回大厅"):game.isYourTurn?(mull?btn("redraw",selection.size?"换牌 ×"+selection.size:"全部保留","orb"):actions.some(a=>a.actionType==="end_turn")?btn("end","结束回合","orb"):""):"等待中")+
+    (attackSource!=null?btn("cancel-attack","取消攻击"):"")+
+    (ownTurn&&evolutions.length?'<div class="evo-hint">'+(evolutions.some(a=>a.moveKind==="SuperEvolve")?"超进化可用": "进化可用")+'</div>':"")+'</aside></section>';
+}
+async function history() {
+  const [me, other] = sides(), p = historySide ? other : me;
+  const tabs = [["logs","记录"],["used","使用"],["destroyed","破坏"],["details","详细信息"]];
+  let content = "";
+  if (historyTab === "logs") {
+    try {
+      const logs=demo?demoLogs:(await api("games/"+game.gameId+"/spectate",undefined,"GET",true)).logs;
+      content='<div class="history-list">'+(logs||[]).map(l=>'<p><small>'+esc(l.seq)+' · '+(Number(l.seat)===Number(game.yourSeat)?"自己":"对手")+'</small><br>'+esc(l.description)+'</p>').join("")+'</div>';
+      if (!logs?.length) content='<p>暂无记录</p>';
+    } catch(e) { content='<p>记录获取失败：'+esc(e.message)+'</p>'+btn("history","重试"); }
+  } else if (historyTab === "details") {
+    const costs=originalCosts(p.playedOrigCostMask), shown=Array.from({length:8},(_,i)=>i+1);
+    content='<p>已使用的原始费用种类（1–8）：'+shown.filter(x=>costs.includes(x)).length+'</p><div class="cost-grid">'+shown.map(x=>'<span class="'+(costs.includes(x)?"used-cost":"")+'">'+x+'</span>').join("")+'</div>'+
+      '<p>全部已使用原始费用：'+esc(costs.join("、")||"无")+'</p><p>连击 '+esc(p.combo??"—")+'　协作 '+esc(p.rally??"—")+'　创物种类 '+esc(p.artifactKinds?.length??"—")+'</p>';
+  } else {
+    const source=historyTab==="used"?p.publicSpent:p.destroyedFollowers, groups=new Map();
+    for(const c of source||[]) {const k=String(c.cardId)+":"+(c.form||"base"); const item=groups.get(k)||{id:c.cardId,form:c.form,count:0};item.count++;groups.set(k,item);}
+    content=(historyTab==="used"?'<small>平台公开消耗卡片，非严格的出牌历史。</small>':'<small>平台记录的被破坏随从等。</small>')+'<div class="grid history-cards">'+[...groups.values()].sort((a,b)=>(cards[a.id]?.[1]??99)-(cards[b.id]?.[1]??99)).map(c=>tile(c.id,"history-card:"+c.id,"<b>×"+c.count+"</b>")).join("")+'</div>';
+    if(!groups.size)content+='<p>暂无记录</p>';
+  }
+  panel("对战记录",'<nav class="history-tabs">'+tabs.map(([k,v])=>btn("history-tab:"+k,v,historyTab===k?"primary":"")).join("")+'</nav>'+
+    (historyTab!=="logs"?'<nav class="history-tabs">'+btn("history-side:0","自己",!historySide?"primary":"")+btn("history-side:1","对手",historySide?"primary":"")+'</nav>':"")+content);
 }
 function detail(id, c, ops = []) {
   const [name, cost, atk, hp, text, , , evo] = cards[id] || [];
@@ -369,7 +385,7 @@ function detail(id, c, ops = []) {
     `<div class="detail">${tile(id, "close", "", c?.isEvolved || c?.isSuperEvolved)}<div>编号 ${id}　费用 ${cost ?? "—"}　${atk || hp ? atk + " / " + hp : ""}
  <p>${esc(kw.join(" · "))}</p><p>${esc(((c?.isEvolved || c?.isSuperEvolved) && evo) || text || "")}</p>
  ${c?.costModifier ? "费用修正 " + c.costModifier : ""}
- </div></div>${ops.map((a) => btn("act:" + actions.indexOf(a), verbs[a.moveKind] + (a.target != null ? " → " + (+a.target + 1) + " 号 " + esc(cards[a.targetCardId]?.[0] || a.targetCardName) : ""), "primary")).join(" ")}`,
+ </div></div>${ops.some(a=>["Attack","AttackLeader"].includes(a.moveKind)) ? btn("aim:"+ops[0].index,"选择攻击目标","primary") : ""}${ops.map((a) => btn("act:" + actions.indexOf(a), verbs[a.moveKind] + (a.target != null ? " → " + (+a.target + 1) + " 号 " + esc(cards[a.targetCardId]?.[0] || a.targetCardName) : ""), "primary")).join(" ")}`,
   );
 }
 function poll(path, delay = 2300) {
@@ -412,6 +428,7 @@ function joined(data) {
 function accept(data) {
   if (game?.seq !== data.seq) {
     selection.clear();
+    attackSource = null;
     close();
   }
   game = data;
@@ -420,6 +437,7 @@ function accept(data) {
     poll("games/" + game.gameId + "/state");
 }
 async function send(a, choices = []) {
+  attackSource = null;
   if (demo) {
     practiceAction(a);
     return;
@@ -441,7 +459,9 @@ async function send(a, choices = []) {
 }
 function practice() {
   demo = true;
-  opponent = "星环守卫";
+  opponent = "欧斯前辈";
+  demoLogs = [];
+  attackSource = null;
   selection.clear();
   const unit = (cardId, attack, maxDefense) => ({
     card: { cardId },
@@ -460,9 +480,11 @@ function practice() {
     deckCount: 28,
     handCount: 5,
     graveyardCount: 4,
+    publicSpent: [], destroyedFollowers: [], playedOrigCostMask: 0, crests: [],
   };
   game = {
     phase: "playing",
+    status: "playing",
     isYourTurn: true,
     yourSeat: 0,
     battle: {
@@ -486,14 +508,17 @@ function practiceAction(a) {
   if (a.actionType === "end_turn") {
     m.turnCount++;
     m.pp = m.maxPp = Math.min(10, m.maxPp + 1);
-    m.board.forEach((x) => (x.used = false));
+    m.board.forEach((x) => { x.used = false; x.playedThisTurn = false; x.rushReady = false; x.attacksThisTurn = 0; });
     m.evolvedThisTurn = false;
   }
-  if (a.moveKind === "Evolve") {
+  if (["Evolve","SuperEvolve"].includes(a.moveKind)) {
+    const superEvo = a.moveKind === "SuperEvolve";
     u.isEvolved = true;
-    u.attack += 2;
-    u.maxDefense += 2;
-    m.ep--;
+    u.isSuperEvolved = superEvo;
+    u.attack += superEvo ? 3 : 2;
+    u.maxDefense += superEvo ? 3 : 2;
+    if (superEvo) m.sep--; else m.ep--;
+    if (u.playedThisTurn) { u.used = false; u.rushReady = true; }
     m.evolvedThisTurn = true;
   }
   if (a.moveKind === "AttackLeader") {
@@ -510,17 +535,22 @@ function practiceAction(a) {
       [, cost, atk, hp] = cards[idOf(h)];
     m.pp -= cost;
     m.handCount--;
+    m.publicSpent = [...m.publicSpent, h.card];
+    m.playedOrigCostMask |= 1 << cost;
     m.board.push({
       ...h,
       type: "follower",
       attack: atk,
       maxDefense: hp,
       damage: 0,
-      used: true,
+      used: true, playedThisTurn: true, attacksThisTurn: 0,
     });
   }
-  for (const p of [m, o])
-    p.board = p.board.filter((x) => x.maxDefense > x.damage);
+  if (a.actionType) demoLogs.push({seq:demoLogs.length+1,seat:0,description:(verbs[a.moveKind]||"结束回合")+(u&&a.moveKind!=="Play"?" · "+(cards[idOf(u)]?.[0]||idOf(u)):"")});
+  for (const p of [m,o]) {
+    p.destroyedFollowers=[...p.destroyedFollowers,...p.board.filter(x=>x.maxDefense<=x.damage).map(x=>x.card)];
+    p.board=p.board.filter(x=>x.maxDefense>x.damage);
+  }
   if (o.life <= 0) {
     game.status = "finished";
     game.battle.winner = 0;
@@ -535,9 +565,12 @@ function practiceAction(a) {
       targetCardId: o.board[target]?.card.cardId,
     });
   m.board.forEach((x, i) => {
-    if (!x.isEvolved && m.ep && !m.evolvedThisTurn) add("Evolve", i);
+    if (!x.isEvolved && !m.evolvedThisTurn) {
+      if(m.ep && m.turnCount>=5) add("Evolve",i);
+      if(m.sep && m.turnCount>=7) add("SuperEvolve",i);
+    }
     if (!x.used) {
-      add("AttackLeader", i);
+      if(!x.playedThisTurn) add("AttackLeader", i);
       o.board.forEach((_, j) => add("Attack", i, j));
     }
   });
@@ -656,6 +689,20 @@ async function click(id) {
       selection.clear();
       return joined(data);
     }
+    case "history":
+      return history();
+    case "history-tab":
+      historyTab=v; return history();
+    case "history-side":
+      historySide=+v; return history();
+    case "history-card":
+      return detail(v);
+    case "cancel-attack":
+      attackSource=null; return render();
+    case "attack-leader": {
+      const a=valid("board",attackSource).find(a=>a.moveKind==="AttackLeader");
+      if(a)return send(a); return;
+    }
     case "menu":
       return panel(
         "对局菜单",
@@ -675,6 +722,10 @@ async function click(id) {
         selection.has(+n) ? selection.delete(+n) : selection.add(+n);
         return render();
       }
+      if (v==="enemy"&&attackSource!=null) {
+        const a=valid("board",attackSource).find(a=>a.moveKind==="Attack"&&+a.target===+n);
+        if(a)return send(a);
+      }
       return detail(idOf(c), c, valid(v, +n));
     }
     case "redraw":
@@ -686,13 +737,15 @@ async function click(id) {
       return send({ actionType: "end_turn" });
     case "extra":
       return send(actions.find((a) => a.moveKind === "ExtraPp"));
+    case "aim":
+      attackSource=+v; close(); return render();
     case "act": {
       const a = actions[v];
       if (demo || ["Attack", "AttackLeader"].includes(a.moveKind))
         return send(a);
       panel(
         verbs[a.moveKind],
-        `<p>${esc(cards[a.cardId]?.[0] || a.cardName)} · ${esc(a.label)}</p><p>按效果结算顺序输入候选序号，从 0 开始，多项用逗号分隔。自动结算时留空。</p>${(a.choices || []).map((x, i) => btn("pick:" + i, "候选 " + i)).join(" ")}<input id="choices" placeholder="例如 0,1 或留空">${btn("submit:" + v, "确认操作", "primary")}`,
+        `<p>${esc(cards[a.cardId]?.[0] || a.cardName)} · ${esc(a.label)}</p><p>按效果结算顺序输入候选序号，从 0 开始，多项用逗号分隔。自动结算时留空。</p>${(a.choices || []).map((x, i) => btn("pick:" + i, "候选 " + i + "（" + esc(x) + "）")).join(" ")}<input id="choices" placeholder="例如 0,1 或留空">${btn("submit:" + v, "确认操作", "primary")}`,
       );
       return;
     }
