@@ -68,7 +68,7 @@ test("action readiness is separate from evolution and rejects enemy tiles", () =
   assert.equal(readiness("hand",c,cardActions(a,"hand",0),true),"ready-blue");
   assert.equal(readiness("board",c,[{moveKind:"AttackLeader"}],true),"ready-blue");
   assert.equal(readiness("board",c,[{moveKind:"Attack"}],true),"ready-yellow");
-  assert.equal(readiness("board",{...c,keywords:4,playedThisTurn:true},[],true,[]),"ready-yellow");
+  assert.equal(readiness("board",{...c,keywords:4,playedThisTurn:true},[],true,[]),"");
   assert.equal(readiness("board",{...c,keywords:4,playedThisTurn:true,attacksThisTurn:1},[],true,[]),"");
   assert.equal(readiness("board",c,[{moveKind:"AttackLeader"}],false),"");
   assert.deepEqual(originalCosts((1<<1)|(1<<8)|(1<<24)),[1,8]);
@@ -131,7 +131,7 @@ test("official simplified keywords, additional field states and mask",()=>{
  assert.equal(entryCountFromMask(null),null);
  assert.equal(formName({form:"amulet"}),"结晶");
  assert.equal(playerFacts({maxLife:"25",combo:"0"}).find(x=>x.label==="连击").value,"0");
- assert.equal(readiness("board",{type:"follower",attack:0,keywords:4,playedThisTurn:true},[],true,[]),"ready-yellow");
+ assert.equal(readiness("board",{type:"follower",attack:0,keywords:4,playedThisTurn:true},[],true,[]),"");
 });
 
 test("settlement sync detects rating or record changes without mistaking number strings for updates",()=>{
@@ -558,4 +558,13 @@ test("identical polls are skipped but same-sequence changes are not",()=>{
  assert.equal(pollSnapshotStatus(g,{...g,seq:3}),"stale");
  assert.equal(pollSnapshotStatus(g,{...g,seq:5}),"changed");
  assert.equal(pollSnapshotStatus(g,{...g,gameId:"new"}),"changed");
+});
+
+test("attack glow follows legal target and not evolution state",()=>{
+ for(const card of [{type:"follower",isEvolved:true},{type:"follower",isSuperEvolved:true},{type:"follower",keywords:4,playedThisTurn:true}]){
+   assert.equal(readiness("board",card,[{moveKind:"Attack"},{moveKind:"AttackLeader"}],true),"ready-blue");
+   assert.equal(readiness("board",card,[{moveKind:"Attack"}],true),"ready-yellow");
+   assert.equal(readiness("board",card,[{moveKind:"Evolve"}],true),"");
+   assert.equal(readiness("board",card,[],true),"");
+ }
 });

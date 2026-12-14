@@ -89,7 +89,7 @@ function home(autoSync=true) {
     </div>
     <footer class="launcher-footer">
       <span class="launcher-disclaimer">非官方客户端 · 原作素材 © Cygames</span>
-      <div class="launcher-links">${btn("demo","本地调试","launcher-link")}${btn("launcher-motion",motion?"暂停背景":"播放背景","launcher-link")}<a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener noreferrer">Arena 文档</a><a href="https://github.com/Yume-Hatsuyuki/sv-human-vs-ai" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+      <div class="launcher-links">${btn("demo","本地调试","launcher-link")}${btn("card-cache","卡图缓存","launcher-link")}${btn("launcher-motion",motion?"暂停背景":"播放背景","launcher-link")}<a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener noreferrer">Arena 文档</a><a href="https://github.com/Yume-Hatsuyuki/sv-human-vs-ai" target="_blank" rel="noopener noreferrer">GitHub</a></div>
     </footer>
   </section>`;
   main.querySelectorAll(".launcher-brand img,.launcher-title img").forEach(img=>{
@@ -1887,6 +1887,12 @@ async function click(id) {
       const [me]=sides();
       return send({actionType:"mulligan"},[...selection].filter(i=>Number.isInteger(i)&&i>=0&&i<me.hand.length).sort((a,b)=>a-b));
     }
+    case "card-cache":return cardCachePanel();
+    case "card-cache-clear": {
+      const result=await cardCacheMessage("card-art-clear");
+      if(!result.ok)throw Error("卡图缓存不可用，未能清理。");
+      return cardCachePanel("已清理卡图缓存。");
+    }
     case "battle-settings":return settingsPanel();
     case "confirm-battle": {
       const c=confirmContext;
@@ -1956,6 +1962,33 @@ document.addEventListener("click", async (e) => {
   if (!b || !commandParts(b.dataset.id) || busy) return;
   await runCommand(b.dataset.id);
 });
+function initCardCache(){
+ if(!("serviceWorker" in navigator)||!window.isSecureContext)return;
+ navigator.serviceWorker.register("./card-cache-sw.js",{updateViaCache:"none"}).catch(()=>{});
+ document.addEventListener("error",event=>{
+   const img=event.target;
+   if(img?.tagName!=="IMG")return;
+   const url=img.currentSrc||img.src;
+   if(url?.startsWith("https://shadowverse-wb.com/uploads/card_image/chs/card/"))
+     navigator.serviceWorker.controller?.postMessage({type:"card-art-error",url});
+ },true);
+}
+function cardCacheMessage(type){
+ const worker=navigator.serviceWorker?.controller;
+ if(!worker)return Promise.resolve({ok:false});
+ return new Promise(resolve=>{
+   const channel=new MessageChannel();
+   const finish=data=>{clearTimeout(timeout);channel.port1.close();resolve(data||{ok:false});};
+   const timeout=setTimeout(()=>finish({ok:false}),2000);
+   channel.port1.onmessage=e=>finish(e.data);
+   try{worker.postMessage({type},[channel.port2]);}catch{finish({ok:false});}
+ });
+}
+async function cardCachePanel(message=""){
+ const data=await cardCacheMessage("card-art-stats");
+ panel("卡图缓存",'<p>按需保存官方卡牌图片，刷新或重新打开客户端时优先读取本地缓存。</p><p role="status">'+esc(message|| (data.ok?"已缓存 "+data.count+" / "+data.limit+" 张卡图":"持久缓存尚未就绪或浏览器不支持；仍使用普通浏览器缓存。"))+'</p><small>达到上限时自动淘汰较早写入的图片。清理只影响卡图，不会删除密钥、卡组或战绩。</small><p>'+(data.ok?btn("card-cache-clear","清理卡图缓存"):"")+' '+btn("close","关闭","primary")+'</p>');
+}
+initCardCache();
 home();
 fetch("./cards.json")
   .then((r) => r.json())

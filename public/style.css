@@ -1256,3 +1256,12 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 .turn-notice-animated{animation:turn-notice-in 1.7s ease both}
 @keyframes turn-notice-in{0%{opacity:0;transform:translate(-50%,-50%) scale(.94)}15%,75%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.turn-notice-animated{animation:none}}
+
+/* Action glow follows legal attack targets, independently of evolution art. */
+.reference-board .row.board .tile.ready-blue {outline:2px solid #8beaff;box-shadow:0 0 6px 3px #2cbbff,0 0 20px 6px #1597ff9c}
+.reference-board .row.board .tile.ready-yellow {outline:2px solid #ffdf7b;box-shadow:0 0 6px 3px #f5c240,0 0 20px 6px #f5b3238f}
+.reference-board .row.board .tile.evo-frame::after {box-shadow:none}
+.reference-board .row.board .tile.ready-blue.evo-frame::after,.reference-board .row.board .tile.ready-blue.super-frame::after,.reference-board .row.board .tile.ready-yellow.evo-frame::after,.reference-board .row.board .tile.ready-yellow.super-frame::after {content:none}
+.reference-board .row.board .tile.attack-source {outline:3px solid #fff}
+.reference-board .row.board .tile.drag-attack-target {outline:3px solid #e6c0ff;box-shadow:0 0 17px #c99dff}
+.reference-board .row.board .tile.drag-attack-hover {outline:3px solid #fff1ca;box-shadow:0 0 24px #e3c2ff}

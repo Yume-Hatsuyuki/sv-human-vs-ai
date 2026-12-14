@@ -47,14 +47,6 @@ export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
   if (zone !== "board" || card.type !== "follower") return "";
   if (ops.some(a => a.moveKind === "AttackLeader")) return "ready-blue";
   if (ops.some(a => a.moveKind === "Attack")) return "ready-yellow";
-  // A newly played/evolved rush follower with no possible target still displays rush.
-  const keywords = Number(card.keywords || 0);
-  const max = keywords & 4096 ? 3 : keywords & 2048 || card.tempAttack2 ? 2 : 1;
-  const rush = card.rushReady || (card.playedThisTurn && ((keywords & 4) || card.isEvolved || card.isSuperEvolved));
-  if (!enemyBoard.some(c => c.type === "follower") && rush &&
-      !card.cantAttack && !(keywords & 8192) && !card.used &&
-      Number(card.attacksThisTurn || 0) < max)
-    return "ready-yellow";
   return "";
 }
 export function originalCosts(mask) {
