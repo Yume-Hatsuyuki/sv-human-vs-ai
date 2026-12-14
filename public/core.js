@@ -612,7 +612,7 @@ export function statusPresentation(c={},catalogue=[],zone="board",hiddenLabels=[
    .map(e=>({...e,short:statusShort[e.label]||(e.label.length<=5?e.label:e.label.startsWith("谢幕曲：")?"追加谢幕":e.label.startsWith("临时攻击")?"临时攻击":e.label.startsWith("关键词：")?"未知词条":"附加能力")}));
  // Preserve combat keyword names even when multiple statuses coexist.
  const field=zone==="board"||zone==="enemy";
- const primary=new Set(["守护","毁灭","虹吸","突进","疾驰"]);
+ const primary=new Set(["守护","毁灭","虹吸","突进","疾驰","屏障","灵气","威慑","潜行"]);
  const ordered=field?[...badges.filter(e=>primary.has(e.label)),...badges.filter(e=>!primary.has(e.label))]:badges;
  const limit=field?Math.max(3,ordered.filter(e=>primary.has(e.label)).length):3;
  return {stats,rows,badges:ordered.slice(0,limit),overflow:Math.max(0,ordered.length-limit)};
@@ -1021,13 +1021,30 @@ export function officialStatMarkup(entries=[],scope="card"){
 }
 
 
-// Battle-only keyword overlays. Keep the engine's effective keyword bits
-// authoritative and never infer Ward/Bane/Drain from descriptive card text.
+// Battle-only semantic effects, sourced from runtime keywords, not printed
+// ability descriptions. Readiness remains an independent outer outline.
 const battlefieldMaskKinds = [
   {label:"守护",kind:"ward",color:"#7edc51"},
   {label:"毁灭",kind:"bane",color:"#a26be2"},
-  {label:"虹吸",kind:"drain",color:"#e24c5f"}
+  {label:"虹吸",kind:"drain",color:"#e24c5f"},
+  {label:"屏障",kind:"barrier",color:"#60cfff"},
+  {label:"灵气",kind:"aura",color:"#a6ed7b"},
+  {label:"威慑",kind:"intimidate",color:"#50d9e1"},
+  {label:"潜行",kind:"stealth",color:"#1b202a"}
 ];
+// All geometry is static, with no injected IDs, URLs or catalogue markup.
+// Each SVG uses its own viewport so multiple copies can coexist safely.
+const battlefieldSymbols={
+ ward:'<path d="M50 9 83 23v27c0 20-15 33-33 42-18-9-33-22-33-42V23Z" fill="#244e38" stroke="#b6f49a" stroke-width="5"/><path d="M50 19v60M26 39h48" stroke="#83d778" stroke-width="3" opacity=".85"/><path d="M25 27 50 17l25 10" fill="none" stroke="#efffd2" stroke-width="2"/>',
+ bane:'<path d="M28 88 72 19" stroke="#231330" stroke-width="12" stroke-linecap="round"/><path d="M28 88 72 19" stroke="#d7b1ff" stroke-width="6" stroke-linecap="round"/><path d="M72 19C56 7 24 6 8 31c21-12 39-8 48 10l12-11C84 22 92 14 93 7 84 11 78 15 72 19Z" fill="#b989f3" stroke="#f5dcff" stroke-width="3" stroke-linejoin="round"/>',
+ drain:'<path d="M50 8C38 28 17 48 17 65a33 33 0 0 0 66 0C83 48 62 28 50 8Z" fill="#b6324f" stroke="#ffb0ba" stroke-width="4"/><path d="M36 45c-10 12-12 20-6 29" fill="none" stroke="#ffe4e8" stroke-width="5" stroke-linecap="round"/><path d="M47 84c16 0 27-10 28-23" fill="none" stroke="#6b1633" stroke-width="3"/>'
+};
+const battlefieldShapes={
+ aura:'<g fill="#8fe76b" fill-opacity=".10" stroke="#baf898" stroke-width="1.7" stroke-linejoin="round"><path d="M50 2 96 48 50 94 4 48Z"/><path d="M50 12 85 48 50 84 15 48Z"/><path d="M50 2 50 94M4 48h92" fill="none" opacity=".55"/><path d="m50 2 9 9-9 9-9-9Zm0 74 9 9-9 9-9-9ZM4 48l9-9 9 9-9 9Zm74 0 9-9 9 9-9 9Z" fill-opacity=".35"/></g>',
+ intimidate:'<g fill="none" stroke="#48e2de" stroke-linejoin="round"><ellipse cx="50" cy="50" rx="44" ry="45" stroke-width="2.4" stroke-dasharray="15 4 3 4"/><ellipse cx="50" cy="50" rx="39" ry="40" stroke-width=".9" opacity=".8"/><path d="M50 3 55 11 50 8 45 11ZM3 50l8-5-3 5 3 5Zm94 0-8-5 3 5-3 5ZM50 97l-5-8 5 3 5-3Z" fill="#b9fff0" stroke-width=".8"/></g>',
+ barrier:'<g fill="none"><ellipse cx="50" cy="49" rx="47" ry="47" fill="#35bdf9" fill-opacity=".08" stroke="#43bdff" stroke-opacity=".55" stroke-width="5"/><ellipse cx="50" cy="49" rx="44" ry="44" stroke="#a8efff" stroke-width="2"/><path d="M10 40C20 4 76-6 90 31M11 69c15 29 57 35 77 3" stroke="#e2fbff" stroke-width="1.6" stroke-linecap="round"/><path d="m50 4 6 5-6 6-6-6Z" fill="#c1f4ff" stroke="#59c9ff" stroke-width="1"/></g>'
+};
+
 export function battlefieldStatusPlan(c={},catalogue=[],zone="board"){
   const empty={masks:[],lastWord:false,hiddenLabels:[]};
   if(!["board","enemy"].includes(zone)||!["follower","amulet"].includes(c.type))return empty;
@@ -1049,10 +1066,17 @@ export function battlefieldStatusPlan(c={},catalogue=[],zone="board"){
 export function battlefieldStatusMarkup(plan={}){
   const masks=Array.isArray(plan.masks)?plan.masks:[];
   const known=battlefieldMaskKinds.filter(m=>masks.some(s=>s.kind===m.kind));
-  // Non-overlapping color zones avoid stacking alpha above 50%.
-  const tint=known.length?'<span class="battlefield-tint" aria-hidden="true">'+known.map(m=>'<span class="battlefield-tint-'+m.kind+'"></span>').join("")+'</span>':"";
+  // One low-opacity main tint, distinct geometries for concurrent effects.
+  const has=kind=>known.some(m=>m.kind===kind);
+  const main=["bane","drain","ward"].find(has);
+  const tint=main?'<span class="battlefield-tint battlefield-tint-'+main+'"></span>':"";
+  const fog=has("stealth")?'<span class="battlefield-stealth"></span>':"";
+  const shapes=["aura","intimidate","barrier"].filter(has).map(kind=>'<svg class="battlefield-shape battlefield-shape-'+kind+'" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">'+battlefieldShapes[kind]+'</svg>').join("");
+  const symbols=["ward","bane","drain"].filter(has);
+  const icons=symbols.length?'<span class="battlefield-symbols" data-count="'+symbols.length+'">'+symbols.map(kind=>'<svg class="battlefield-symbol battlefield-symbol-'+kind+'" viewBox="0 0 100 100" focusable="false">'+battlefieldSymbols[kind]+'</svg>').join("")+'</span>':"";
+  const art=known.length?'<span class="battlefield-status-art" aria-hidden="true">'+tint+fog+shapes+icons+'</span>':"";
   const skull=plan.lastWord===true?'<svg class="battlefield-last-word" viewBox="0 0 80 80" role="img" aria-label="谢幕曲" xmlns="http://www.w3.org/2000/svg"><title>谢幕曲</title><circle cx="40" cy="40" r="37" fill="#19232f" stroke="#d7b774" stroke-width="3"/><circle cx="40" cy="40" r="32" fill="none" stroke="#806a43" stroke-width="1"/><path fill="#f2e6cb" d="M40 17c-14 0-23 10-23 22 0 9 5 15 12 18v7h22v-7c7-3 12-9 12-18 0-12-9-22-23-22Z"/><g fill="#19232f"><ellipse cx="31" cy="39" rx="7" ry="8"/><ellipse cx="49" cy="39" rx="7" ry="8"/><path d="m40 47-4 7h8Z"/><path d="M33 57h3v7h-3zm10 0h3v7h-3z"/></g></svg>':"";
-  return tint+skull;
+  return art+skull;
 }
 
 

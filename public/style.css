@@ -1275,13 +1275,25 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 .hand-drag-ghost .official-stat-overlay{display:block}
 
 
-/* Battle status tint is restricted to the central illustration. Printed
-   cost, title, frame, and live ATK/DEF are deliberately outside this layer. */
-.tile .battlefield-tint{position:absolute;inset:25% 13% 19%;display:flex;overflow:hidden;border-radius:5% 5% 3% 3%;z-index:1;opacity:.5;pointer-events:none;mask-image:radial-gradient(ellipse at center,#000 65%,transparent 100%)}
-.battlefield-tint>span{flex:1;min-width:0}
+/* Semantic status FX are confined to the illustration. Action outlines
+   remain outside; printed name, costs and live numbers are untouched. */
+.tile .battlefield-status-art{position:absolute;inset:25% 13% 19%;display:block;isolation:isolate;overflow:hidden;border-radius:5% 5% 3% 3%;z-index:1;pointer-events:none}
+.tile .battlefield-status-art *{pointer-events:none}
+.tile .battlefield-tint{position:absolute;inset:0;opacity:.25;pointer-events:none;mask-image:radial-gradient(ellipse at center,#000 58%,transparent 100%)}
 .battlefield-tint-ward{background:#7edc51}
 .battlefield-tint-bane{background:#a26be2}
 .battlefield-tint-drain{background:#e24c5f}
+.battlefield-stealth{position:absolute;inset:0;background:radial-gradient(ellipse at 48% 48%,transparent 26%,#16192360 57%,#080b14dc 100%),radial-gradient(ellipse at 0% 36%,#090c16ce,transparent 55%),radial-gradient(ellipse at 100% 75%,#101019cf,transparent 52%);opacity:.86}
+.battlefield-shape{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.battlefield-shape-aura{opacity:.85;filter:drop-shadow(0 0 2px #a9ef72)}
+.battlefield-shape-intimidate{inset:6%;width:88%;height:88%;opacity:.9;filter:drop-shadow(0 0 2px #48e2de)}
+.battlefield-shape-barrier{opacity:.86;filter:drop-shadow(0 0 3px #39caff)}
+.battlefield-symbols{position:absolute;top:11%;left:9%;right:9%;height:36%;display:flex;justify-content:center;align-items:center;gap:4%}
+.battlefield-symbol{width:29%;height:100%;flex:0 1 29%;overflow:visible;filter:drop-shadow(0 1px 2px #080b12) drop-shadow(0 0 3px #151822a0)}
+.battlefield-symbols[data-count="1"] .battlefield-symbol{width:42%;flex-basis:42%}
+.battlefield-symbol-ward{filter:drop-shadow(0 1px 2px #08180c) drop-shadow(0 0 3px #99e37d90)}
+.battlefield-symbol-bane{filter:drop-shadow(0 1px 2px #1d0d2d) drop-shadow(0 0 3px #bc85fa90)}
+.battlefield-symbol-drain{filter:drop-shadow(0 1px 2px #280b18) drop-shadow(0 0 3px #ff849690)}
 .tile .battlefield-last-word{position:absolute;left:50%;bottom:4%;width:16%;height:auto;aspect-ratio:1;transform:translateX(-50%);z-index:4;pointer-events:none;filter:drop-shadow(0 1px 2px #0008)}
 
 
@@ -1340,3 +1352,10 @@ body.evo-dragging .drag-attack-line:after{border-left-color:#e4bdff}
 /* Explicit in-game motion preference overrides only the battle FX layer. */
 html.battle-motion-explicit #battle-fx-layer{display:block}
 .reference-board.presentation-locked .tile{cursor:wait;pointer-events:none}
+
+/* Keep semantic keyword labels even when all seven effects coexist. */
+.effect-icon.effect-barrier{background:#214d70;border-color:#81d9ff;color:#d8f7ff}
+.effect-icon.effect-aura{background:#3a592c;border-color:#c3ee88;color:#eaffcd}
+.effect-icon.effect-intimidate{background:#20535a;border-color:#6fe6d9;color:#d8fff7}
+.effect-icon.effect-stealth{background:#242631;border-color:#a8a6bf;color:#e7e4f5}
+.reference-board .row.board .tile .card-effects,.reference-board .row.enemy .tile .card-effects{max-height:46%;bottom:23%;gap:1px}

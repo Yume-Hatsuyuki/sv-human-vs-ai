@@ -8,7 +8,10 @@ test("battlefield keyword tints use effective live bitsets, granted and replay k
  assert.deepEqual(p.masks.map(m=>m.kind),["ward","bane","drain"]);
  assert.deepEqual(p.hiddenLabels,[]);
  assert.deepEqual(battlefieldStatusPlan({...unit,keywords:"Ward, Bane, Drain"},cat,"enemy").masks,p.masks);
- assert.equal((battlefieldStatusMarkup(p).match(/battlefield-tint-(ward|bane|drain)/g)||[]).length,3);
+ const html=battlefieldStatusMarkup(p);
+ assert.equal((html.match(/battlefield-tint-(ward|bane|drain)/g)||[]).length,1);
+ assert.match(html,/battlefield-tint-bane/);
+ for(const kind of ["ward","bane","drain"])assert.match(html,new RegExp("battlefield-symbol-"+kind));
 });
 test("tinted keywords remain explicitly labelled, including simultaneous combat abilities",()=>{
  for(const zone of ["board","enemy"]){
@@ -46,11 +49,42 @@ test("Last Words skull is independent from masks and includes an accessible labe
  assert.match(battlefieldStatusMarkup(p),/aria-label="谢幕曲"/);
  assert.match(battlefieldStatusMarkup(p),/battlefield-tint-ward/);
 });
-test("art tint uses a single 50 percent opacity layer and does not intercept clicks",async()=>{
+test("art tint uses a single 25 percent opacity layer and does not intercept clicks",async()=>{
  const {readFile}=await import("node:fs/promises");
  const css=await readFile(new URL("./public/style.css",import.meta.url),"utf8");
  const rule=css.match(/\.tile \.battlefield-tint\{([^}]+)\}/)?.[1]||"";
- assert.match(rule,/opacity:\.5/);
+ assert.match(rule,/opacity:\.25/);
  assert.match(rule,/pointer-events:none/);
- assert.match(rule,/inset:25% 13% 19%/);
+ const art=css.match(/\.tile \.battlefield-status-art\{([^}]+)\}/)?.[1]||"";
+ assert.match(art,/inset:25% 13% 19%/);
+ assert.match(art,/pointer-events:none/);
+ assert.match(art,/z-index:1/);
+});
+
+test("all seven effects are composed independently with one tint, no external assets, and full labels",()=>{
+ const bits=1|8|16|32|128|256|512;
+ const c={...unit,keywords:bits};
+ for(const zone of ["board","enemy"]){
+  const p=battlefieldStatusPlan(c,cat,zone),html=battlefieldStatusMarkup(p);
+  assert.deepEqual(p.masks.map(m=>m.kind),["ward","bane","drain","barrier","aura","intimidate","stealth"]);
+  for(const kind of ["ward","bane","drain"])assert.match(html,new RegExp("battlefield-symbol-"+kind));
+  for(const kind of ["barrier","aura","intimidate"])assert.match(html,new RegExp("battlefield-shape-"+kind));
+  assert.match(html,/battlefield-stealth/);
+  assert.equal((html.match(/battlefield-tint-(ward|bane|drain)/g)||[]).length,1);
+  assert.doesNotMatch(html,/(?:href|src|id)="|url\(/);
+  const labels=statusPresentation(c,cat,zone,p.hiddenLabels);
+  assert.equal(labels.badges.length,7);assert.equal(labels.overflow,0);
+ }
+});
+test("barrier and ward remain visually different, and removed barrier does not linger",()=>{
+ const both=battlefieldStatusMarkup(battlefieldStatusPlan({...unit,keywords:33},cat));
+ assert.match(both,/battlefield-symbol-ward/);assert.match(both,/battlefield-shape-barrier/);
+ const after=battlefieldStatusMarkup(battlefieldStatusPlan({...unit,keywords:1},cat));
+ assert.match(after,/battlefield-symbol-ward/);assert.doesNotMatch(after,/battlefield-shape-barrier/);
+});
+test("replay aliases, granted keywords and temporary stealth are recognized",()=>{
+ const p=battlefieldStatusPlan({...unit,keywords:"Aura, Intimidate",kwMod:"Barrier",tempStealth:true},cat,"enemy");
+ assert.deepEqual(p.masks.map(m=>m.kind),["barrier","aura","intimidate","stealth"]);
+ const amulet=battlefieldStatusPlan({...unit,type:"amulet",keywords:1|8|16|32|128|256|512},cat);
+ assert.equal(battlefieldStatusMarkup(amulet),"");
 });
