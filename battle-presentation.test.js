@@ -1,0 +1,48 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {presentationPlan,locatePresentationAction,collisionVector} from "./public/battle-presentation.js";
+const card=(id,attack=2,maxDefense=2)=>({type:"follower",card:{cardId:id},attack,maxDefense,damage:0});
+const p=(board=[],life=20,hand=[])=>({board,life,hand});
+const state=(seq,first,second)=>({gameId:"g",seq,yourSeat:0,phase:"playing",battle:{first,second}});
+const cards={1:["骑士"],2:["龙娘"],3:["妖精"]};
+const a=state(1,p([card(1)],20,[card(3)]),p([card(2)]));
+const b=state(2,p([card(1)],20,[card(3)]),p([],20));
+const c=state(4,p([card(1),card(3)],20,[]),p([],18));
+test("confirmed attack locates both original cards and commits only server result",()=>{
+ const steps=presentationPlan(a,b,{actionType:"move",moveKind:"Attack",index:0,target:0},null,cards);
+ assert.equal(steps.length,1);assert.equal(steps[0].after,b);
+ assert.deepEqual(locatePresentationAction(a,steps[0].actions[0]),{zone:"board",sourceZone:"board",sourceIndex:0,targetZone:"enemy",targetIndex:0,targetLeader:false});
+});
+test("real public intermediate frames are used in order and hidden hands are ignored",()=>{
+ const f={seq:2,first:{board:[{cardId:1,attack:2,defense:2}],life:20},second:{board:[],life:20},firstHand:[{cardId:999}],secondHand:[{cardId:888}]};
+ const logs=[{seq:3,seat:0,description:"妖精をプレイ",cardId:3},{seq:2,seat:0,description:"骑士で龙娘に攻撃",cardId:1,targetCardId:2},{seq:5,seat:0,description:"骑士をプレイ"}];
+ const plan=presentationPlan(a,c,null,{logs,replayFrames:[f]},cards);
+ assert.deepEqual(plan.map(x=>[x.seq,x.exact]),[[2,true],[3,false],[4,true]]);
+ assert.deepEqual(plan[0].after.battle.first.hand,a.battle.first.hand);
+ assert.equal(plan[0].after.battle.second.board.length,0);
+ assert.equal(plan[1].after,null);assert.equal(plan.at(-1).after,c);
+});
+test("missing frames do not generate fictitious intermediate HP or board",()=>{
+ const logs=[{seq:2,seat:1,description:"龙娘を進化",cardId:2},{seq:3,seat:1,description:"龙娘でリーダーに攻撃",cardId:2}];
+ const steps=presentationPlan(a,c,null,{logs},cards);
+ assert.deepEqual(steps.map(s=>[s.seq,s.exact]),[[2,false],[3,false],[4,true]]);
+ assert.equal(steps[1].before,a);assert.equal(steps[1].actions[0].targetLeader,true);
+});
+test("duplicate confirmed log is not animated twice and same sequence is ignored",()=>{
+ const action={actionType:"move",moveKind:"Attack",index:0,target:0};
+ const logs=[{seq:2,seat:0,description:"骑士で龙娘に攻撃",cardId:1}];
+ assert.equal(presentationPlan(a,b,action,{logs},cards)[0].actions.length,1);
+ assert.deepEqual(presentationPlan(a,a,action,{logs},cards),[]);
+});
+test("ambiguous duplicate actors are never guessed, opponent hand stays hidden",()=>{
+ const scene=state(1,p([card(1)]),p([card(2),card(2)],20,[card(3)]));
+ const loc=locatePresentationAction(scene,{kind:"attack",seat:1,id:"2",sourceZone:"board",targetId:1});
+ assert.equal(loc.sourceIndex,null);assert.equal(loc.targetIndex,0);
+ assert.equal(locatePresentationAction(scene,{kind:"play",seat:1,id:"3",sourceZone:"hand"}).sourceZone,"hidden");
+});
+test("collision stops at contact edge with a small visual overlap, not target center",()=>{
+ const s={left:0,top:200,width:100,height:120},t={left:0,top:0,width:100,height:120};
+ const v=collisionVector(s,t);
+ assert.equal(v.x,0);assert.ok(v.y<0&&v.y>-100);
+ assert.deepEqual(collisionVector(s,s),{x:0,y:0});
+});
