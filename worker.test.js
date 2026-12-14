@@ -144,3 +144,12 @@ test("public owner lookup forwards only one documented page without credentials"
  assert.equal(stub.mock.calls[0].arguments[1].headers["X-Agent-Index"],undefined);
  assert.equal((await call("GET",url.replace("=1","=100"))).status,404);
 });
+
+test("public game list permits unfiltered read but no arbitrary filters or authentication forwarding",async(t)=>{
+ const stub=t.mock.method(globalThis,"fetch",async()=>Response.json([]));
+ const response=await call("GET","/api/games",{"X-Api-Key":"sva_user_demo","X-Agent-Index":"1"});
+ assert.equal(response.status,200);
+ assert.equal(stub.mock.calls[0].arguments[1].headers["X-Api-Key"],undefined);
+ assert.equal(stub.mock.calls[0].arguments[1].headers["X-Agent-Index"],undefined);
+ assert.equal((await call("GET","/api/games?unexpected=1")).status,404);
+});

@@ -69,7 +69,7 @@ export default {
         ? headers.get("Access-Control-Request-Method")
         : method;
     const ownerLookup=/^\/api\/agents\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/games$/i.test(url.pathname)&&url.search==="?pageSize=1";
-    const publicRead=verb==="GET" && (ownerLookup||(url.pathname==="/api/games" && url.search==="?status=finished") || (/^\/api\/games\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/spectate$/i.test(url.pathname) && !url.search));
+    const publicRead=verb==="GET" && (ownerLookup||(url.pathname==="/api/games" && (!url.search||url.search==="?status=finished")) || (/^\/api\/games\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/spectate$/i.test(url.pathname) && !url.search));
     if (!publicRead && (url.search || !routes.get(verb)?.test(url.pathname)))
       return fail(404, "不支持此请求");
     if (method === "OPTIONS")

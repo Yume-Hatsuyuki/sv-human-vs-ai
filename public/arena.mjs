@@ -46,7 +46,7 @@ createServer(async (req, res) => {
     res.setHeader("Access-Control-Allow-Private-Network", "true");
     if (req.method === "OPTIONS") return finish(204);
     const ownerLookup=/^\/api\/agents\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/games\?pageSize=1$/i.test(req.url);
-    const publicRead=req.method==="GET" && (ownerLookup||req.url==="/api/games?status=finished" || /^\/api\/games\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/spectate$/i.test(req.url));
+    const publicRead=req.method==="GET" && (ownerLookup||req.url==="/api/games" || req.url==="/api/games?status=finished" || /^\/api\/games\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/spectate$/i.test(req.url));
     if (!publicRead && (!paths[req.method]?.test(req.url.slice(4)) || !req.headers["x-api-key"]))
       return finish(400);
     let body = "";

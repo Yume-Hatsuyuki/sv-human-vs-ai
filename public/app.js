@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -19,7 +19,7 @@ let key = read("key") || "",
   cards = {},
   draft = read("deck") || [],
   game,
-  opponent,
+  opponent, opponentOwner="", opponentLookup=null, replayOwners={},
   waiting = false,
   epoch = 0,
   timer,
@@ -54,6 +54,7 @@ function home(autoSync=true) {
   clearTimeout(timer);
   epoch++;
   game = null;
+  opponentOwner="";opponentLookup=null;replayOwners={};
   waiting = demo = false;
   fixture = null;
   stopReplay(); replay=null;
@@ -434,8 +435,8 @@ function render() {
   function stats(p,name,own) {
     const ep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="Evolve");
     const sep=own&&ownTurn&&evolutions.some(a=>a.moveKind==="SuperEvolve");
-    const owner=own&&!demo&&!replay?resolveOwnerName(agent):null;
-    const leader='<strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(owner?'<small class="leader-owner" title="'+esc(owner)+'">'+esc(owner)+'</small>':"")+'<small>'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b>';
+    const owner=replay?(replayOwners[p.isSecond?1:0]||""):!demo?(own?resolveOwnerName(agent):opponentOwner):"";
+    const leader='<div class="leader-identity"><div class="leader-names"><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+(!demo||replay?'<small class="leader-owner" title="'+esc(owner||"公开用户名未取得")+'">'+esc(owner||"公开用户名未取得")+'</small>':"")+'<small class="leader-seat">'+(p.isSecond?"后手":"先手")+(p.maxLife!=null?' · 生命上限 '+esc(p.maxLife):"")+'</small></div><b class="life" title="生命值上限 '+esc(p.maxLife??"未提供")+'">'+esc(p.life)+'</b></div>';
     return '<div class="reference-leader '+(own?'own-leader':'enemy-leader')+'">'+
       (!own&&attackOps.some(a=>a.moveKind==="AttackLeader")?btn("attack-leader",leader,"leader-target"):leader)+
       '<span class="evo-points"><span class="'+(ep?'ep-live':'')+'">EP '+esc(p.ep)+'</span><span class="'+(sep?'sep-live':'')+'">SEP '+esc(p.sep)+'</span></span>'+crestBar(p)+'</div>';
@@ -602,6 +603,7 @@ function joined(data) {
     poll(path, 4000);
   } else {
     opponent = data.opponentName;
+    opponentOwner="";opponentLookup=null;
     main.innerHTML =
       '<section class="hero">正在载入对局… ' +
       btn("home", "返回大厅") +
@@ -670,6 +672,7 @@ function accept(data, submittedAt=null) {
   game = data;
   prepareTurnClock(data,submittedAt);
   render();
+  if(!demo&&!replay)void lookupOpponent(data);
   if(game.status==="finished")refreshAfterGame(game);
   if (!game.isYourTurn && game.status !== "finished")
     poll("games/" + game.gameId + "/state");
@@ -710,6 +713,51 @@ async function publicReplayApi(path) {
   if(!response.ok)throw Error("公开重播请求失败 "+response.status);
   return response.json();
 }
+// Optional public identity metadata must never block play or replace the board.
+function paintLeaderOwner(own,owner){
+ const el=main.querySelector((own?".own-leader":".enemy-leader")+" .leader-owner");
+ if(el){el.textContent=owner||"公开用户名未取得";el.title=el.textContent;}
+}
+async function lookupOpponent(state){
+ if(!state?.gameId||![0,1].includes(Number(state.yourSeat))||!agent?.id)return;
+ const id=state.gameId,seat=1-Number(state.yourSeat),ownId=agent.id,stamp=epoch;
+ const finished=state.status==="finished";
+ const token=id+":"+seat+":"+finished;
+ if(opponentLookup===token||opponentOwner)return;
+ opponentLookup=token;
+ const live=()=>epoch===stamp&&game?.gameId===id&&!demo&&!replay&&agent?.id===ownId;
+ try{
+   let target="";
+   // Own public history is an exact-ID source, if it includes this game.
+   try{
+     const info=await publicReplayApi("agents/"+ownId+"/games?pageSize=1");
+     target=gameAgentId(info?.games,id,seat,ownId);
+   }catch{}
+   if(!live())return;
+   if(!target){
+     const games=await publicReplayApi("games"+(finished?"?status=finished":""));
+     target=gameAgentId(games,id,seat,ownId);
+   }
+   if(!target||!live())return;
+   const info=await publicReplayApi("agents/"+target+"/games?pageSize=1");
+   if(!live())return;
+   const name=publicOwnerName(target,info);
+   if(name){opponentOwner=name;paintLeaderOwner(false,name);}
+ }catch{/* Missing public metadata is not a battle error. */}
+}
+async function lookupReplayOwners(g,data){
+ const stamp=epoch;
+ await Promise.all([0,1].map(async seat=>{
+   const id=gameAgentId([g],data.gameId,seat);
+   if(!id)return;
+   try{
+     const info=await publicReplayApi("agents/"+id+"/games?pageSize=1");
+     if(epoch!==stamp||replay!==data)return;
+     const owner=publicOwnerName(id,info);
+     if(owner){replayOwners[seat]=owner;paintLeaderOwner(replaySeat===seat,owner);}
+   }catch{}
+ }));
+}
 function stopReplay(){clearTimeout(replayTimer);replayPlaying=false;}
 async function listReplays() {
   panel("真实对局演示","<p>正在读取 Arena 近期已结束对局…</p>");
@@ -730,7 +778,9 @@ async function openReplay(i) {
   clearTimeout(timer);epoch++;waiting=false;stopReplay();
   stopTurnClock();
   demo=true;fixture=null;replay=data;replaySeat=1;announced.clear();historyTab="logs";historySide=0;
+  replayOwners={};
   close();showReplayFrame(0);
+  void lookupReplayOwners(g,data);
 }
 function showReplayFrame(index) {
   pendingChoice=null;

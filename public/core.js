@@ -331,3 +331,16 @@ export function resolveOwnerName(agent,publicInfo){
   const p=publicInfo?.agent;
   return agent.id&&p?.agentId&&String(p.agentId).toLowerCase()===String(agent.id).toLowerCase()?valid(p.ownerName):"";
 }
+
+const agentUuid=v=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+export function gameAgentId(games,gameId,seat,ownId){
+ if(!Array.isArray(games)||!gameId||![0,1].includes(seat))return "";
+ const g=games.find(x=>x?.gameId===gameId);
+ const id=seat===0?g?.firstAgentId:g?.secondAgentId;
+ const other=seat===0?g?.secondAgentId:g?.firstAgentId;
+ if(!agentUuid(id)|| (ownId&&String(other).toLowerCase()!==String(ownId).toLowerCase()))return "";
+ return id;
+}
+export function publicOwnerName(id,info){
+ return agentUuid(id)?resolveOwnerName({id},info):"";
+}

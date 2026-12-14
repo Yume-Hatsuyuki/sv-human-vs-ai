@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -183,4 +183,15 @@ test("owner name fallback matches exact agent id and rejects missing or unrelate
  assert.equal(resolveOwnerName(a,{agent:{agentId:"b",ownerName:"Other"}}),"");
  assert.equal(resolveOwnerName(a,{agent:{agentId:"a",ownerName:"  "}}),"");
  assert.equal(resolveOwnerName(null),"");
+});
+
+test("public opponent metadata uses exact game ID and seat, not a display name",()=>{
+ const a="01234567-89ab-cdef-0123-456789abcdef", b="11234567-89ab-cdef-0123-456789abcdef";
+ const games=[{gameId:"other",firstAgentId:b,secondAgentId:a},{gameId:"game",firstAgentId:a,secondAgentId:b}];
+ assert.equal(gameAgentId(games,"game",1,a),b);
+ assert.equal(gameAgentId(games,"game",0,b),a);
+ assert.equal(gameAgentId(games,"game",1,b),"");
+ assert.equal(gameAgentId(games,"missing",1,a),"");
+ assert.equal(publicOwnerName(b,{agent:{agentId:b,ownerName:"Public name"}}),"Public name");
+ assert.equal(publicOwnerName(b,{agent:{agentId:a,ownerName:"Wrong"}}),"");
 });

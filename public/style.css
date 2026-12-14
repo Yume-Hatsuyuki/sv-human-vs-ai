@@ -918,3 +918,21 @@ body {
 .reference-leader .leader-owner {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e1d5e9;font-size:clamp(9px,.75vw,12px);line-height:1.1}
 .reference-board>.own-leader:has(.leader-owner) {gap:1px;padding-right:clamp(25px,3vw,48px)}
 .reference-board>.own-leader:has(.leader-owner) strong {font-size:clamp(11px,1.25vw,19px)}
+
+/* Separate name and life tracks. Long identifiers cannot reach the life badge. */
+.reference-board .reference-leader,
+.reference-board>.own-leader:has(.leader-owner) {padding:4px 7px;gap:2px;max-width:350px}
+.reference-board>.own-leader {width: min(48%,350px)}
+.reference-board .reference-leader .leader-identity {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;width:100%;min-width:0}
+.reference-board .reference-leader .leader-names {display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:2px}
+.reference-board .reference-leader .leader-names strong {display:block;width:100%;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(11px,1.15vw,18px);line-height:1.2}
+.reference-board .reference-leader .leader-owner,
+.reference-board .reference-leader .leader-seat {display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;font-size:clamp(9px,.75vw,12px)}
+.reference-board .reference-leader .life {position:static;right:auto;top:auto;flex:none;min-width:0;width:clamp(25px,3vw,49px);height:auto;aspect-ratio:1;font-size:clamp(14px,1.8vw,28px)}
+.reference-board .reference-leader .leader-target {display:block;width:100%;min-width:0;text-align:center}
+@media(max-width:760px) and (orientation:portrait){
+ .reference-board>.own-leader {width:95%}
+ .reference-board .reference-leader,.reference-board>.own-leader:has(.leader-owner) {padding:2px 3px;gap:1px}
+ .reference-board .reference-leader .leader-identity {gap:2px}
+ .reference-board .reference-leader .leader-names {gap:1px}
+}
