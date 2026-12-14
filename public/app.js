@@ -53,12 +53,12 @@ function queueVoiceTransition(before,after,confirmed=null,knownLogs=null){
  const generation=voiceGeneration,id=after.gameId,stamp=epoch;
  // Reuse the same in-flight public spectate response used by action cues and
  // the history lane; the confirmed single move needs no additional request.
- const needLogs=knownLogs==null&&!demo&&!replay&&(!confirmed||Number(after.seq)-Number(before.seq)>1);
- const pending=needLogs?publicReplayApi("games/"+id+"/spectate").then(x=>x.logs).catch(()=>[]):Promise.resolve(knownLogs||[]);
+ const needLogs=knownLogs==null&&!demo&&!replay;
+ const pending=needLogs?publicReplayApi("games/"+id+"/spectate").catch(()=>null):Promise.resolve({logs:knownLogs||[]});
  voiceRequests=voiceRequests.then(async()=>{
-  const logs=await pending;
+  const info=await Promise.race([pending,new Promise(r=>setTimeout(()=>r(null),1500))]);
   if(generation!==voiceGeneration||stamp!==epoch||!voicePlayer.enabled||game?.gameId!==id)return;
-  voicePlayer.enqueue(transitionVoiceEvents(before,after,confirmed,logs,cards));
+  voicePlayer.enqueue(transitionVoiceEvents(before,after,confirmed,info?.logs||[],cards,presentationPlan(before,after,confirmed,info,cards)));
  }).catch(()=>{});
 }
 
@@ -1075,7 +1075,7 @@ function startPresentation(before,after,confirmed=null,info=null){
  if(reason){tracePresentation("skip",{reason,from:before?.seq??null,to:after?.seq??null});return false;}
  // Fetch public frames/logs once per packet, shared with the existing
  // spectate reader. Bound the visual wait; late network never blocks play.
- const needInfo=info==null&&!demo&&!replay&&(!confirmed||Number(after.seq)-Number(before.seq)>1);
+ const needInfo=info==null&&!demo&&!replay&&(voicePlayer.enabled||!confirmed||Number(after.seq)-Number(before.seq)>1);
  const request=needInfo?publicReplayApi("games/"+after.gameId+"/spectate").catch(()=>null):Promise.resolve(info||{logs:[]});
  presentationQueue.push({before,after,confirmed,request});
  if(presentationActive)return true;
@@ -1097,23 +1097,30 @@ function startPresentation(before,after,confirmed=null,info=null){
     if(!sceneAlive(stamp))return;
     const steps=presentationPlan(item.before,item.after,item.confirmed,data,cards);
     tracePresentation("plan",{from:item.before.seq,to:item.after.seq,logs:Array.isArray(data?.logs)?data.logs.length:0,frames:steps.filter(s=>s.exact).length,actions:steps.reduce((n,s)=>n+s.actions.length,0),spectate:!!data});
-    const voices=voicePlayer.enabled?transitionVoiceEvents(item.before,item.after,item.confirmed,data?.logs||[],cards):[];
+    const voices=voicePlayer.enabled?transitionVoiceEvents(item.before,item.after,item.confirmed,data?.logs||[],cards,steps):[];
+    const playEntries=seq=>{
+     const entries=voices.filter(v=>v.entry==="summon"&&v.seq<=seq);
+     for(const ev of entries)voices.splice(voices.indexOf(ev),1);
+     if(entries.length)voicePlayer.enqueue(entries);
+    };
     for(const step of steps){
      if(!sceneAlive(stamp))return;
      if(!step.actions.length){
       // Even when public action logs are absent, observed state transitions
       // remain visible. Do not invent the attacker or intermediate damage.
       await commitScene(step,stamp);
+      if(sceneAlive(stamp))playEntries(step.seq);
       await sceneDelay(420);
       continue;
      }
      for(let i=0;i<step.actions.length;i++){
       const action=step.actions[i];
-      const vi=voices.findIndex(v=>v.id===String(action.id)&&v.seat===action.seat&&(v.slot===action.kind||action.kind==="play"&&v.slot.startsWith("play")));
+      const vi=voices.findIndex(v=>v.id===String(action.id)&&v.seat===action.seat&&(action.kind==="summon"?v.entry==="summon"&&!v.inferred&&v.seq===step.seq:!v.entry&&(v.slot===action.kind||action.kind==="play"&&v.slot.startsWith("play"))));
       if(vi>=0)voicePlayer.enqueue(voices.splice(vi,1));
       await animateSceneAction(action,step,stamp,i===step.actions.length-1&&step.exact);
       if(!sceneAlive(stamp))return;
      }
+     if(step.exact)playEntries(step.seq);
     }
     if(voices.length)voicePlayer.enqueue(voices);
    }

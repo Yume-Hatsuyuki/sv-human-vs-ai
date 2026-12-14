@@ -76,3 +76,40 @@ test("CSP permits HTTPS media and images without relaxing executable or API reso
  for(const type of ["frame-src","object-src","base-uri","form-action"])assert.deepEqual(directives[type],["'none'"]);
  assert.deepEqual(directives["connect-src"],["'self'","http://127.0.0.1:37961"]);
 });
+
+test("played follower is not repeated, but its spawned copies get individual entrance voices",()=>{
+ const before=state(1,p([],[card(1)]),p());
+ const after=state(2,p([card(1),card(2),card(2)]),p());
+ const events=transitionVoiceEvents(before,after,{actionType:"move",moveKind:"Play",index:0},[],cat);
+ assert.deepEqual(events.map(e=>[e.id,e.slot,e.entry||null]),[["1","play",null],["2","play","summon"],["2","play","summon"]]);
+ assert.equal(resolveCardVoice(index,{...events[1],id:1}).slot,"play");
+});
+test("own explicit summon log survives deduplication against acknowledged play and board delta",()=>{
+ const before=state(1,p([],[card(1)]),p());
+ const after=state(2,p([card(1),card(2)]),p());
+ const logs=[{seq:2,seat:0,description:"测试角色をプレイ",cardId:1},{seq:2,seat:0,description:"同伴を召喚",cardId:2}];
+ const events=transitionVoiceEvents(before,after,{actionType:"move",moveKind:"Play",index:0},logs,cat);
+ assert.deepEqual(events.map(e=>[e.id,e.entry||null]),[["1",null],["2","summon"]]);
+ assert.equal(events[1].inferred,undefined);
+});
+test("enemy summon, intermediate frame and unchanged copies do not rely on hand visibility",()=>{
+ const before=state(1,p([card(1)]),p());
+ const mid=state(2,p([card(1)]),p([card(2)]));
+ const after=state(3,p([card(1,true)]),p());
+ const steps=[{seq:2,after:mid,exact:true},{seq:3,after,exact:true}];
+ const events=transitionVoiceEvents(before,after,null,[],cat,steps);
+ assert.deepEqual(events.map(e=>[e.id,e.seat,e.seq,e.entry]),[["2",1,2,"summon"]]);
+});
+test("explicit transform is not inferred as summon; shifts and evolution are silent",()=>{
+ const before=state(1,p([card(1),card(2)]),p());
+ const moved=state(2,p([card(2),card(1,true)]),p());
+ assert.deepEqual(transitionVoiceEvents(before,moved,null,[],cat),[]);
+ const changed=state(2,p([card(3),card(2)]),p());
+ assert.deepEqual(transitionVoiceEvents(before,changed,null,[{seq:2,seat:0,description:"测试角色が変身"}],cat),[]);
+});
+test("summon explicitly logged then removed still receives voice; spell play is not a summon",()=>{
+ const before=state(1,p([],[card(1)]),p());
+ const after=state(2,p(),p());
+ const events=transitionVoiceEvents(before,after,{actionType:"move",moveKind:"Play",index:0},[{seq:2,seat:0,description:"同伴を召喚",cardId:2}],cat);
+ assert.deepEqual(events.map(e=>[e.id,e.entry||null]),[["1",null],["2","summon"]]);
+});

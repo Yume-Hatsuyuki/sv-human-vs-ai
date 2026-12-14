@@ -28,7 +28,7 @@ export function confirmedVoiceEvent(before,action){
 function logVoiceEvent(l,catalogue,index,before,precise){
  const d=String(l.description??"").trim(),seat=Number(l.seat);
  if(l.seat==null||![0,1].includes(seat))return null;
- let slot;
+ let slot,entry=null;
  // Arena's public action descriptions, not card ability text or arbitrary
  // mentions of "attack power". Explicit destruction is handled separately.
  if(/を超進化|超进化(?:$|[ （(。！!])/.test(d))slot="super_evolve";
@@ -36,6 +36,7 @@ function logVoiceEvent(l,catalogue,index,before,precise){
  else if(/エンハンスで(?:使用|プレイ)|爆能强化(?:使用|打出|$)/.test(d))slot="play_enhance";
  else if(/アクセラレートで(?:使用|プレイ)|激奏(?:使用|打出|$)/.test(d))slot="play_accelerate";
  else if(/結晶で(?:使用|プレイ)|结晶(?:使用|打出|$)/.test(d))slot="play_crystallize";
+ else if(/を召喚|が召喚された|召唤|召喚/.test(d)||String(l.moveKind??"").toLowerCase()==="summon"){slot="play";entry="summon";}
  else if(/をプレイ|を使用|使用(?:$|[ （(。！!])/.test(d))slot="play";
  else if(/に攻撃|を攻撃|攻击(?:主战者|$|[ （(。！!])/.test(d))slot="attack";
  else if(/を起動|启动(?:$|[ （(。！!])/.test(d))slot="act";
@@ -45,10 +46,12 @@ function logVoiceEvent(l,catalogue,index,before,precise){
  // Destruction may mention both the actor and target. Without a single
  // identified card, leave it to the server's cumulative destroyed list.
  if(slot==="destroy"&&v.ids.length!==1)return null;
- const id=slot==="destroy"?v.ids[0]:l.cardId??v.ids[0];
+ // A summon can mention both the source and the new card. Only use a
+ // unique named card or an explicitly supplied target, never guess the source.
+ const id=entry==="summon"?(l.targetCardId??(v.ids.length<=1?l.cardId??v.ids[0]:null)):slot==="destroy"?v.ids[0]:l.cardId??v.ids[0];
  if(id==null)return null;
  return {id:String(id),seat,slot,evolved:precise&&evo(knownUnit(before,seat,id)),
-  context:slot==="play"&&precise?context(before,seat):null};
+  context:slot==="play"&&precise&&!entry?context(before,seat):null,...(entry?{entry}:{}),seq:Number(l.seq)};
 }
 function destroyedDelta(before,after,seat){
  const a=player(before,seat)?.destroyedFollowers,b=player(after,seat)?.destroyedFollowers;
@@ -66,10 +69,55 @@ function destroyedDelta(before,after,seat){
  }
  return events;
 }
-export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={}){
+// Count newly observed instances rather than comparing a card's slot index.
+// A shifted or evolved existing card must not get another entrance line.
+function entryCounts(state,seat){
+ const list=board(state,seat);
+ if(!Array.isArray(list))return null;
+ const m=new Map();
+ for(const c of list){
+  const id=cardId(c);
+  if(id==null||!["follower","amulet"].includes(c.type))continue;
+  const key=String(id);
+  m.set(key,(m.get(key)||0)+1);
+ }
+ return m;
+}
+function observedEntryVoices(before,after,events,logs,steps){
+ const out=[];
+ // Exact public frame boundaries recover summons that disappear again
+ // before the final packet. In their absence use the net public board delta.
+ const boundaries=Array.isArray(steps)&&steps.length?steps.filter(s=>s.exact&&s.after):[{seq:Number(after.seq),after}];
+ let previous=before;
+ for(const step of boundaries){
+  const from=Number(previous.seq),to=Number(step.seq);
+  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)continue;
+  const windowEvents=events.filter(e=>e.seq>from&&e.seq<=to);
+  const windowLogs=(Array.isArray(logs)?logs:[]).filter(l=>Number(l.seq)>from&&Number(l.seq)<=to);
+  // Do not turn an explicitly logged transform into a summon.
+  const transformed=new Set(windowLogs.filter(l=>/変身|変化|变身|变形|變身|變形|transform/i.test(String(l.description??"")+" "+String(l.moveKind??""))).map(l=>l.seat==null?"*":String(l.seat)));
+  for(const seat of [0,1]){
+   if(transformed.has("*")||transformed.has(String(seat)))continue;
+   const old=entryCounts(previous,seat),fresh=entryCounts(step.after,seat);
+   if(!old||!fresh)continue;
+   const covered=new Map();
+   for(const e of windowEvents){
+    if(e.seat!==seat||!["play","play_enhance","play_crystallize"].includes(e.slot))continue;
+    covered.set(e.id,(covered.get(e.id)||0)+1);
+   }
+   for(const [id,n] of fresh){
+    const count=Math.max(0,n-(old.get(id)||0)-(covered.get(id)||0));
+    for(let i=0;i<count;i++)out.push({id,seat,slot:"play",entry:"summon",evolved:false,context:null,seq:to,inferred:true});
+   }
+  }
+  previous=step.after;
+ }
+ return out;
+}
+export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={},steps=null){
  const from=Number(before?.seq),to=Number(after?.seq);
  if(!before||!after||before.gameId!==after.gameId||Number(before.yourSeat)!==Number(after.yourSeat)||before.seq==null||after.seq==null||!Number.isFinite(from)||!Number.isFinite(to)||to<=from||String(after.phase).startsWith("mulligan")||String(before.phase).startsWith("mulligan"))return [];
- const own=confirmedVoiceEvent(before,confirmed),out=own?[own]:[];
+ const own=confirmedVoiceEvent(before,confirmed),out=own?[{...own,seq:from+1}]:[];
  const deaths=[destroyedDelta(before,after,0),destroyedDelta(before,after,1)];
  const index=historyNameIndex(catalogue),seen=new Set();
  for(const l of (Array.isArray(logs)?[...logs]:[]).sort((a,b)=>Number(a.seq)-Number(b.seq))){
@@ -77,12 +125,14 @@ export function transitionVoiceEvents(before,after,confirmed,logs,catalogue={}){
   const ev=logVoiceEvent(l,catalogue,index,before,to-from===1);
   if(!ev)continue;
   if(ev.slot==="destroy"&&deaths[ev.seat]!==null)continue;
-  // A confirmed local move is authoritative. Do not replay its log.
-  if(own&&ev.seat===own.seat&&ev.slot!=="destroy")continue;
+  // Suppress only the same acknowledged move, not its summoned followers
+  // or other independently logged actions on the same side.
+  if(own&&ev.seat===own.seat&&ev.id===own.id&&ev.slot===own.slot&&!ev.entry&&Number(l.seq)===from+1)continue;
   const key=JSON.stringify([l.seq,l.seat,l.description,ev.id,ev.slot]);
   if(seen.has(key))continue;
   seen.add(key);out.push(ev);
  }
+ out.push(...observedEntryVoices(before,after,out,logs,steps));
  for(const d of deaths)if(d)out.push(...d);
  return out;
 }
