@@ -443,9 +443,10 @@ function render() {
       const ordered=effects.slice().sort((a,b)=>({danger:0,guard:1,swift:2,buff:3,neutral:4}[a.tone]??5)-({danger:0,guard:1,swift:2,buff:3,neutral:4}[b.tone]??5));
       const visible=ordered.filter(x=>x.label.length<=4&&x.tone!=="neutral"), summary=ordered.map(x=>x.detail).join(" · ");
       const badges=ordered.length?'<span class="card-effects" title="'+esc(summary)+'">'+visible.map(x=>'<span class="effect-icon effect-'+x.tone+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(ordered.length>visible.length?'<span class="effect-icon effect-neutral">更多</span>':"")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
+      const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+markers+redrawMarker+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
     });
-    if(z==="hand")return '<div class="row hand" style="--share:'+(92/Math.max(1,list.length))+'%">'+tiles.join("")+'</div>';
+    if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
     const start=Math.max(0,Math.floor((5-tiles.length)/2));
     return '<div class="row '+z+'"><div class="slot-grid">'+Array.from({length:5},(_,i)=>'<div class="board-slot">'+(tiles[i-start]||"")+'</div>').join("")+'</div></div>';
   }
@@ -1017,8 +1018,9 @@ async function click(id) {
         !replay && game.phase.startsWith("mulligan") &&
         game.isYourTurn
       ) {
-        const allowed=actions.find(a=>a.actionType==="mulligan")?.choices;
-        if(Array.isArray(allowed)&&!allowed.some(i=>+i===+n))return;
+        // Mulligan uses returnIndices (hand positions), not ability-choice ordinals.
+        if(!Number.isInteger(+n)||+n<0||+n>=m.hand.length||game.status==="finished")return;
+        focusCard=null;
         selection.has(+n) ? selection.delete(+n) : selection.add(+n);
         return render();
       }
@@ -1028,11 +1030,11 @@ async function click(id) {
       }
       if(c)showInspector(v,+n,true); return;
     }
-    case "redraw":
-      return send(
-        { actionType: "mulligan" },
-        [...selection].sort((a, b) => a - b),
-      );
+    case "redraw": {
+      if(!game||replay||game.status==="finished"||!game.isYourTurn||!game.phase.startsWith("mulligan"))return;
+      const [me]=sides();
+      return send({actionType:"mulligan"},[...selection].filter(i=>Number.isInteger(i)&&i>=0&&i<me.hand.length).sort((a,b)=>a-b));
+    }
     case "end":
       return send({ actionType: "end_turn" });
     case "extra":

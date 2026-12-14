@@ -141,3 +141,8 @@ test("settlement sync detects rating or record changes without mistaking number 
   assert.equal(accountStatsChanged(before,{rating:1500,wins:3,losses:3}),true);
   assert.equal(accountStatsChanged(before,undefined),false);
 });
+
+test("mulligan submits absolute hand positions even if ability choices are empty",()=>{
+ assert.deepEqual(payload(7,{actionType:"mulligan",choices:[]},[0,2,3]),{expectedSeq:7,actionType:"mulligan",returnIndices:[0,2,3]});
+ assert.deepEqual(payload(8,{actionType:"mulligan",choices:[]},[]),{expectedSeq:8,actionType:"mulligan",returnIndices:[]});
+});
