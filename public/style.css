@@ -936,3 +936,29 @@ body {
  .reference-board .reference-leader .leader-identity {gap:2px}
  .reference-board .reference-leader .leader-names {gap:1px}
 }
+
+/* Battle history: original-style horizontal banners, portrait crop on right. */
+.history-tabs.history-main-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-bottom:8px}
+.history-tabs button {min-width:0;white-space:nowrap;word-break:keep-all;padding:7px 3px;margin:0;font-size:clamp(11px,1.05vw,16px);border-radius:3px}
+.history-tabs .primary {background:linear-gradient(#124a78,#2678a8,#7ed6ef);border-color:#9eddfa;color:#fff8e3;text-shadow:0 1px 4px #153d60}
+.history-side-tabs {display:grid;grid-template-columns:1fr 1fr;margin:0 0 9px}
+.history-list {max-height:54vh;overflow:auto;padding:8px 7px 8px 9px;border:1px solid #52677580;background:#141f2c88;scrollbar-width:thin}
+.history-event {margin:0 0 7px}
+.history-strip {isolation:isolate;position:relative;display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;min-height:54px;margin:0 0 5px;padding:6px 10px 6px 15px;border:2px solid #528ec1;border-radius:24px 3px 3px 24px;overflow:hidden;background:linear-gradient(90deg,#183c60,#151d2a 65%);color:#f7f0dd;text-align:left;line-height:1.3}
+.history-strip.history-opponent {border-color:#b65f63;background:linear-gradient(90deg,#552c36,#221b28 65%)}
+.history-strip.history-neutral {border-color:#768f9d}
+.history-strip .history-art {position:absolute;right:0;top:0;width:38%;height:100%;object-fit:cover;object-position:center 39%;z-index:-2;pointer-events:none}
+.history-strip:has(.history-art):before {content:"";position:absolute;right:0;top:0;bottom:0;width:40%;z-index:-1;background:linear-gradient(90deg,#171f2c 0%,#171f2c9c 24%,#11192915 100%);pointer-events:none}
+.history-strip.history-opponent:has(.history-art):before {background:linear-gradient(90deg,#241d28,#241d288c 28%,#241d2815)}
+.history-strip-copy {display:flex;flex-direction:column;gap:3px;max-width:100%;min-width:0;flex:1}
+.history-strip:has(.history-art) .history-strip-copy {max-width:78%}
+.history-strip strong {font-size:clamp(12px,1.1vw,17px);font-weight:600;overflow-wrap:anywhere;line-height:1.35;text-shadow:0 1px 4px #000}
+.history-strip small {font-size:clamp(10px,.8vw,12px);color:#c5d8e7;overflow-wrap:anywhere}
+.history-meta {font-variant-numeric:tabular-nums}
+.history-count {font-size:20px;color:#fff;text-shadow:0 1px 4px #000;flex:none}
+.history-related {margin-left:8%;display:grid;gap:2px}
+.history-related .history-strip {min-height:42px;margin-bottom:2px}
+.history-cost {text-align:center;margin:10px 0 8px;padding-top:8px;border-top:1px solid #b5a47b60;font-size:16px;letter-spacing:.08em}
+.history-cost:first-child {margin-top:0;border-top:0;padding-top:0}
+.history-grouped .history-strip {min-height:52px}
+@media(max-width:480px){.history-tabs button{font-size:11px;padding:6px 1px}.history-strip{padding-left:9px;min-height:48px}.history-list{padding:4px}.history-strip:has(.history-art) .history-strip-copy{max-width:80%}}

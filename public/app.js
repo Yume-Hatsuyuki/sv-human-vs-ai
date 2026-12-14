@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -528,6 +528,37 @@ function stateInfo(){
  const raw=replay?{frame:replay.replayFrames[replayIndex],state:game}:game;
  panel("局面数据",'<div class="fact-list">'+metadata.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v??"未提供")+'</b></div>').join("")+'</div><h3>双方计数</h3><div class="fact-list">'+playerFacts(me).map((x,i)=>'<div><span>'+esc(x.label)+'</span><b>'+esc(x.value)+' / '+esc(playerFacts(other)[i].value)+'</b></div>').join("")+'</div><details><summary>原始局面 JSON（调试）</summary><pre class="raw-state">'+esc(JSON.stringify(raw,null,2))+'</pre></details>');
 }
+// Original game style: wide illustrated strips rather than full-card grids.
+function historyArt(id,evolved=false){
+ const c=cards[id],hash=(evolved&&c?.[6])||c?.[5];
+ return hash?'<img class="history-art" loading="lazy" alt="" src="https://shadowverse-wb.com/uploads/card_image/chs/card/'+esc(hash)+'.png">':"";
+}
+function historyStrip({id,text,sub="",meta="",side="",count="",evolved=false,original=""}){
+ const attrs=id?' data-id="history-card:'+esc(id)+'"':'';
+ const tag=id?"button":"div";
+ return '<'+tag+attrs+' class="history-strip '+(side?"history-"+side:"")+'"'+(original?' title="'+esc(original)+'"':"")+'>'+
+  historyArt(id,evolved)+'<span class="history-strip-copy">'+(meta?'<small class="history-meta">'+esc(meta)+'</small>':"")+'<strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</span>'+(count?'<b class="history-count">'+esc(count)+'</b>':"")+'</'+tag+'>';
+}
+function historyLogRows(logs){
+ const names=historyNameIndex(cards);
+ return (logs||[]).map(l=>{
+   const v=visualLog(l,cards,names), own=Number(l.seat)===Number(game.yourSeat), side=l.seat==null?"neutral":own?"self":"opponent";
+   const time=l.createdAt?new Date(l.createdAt):null, stamp=time&&!Number.isNaN(time.getTime())?time.toLocaleTimeString("zh-CN",{hour12:false}):"";
+   const meta=String(l.seq??"")+' · '+(side==="neutral"?"系统":own?"自己":"对手")+(stamp?" · "+stamp:"");
+   return '<div class="history-event">'+historyStrip({id:v.ids[0],text:v.text,meta,side,evolved:v.evolved,original:v.original})+
+     (v.ids.length>1?'<div class="history-related">'+v.ids.slice(1).map(id=>historyStrip({id,text:cards[id]?.[0]||id,side})).join("")+'</div>':"")+'</div>';
+ }).join("");
+}
+function historyCardRows(groups,labels){
+ const sorted=[...groups.values()].sort((a,b)=>(Number(cards[a.id]?.[1]??999)-Number(cards[b.id]?.[1]??999))||String(a.id).localeCompare(String(b.id)));
+ let last=null,out="";
+ for(const c of sorted){
+   const cost=cards[c.id]?.[1]??"未知";
+   if(cost!==last){out+='<h3 class="history-cost">费用 '+esc(cost)+'</h3>';last=cost;}
+   out+=historyStrip({id:c.id,text:cards[c.id]?.[0]||c.id,count:"×"+c.count,side:historySide?"opponent":"self",sub:[formName(c.ref),...c.mods.map(([k,v])=>(labels[k]||k)+(v===true?"":" "+v))].filter(Boolean).join(" · ")});
+ }
+ return '<div class="history-list history-grouped">'+out+'</div>';
+}
 async function history() {
   const [me, other] = sides(), p = historySide ? other : me;
   const tabs = [["logs","记录"],["used","使用"],["destroyed","破坏"],["details","详细信息"],["initial","初始牌组"],["deck","剩余牌组"],["public","公开手牌"],["artifacts","创造物"]];
@@ -535,7 +566,7 @@ async function history() {
   if (historyTab === "logs") {
     try {
       const logs=replay?(replay.logs||[]).filter(l=>Number(l.seq)<=Number(game.seq)):demo?demoLogs:(await api("games/"+game.gameId+"/spectate",undefined,"GET",true)).logs;
-      content='<div class="history-list">'+(logs||[]).map(l=>'<p><small>'+esc(l.seq)+' · '+(Number(l.seat)===Number(game.yourSeat)?"自己":"对手")+'</small><br>'+esc(l.description)+'<br><small>'+esc(l.createdAt??"")+'</small></p>').join("")+'</div>';
+      content='<div class="history-list history-timeline">'+historyLogRows(logs)+'</div>';
       if (!logs?.length) content='<p>暂无记录</p>';
     } catch(e) { content='<p>记录获取失败：'+esc(e.message)+'</p>'+btn("history","重试"); }
   } else if (historyTab === "details") {
@@ -556,11 +587,13 @@ async function history() {
       }
       const labels={atkOffset:"攻击力修正",defOffset:"生命值修正",costMod:"费用修正",boosts:"增幅计数",atkMod:"攻击力修正",costDiscount:"费用减少",x:"X",fused:"已融合"};
       content=(historyTab==="deck"?'<p>剩余牌组按卡牌与修正排序，不代表抽牌顺序。</p>':historyTab==="public"?'<p>仅显示 Arena 公开的对手衍生手牌，不含手牌位置。</p>':historyTab==="used"?'<p>已公开的消耗卡牌，非完整出牌记录。</p>':"")+
-        '<div class="grid history-cards">'+[...groups.values()].map(c=>'<div>'+tile(c.id,"history-card:"+c.id,"<b>×"+c.count+"</b>")+'<small>'+esc([formName(c.ref),...c.mods.map(([k,v])=>(labels[k]||k)+(v===true?"":" "+v))].filter(Boolean).join(" · "))+'</small></div>').join("")+'</div>';
+        historyCardRows(groups,labels);
     }
   }
-  panel("对战记录",'<nav class="history-tabs">'+tabs.map(([k,v])=>btn("history-tab:"+k,v,historyTab===k?"primary":"")).join("")+'</nav>'+
-    (historyTab!=="logs"?'<nav class="history-tabs">'+btn("history-side:0","自己",!historySide?"primary":"")+btn("history-side:1","对手",historySide?"primary":"")+'</nav>':"")+content);
+  panel("对战记录",'<nav class="history-tabs history-main-tabs">'+tabs.map(([k,v])=>btn("history-tab:"+k,v,historyTab===k?"primary":"")).join("")+'</nav>'+
+    (historyTab!=="logs"?'<nav class="history-tabs history-side-tabs">'+btn("history-side:0","自己",!historySide?"primary":"")+btn("history-side:1","对手",historySide?"primary":"")+'</nav>':"")+content);
+  const list=modal.querySelector(".history-timeline");
+  if(list)list.scrollTop=list.scrollHeight;
 }
 function detail(id, c, ops = []) {
   const [name, cost, atk, hp, text, , , evo] = cards[id] || [];
@@ -1138,7 +1171,7 @@ async function click(id) {
     case "history-side":
       historySide=+v; return history();
     case "history-card":
-      return detail(v);
+      detail(v);modal.insertAdjacentHTML("beforeend",btn("history","返回对战记录"));return;
     case "cancel-choice":
       pendingChoice=null;focusCard=null;return render();
     case "choice-advanced": {

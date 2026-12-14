@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -194,4 +194,16 @@ test("public opponent metadata uses exact game ID and seat, not a display name",
  assert.equal(gameAgentId(games,"missing",1,a),"");
  assert.equal(publicOwnerName(b,{agent:{agentId:b,ownerName:"Public name"}}),"Public name");
  assert.equal(publicOwnerName(b,{agent:{agentId:a,ownerName:"Wrong"}}),"");
+});
+
+test("history logs use exact Japanese card aliases and official Chinese names",()=>{
+ const cards={1:["末日变换·格莫瑞",2,2,2,"","a","b","","ドゥームズチェンジ・グレモリー"],2:["猫咪走绳师",5,4,5,"","c","d","","タイトロープキャット"],3:["格莫瑞",1,1,1,"","","","","グレモリー"]};
+ const idx=historyNameIndex(cards);
+ const r=visualLog({description:"ドゥームズチェンジ・グレモリーを進化"},cards,idx);
+ assert.deepEqual(r.ids,["1"]);assert.equal(r.text,"末日变换·格莫瑞 进化");assert.equal(r.evolved,true);
+ assert.deepEqual(visualLog({description:"タイトロープキャットをプレイ"},cards,idx).ids,["2"]);
+ assert.equal(visualLog({description:"後攻がターン終了"},cards,idx).text,"后手结束回合");
+ assert.deepEqual(visualLog({description:"未知のカードをプレイ"},cards,idx).ids,[]);
+ assert.deepEqual(visualLog({description:"タイトロープキャットとドゥームズチェンジ・グレモリー"},cards,idx).ids,["2","1"]);
+ assert.deepEqual(visualLog({description:"グレモリー"}, {...cards,4:["别的卡",0,0,0,"","","","","グレモリー"]}).ids,[]);
 });

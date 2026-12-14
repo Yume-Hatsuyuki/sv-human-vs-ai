@@ -344,3 +344,47 @@ export function gameAgentId(games,gameId,seat,ownId){
 export function publicOwnerName(id,info){
  return agentUuid(id)?resolveOwnerName({id},info):"";
 }
+
+
+// Arena logs contain description text, not structured card IDs. Match exact
+// catalogue names (longest first), never fuzzy-match an unknown card.
+export function historyNameIndex(cards){
+ const map=new Map();
+ for(const [id,c] of Object.entries(cards||{})){
+   for(const name of new Set([c[0],c[8]].filter(n=>typeof n==="string"&&n.length>=2))){
+     if(!map.has(name))map.set(name,id);
+     else if(map.get(name)!==id)map.set(name,null);
+   }
+ }
+ return [...map.entries()].filter(([,id])=>id!==null).sort((a,b)=>b[0].length-a[0].length);
+}
+const logVerbs=[
+ ["がターン終了","结束回合"],["ターン終了","结束回合"],["ターン開始","回合开始"],
+ ["を超進化"," 超进化"],["を進化"," 进化"],["をプレイ"," 使用"],["を破壊"," 破坏"],
+ ["を消滅"," 消失"],["を召喚"," 召唤"],["を融合"," 融合"],["を捨てる"," 舍弃"],
+ ["を手札に戻す"," 返回手牌"],["を手札に加える"," 加入手牌"],["を公開"," 公开"],
+ ["に攻撃"," 攻击"],["を攻撃"," 攻击"],["を起動"," 启动"],["先攻","先手"],["後攻","后手"],
+ ["超進化","超进化"],["進化","进化"],["プレイ","使用"],["破壊","破坏"],["消滅","消失"],
+ ["召喚","召唤"],["融合","融合"],["起動","启动"],["リーダー","主战者"],["ダメージ","伤害"]
+];
+export function visualLog(entry,cards,index=historyNameIndex(cards)){
+ const original=String(entry?.description??"");
+ const occupied=new Uint8Array(original.length),matches=[];
+ for(const [alias,id] of index){
+   let from=0,at;
+   while((at=original.indexOf(alias,from))!==-1){
+     from=at+alias.length;
+     if(occupied.subarray(at,from).some(Boolean))continue;
+     occupied.fill(1,at,from);matches.push({start:at,end:from,id});
+   }
+ }
+ matches.sort((a,b)=>a.start-b.start);
+ const translate=s=>logVerbs.reduce((v,[a,b])=>v.split(a).join(b),s);
+ let text="",last=0;
+ for(const m of matches){text+=translate(original.slice(last,m.start))+(cards[m.id]?.[0]||original.slice(m.start,m.end));last=m.end;}
+ text+=translate(original.slice(last));
+ const ids=[...new Set(matches.map(x=>x.id))];
+ if(entry?.cardId!=null&&cards[entry.cardId]&&!ids.includes(String(entry.cardId)))ids.unshift(String(entry.cardId));
+ const evolved=/超進化|超进化|進化|进化/.test(original);
+ return {text:text.trim()||String(entry?.actionType||"行动"),original,ids,evolved};
+}
