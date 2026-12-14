@@ -1440,3 +1440,5 @@ dialog.deck-dialog[open] {
 }
 
 .discard-targets{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}.discard-targets .stage-target small{font-size:11px;color:#b9ceda}.discard-targets .stage-target.mode-selected small{color:#ffe4ac}
+
+.alternate-play-badge{position:absolute;top:24%;left:3%;z-index:5;background:#194b52ed;border:1px solid #b3e7d9;color:#e3fff3;border-radius:4px;padding:2px 4px;max-width:90%;font-size:clamp(9px,.9vw,14px);font-weight:700;pointer-events:none}.alternate-ability{border-top:1px solid #7798a566;padding:8px 0;margin-top:6px}.alternate-ability strong{color:#edd099}.alternate-ability small{color:#a8f6b2}.alternate-ability div{white-space:pre-wrap}

@@ -1,0 +1,5 @@
+# Alternate play forms
+
+Official Deck Portal list pages contain a separate cards relation map (specific_effect_card_ids) and specific_effect_card_info. The old catalogue discarded these fields and retained only common/evo. Preserve linked spell (type 4) and amulet (type 2/3) records after all pages, with cost, text, image hash and source ID; emit alternate-mode-audit.json including unresolved references. The 10844120 Accelerate 3 fallback is independently verified from the card description, not a guessed image.
+
+Runtime uses Arena PlayAsAccelerate and PlayAsAmulet as authoritative. Base text stays separate for choice parsers. If alternate art is available, use its real image; otherwise retain original art and overlay alternate cost/label. Explicit amulet/spell forms use alternate description, not base fanfare. Unknown data stays unknown. The raw live official API could not be queried from this environment; verify extraction via CI-generated audit, and real match captures for target-dependent modes. Do not infer missing alternate forms or authorize any action not returned by Arena.

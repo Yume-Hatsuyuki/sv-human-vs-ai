@@ -773,3 +773,19 @@ test("simultaneous discard allows same card ID in different slots and reverse cl
  assert.equal(discardSelectionPayload(plan,[1]),null);
  assert.equal(discardSelectionPayload(plan,[1,5]),null);
 });
+
+test("alternate play modes use legal action type and keep base fanfare separate",async()=>{
+ const {alternateModes,alternatePlayPlan,alternateFormCard,resolveAlternateMode,abilityText,sequentialChoicePlan}=await import("./public/core.js");
+ const base=["双子",8,6,6,"【入场曲】选择自己的2张手牌，舍弃这些手牌。对对手的主战者造成4点伤害。","baseHash",null,"",null,{alternateModes:[{kind:"accelerate",cost:3,text:"使自己的能量点最大值+1。"},{kind:"crystallize",cost:1,text:"【吟唱_3】\n【谢幕曲】抽取1张卡牌。",imageHash:"amuletHash"}]}];
+ assert.equal(alternateModes(base).length,2);
+ assert.equal(alternatePlayPlan(base,[{moveKind:"Play"}],8).length,0);
+ assert.equal(alternatePlayPlan(base,[{moveKind:"PlayAsAccelerate"}],7)[0].mode.cost,3);
+ assert.equal(alternatePlayPlan(base,[{moveKind:"PlayAsAmulet"}],2)[0].mode.imageHash,"amuletHash");
+ assert.equal(abilityText(base),base[4]);
+ const form=alternateFormCard(base,resolveAlternateMode(base,"crystallize"));
+ assert.equal(form[1],1);assert.equal(form[2],0);assert.equal(form[5],"amuletHash");
+ assert.ok(!abilityText(form).includes("舍弃"));
+ assert.equal(alternatePlayPlan([], [{moveKind:"PlayAsAccelerate"}])[0].mode,null);
+ const me={hand:[1,2,3,4,5].map(cardId=>({card:{cardId}}))};
+ assert.ok(sequentialChoicePlan({actionType:"move",moveKind:"Play",index:0,choices:[0,1,2]},base,me,{board:[]}));
+});

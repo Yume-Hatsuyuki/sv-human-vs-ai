@@ -853,6 +853,34 @@ export function shouldShowMatchIntro(state,seen){
 
 
 // Keep official catalogue markup as data, never inject it as HTML.
+// Alternate modes remain separate from base/evolution text, so the normal
+// fanfare and discard parsers cannot mistake an alternative for a trigger.
+export function alternateModes(card=[]){
+ const rows=Array.isArray(card?.[9]?.alternateModes)?card[9].alternateModes:[];
+ return rows.filter(m=>m&&["accelerate","crystallize"].includes(m.kind)&&Number.isSafeInteger(m.cost)&&m.cost>=0&&typeof m.text==="string");
+}
+export function alternateModeKind(moveKind){
+ return moveKind==="PlayAsAccelerate"?"accelerate":moveKind==="PlayAsAmulet"?"crystallize":null;
+}
+export function alternateModeLabel(kind){return kind==="accelerate"?"激奏":kind==="crystallize"?"结晶":"";}
+export function resolveAlternateMode(card,kind,availablePp=null){
+ const modes=alternateModes(card).filter(m=>m.kind===kind);
+ if(modes.length===1)return modes[0];
+ if(availablePp==null||!Number.isFinite(Number(availablePp)))return null;
+ const payable=modes.filter(m=>m.cost<=Number(availablePp)).sort((a,b)=>b.cost-a.cost);
+ return payable.length&&payable.filter(m=>m.cost===payable[0].cost).length===1?payable[0]:null;
+}
+export function alternatePlayPlan(card,ops=[],availablePp=null){
+ const kinds=[...new Set(ops.map(a=>alternateModeKind(a.moveKind)).filter(Boolean))];
+ return kinds.map(kind=>({kind,label:alternateModeLabel(kind),mode:resolveAlternateMode(card,kind,availablePp)}));
+}
+export function alternateFormCard(card=[],mode=null){
+ if(!mode)return card;
+ const c=[...card];
+ c[1]=mode.cost;c[2]=0;c[3]=0;c[4]=mode.text;c[5]=mode.imageHash||card[5];c[6]=null;c[7]="";
+ c[9]={...card[9],skillText:mode.text,evoSkillText:"",alternateModes:[]};
+ return c;
+}
 export function abilityText(card=[],evolved=false){
  const raw=(evolved?(card[9]?.evoSkillText||card[7]):null)||card[9]?.skillText||card[4]||"";
  return String(raw).replace(/<\s*(?:br\s*\/?|hr\s*\/?)\s*>/gi,"\n").replace(/<[^>]*>/g,"");

@@ -7,6 +7,9 @@ from pathlib import Path
 
 def fetch_catalog(lang):
     cards = {}
+    details = {}
+    relations = {}
+    specific_ids = set()
     offset = 0
     while True:
         url = f'https://shadowverse-wb.com/web/CardList/cardList?offset={offset}'
@@ -19,6 +22,16 @@ def fetch_catalog(lang):
                 if attempt == 2:
                     raise
                 time.sleep(2)
+        details.update({str(k): v for k,v in data['card_details'].items()})
+        relations.update({str(k): v for k,v in data.get('cards', {}).items()})
+        specific = data.get('specific_effect_card_info') or []
+        if isinstance(specific, list):
+            specific_ids.update(str(v) for v in specific if isinstance(v, (str,int)))
+        elif isinstance(specific, dict):
+            specific_ids.update(map(str,specific))
+            for k,v in specific.items():
+                if isinstance(v,dict) and isinstance(v.get('common'),dict):
+                    details[str(k)] = v
         for key, detail in data['card_details'].items():
             base = detail['common']
             evo = detail.get('evo') or {}
@@ -38,6 +51,50 @@ def fetch_catalog(lang):
         time.sleep(.35)
     if len(cards) < offset:
         raise ValueError(f'Incomplete {lang} catalogue')
+    # Resolve after all pages: a special-effect reference can appear before
+    # its detail. Never use unrelated tokens or infer from name alone.
+    unresolved = []
+    for key, card in cards.items():
+        detail = details.get(key,{})
+        info = relations.get(key,{})
+        refs = info.get('specific_effect_card_ids') or detail.get('specific_effect_card_ids') or []
+        related = info.get('related_card_ids') or card[9]['relatedCardIds']
+        card[9]['relatedCardIds'] = related
+        card[9]['specificEffectCardIds'] = [str(v) for v in refs]
+        modes = []
+        for ref in refs:
+            variant = details.get(str(ref),{})
+            common = variant.get('common') or {}
+            type_id = str(common.get('type'))
+            kind = {'4':'accelerate','2':'crystallize','3':'crystallize'}.get(type_id)
+            cost = common.get('cost')
+            if not kind or not isinstance(cost,(int,str)) or not str(cost).isdigit() or int(cost)>=int(card[1]) or not common.get('skill_text'):
+                unresolved.append({'cardId':key,'ref':str(ref),'type':type_id,'cost':cost})
+                continue
+            modes.append({'kind':kind,'cost':int(cost),'text':common['skill_text'],
+                          'imageHash':common.get('card_image_hash'),'cardId':str(ref),'source':'official-specific-effect'})
+        # Some API snapshots identify the original card using base_card_id.
+        # Only use this fallback for explicitly designated special-effect IDs.
+        for ref in specific_ids:
+            common = (details.get(ref) or {}).get('common') or {}
+            if str(common.get('base_card_id')) != key or ref == key or any(m['cardId']==ref for m in modes):
+                continue
+            kind = {'4':'accelerate','2':'crystallize','3':'crystallize'}.get(str(common.get('type')))
+            cost = common.get('cost')
+            if kind and str(cost).isdigit() and int(cost)<int(card[1]) and common.get('skill_text'):
+                modes.append({'kind':kind,'cost':int(cost),'text':common['skill_text'],'imageHash':common.get('card_image_hash'),'cardId':ref,'source':'official-specific-effect'})
+        if modes:
+            card[9]['alternateModes'] = sorted(modes,key=lambda m:(m['kind'],m['cost'],m['cardId']))
+    # Verified card-specific stopgap, only until the official reference resolves.
+    if lang == 'chs' and '10844120' in cards:
+        meta = cards['10844120'][9]
+        if not any(m['kind']=='accelerate' for m in meta.get('alternateModes',[])):
+            meta.setdefault('alternateModes',[]).append({'kind':'accelerate','cost':3,'text':'使自己的能量点最大值+1。','source':'verified-card-description'})
+    if lang == 'chs':
+        audit = {'cards':len(cards),'specificEffectIds':sorted(specific_ids),'unresolved':unresolved,
+                 'modes':[{'cardId':key,**m} for key,card in cards.items() for m in card[9].get('alternateModes',[])]}
+        Path('public/alternate-mode-audit.json').write_text(json.dumps(audit,ensure_ascii=False,indent=2),encoding='utf8')
+        print('Alternate modes:',len(audit['modes']),'unresolved references:',len(unresolved),flush=True)
     return cards
 
 cards = fetch_catalog('chs')

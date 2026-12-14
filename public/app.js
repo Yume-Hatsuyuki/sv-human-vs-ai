@@ -1,4 +1,4 @@
-import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, discardSelectionPayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, leaderResourcePlan, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, choiceStageView, discardSelectionPayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, overflowDrawEvidence, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, alternateModes, alternateModeKind, alternateModeLabel, resolveAlternateMode, alternatePlayPlan, alternateFormCard, abilityConditions, relatedCards, classIcon, catalogueKind, leaderResourcePlan, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -324,8 +324,8 @@ function refreshAfterGame(data){
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&!busy&&$(".launcher")&&key)void refreshAccount();
 });
-function tile(id, action, extra = "", evo = false, cls = "") {
-  const [name, , , , , normal, up] = cards[id] || [],
+function tile(id, action, extra = "", evo = false, cls = "", appearance = null) {
+  const [name, , , , , normal, up] = appearance||cards[id] || [],
     hash = (evo && up) || normal;
   return btn(
     action,
@@ -846,14 +846,25 @@ function playBattleVisuals(changes,rects,confirmed){
 function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOps=[],interactive=true}) {
     const tiles=list.map((c,i)=>{
       const ops=interactive?valid(z,i):[], signal=readiness(z,c,ops,ownTurn,other.board);
-      const battlefieldStatus=battlefieldStatusPlan(c,cards[idOf(c)],z);
+      const baseCard=cards[idOf(c)]||[];
+      const pp=Number(me.pp),extra=extraPpStatus(me,ownTurn).available?1:0;
+      const alt=z==="hand"?alternatePlayPlan(baseCard,ops,Number.isFinite(pp)?pp+extra:null):[];
+      const formKind=c.card?.form==="amulet"?"crystallize":c.card?.form==="spell"?"accelerate":null;
+      const activeAlt=z==="hand"&&alt.length===1&&!ops.some(a=>["Play","PlayEnhanced"].includes(a.moveKind))?alt[0].mode:null;
+      const formMode=formKind?resolveAlternateMode(baseCard,formKind):activeAlt;
+      const appearance=formMode?.imageHash?alternateFormCard(baseCard,formMode):baseCard;
+      const battlefieldStatus=battlefieldStatusPlan(c,appearance,z);
       const presentation=statusPresentation(c,cards[idOf(c)],z,battlefieldStatus.hiddenLabels),v=presentation.stats;
       const stat=(cls,value,tone)=>value==null?"":'<b class="'+cls+' '+tone+'">'+esc(value)+'</b>';
-      const statPlan=officialStatPlan(c,cards[idOf(c)],z);
+      let statPlan=officialStatPlan(c,appearance,z);
+      if(z==="hand"&&activeAlt){
+        statPlan=statPlan.filter(s=>s.kind!=="cost"&&(!activeAlt.imageHash||!["attack","health"].includes(s.kind)));
+        if(!activeAlt.imageHash&&baseCard[5])statPlan.push({kind:"cost",value:activeAlt.cost,tone:"stat-up",overlay:true});
+      }
       const officialStats=officialStatMarkup(statPlan.filter(s=>s.overlay),z+"-"+i);
       const legacyStats=statPlan.filter(s=>!s.overlay).map(s=>stat(s.kind==="health"?"defense-stat":s.kind+"-stat",s.value,s.tone)).join("");
       const status=battlefieldStatusMarkup(battlefieldStatus)+officialStats+legacyStats+(c.type==="follower"?"":c.countdown!=null?'<b class="countdown-stat">吟唱 '+esc(c.countdown)+'</b>':c.stackCount!=null&&Number(c.stackCount)>0?'<b>'+esc(c.stackCount)+'</b>':"");
-      const handCost="";
+      const handCost=alt.length?'<span class="alternate-play-badge">'+alt.map(x=>esc(x.label+(x.mode?" "+x.mode.cost:" · 费用未知"))).join(" / ")+'</span>':formKind&&!formMode?.imageHash?'<span class="alternate-play-badge">'+esc(alternateModeLabel(formKind))+'</span>':"";
       const special=z==="hand"&&ownTurn?abilityConditions(abilityText(cards[idOf(c)]),me,ops,other,{card:c,kind:catalogueKind(idOf(c),cards[idOf(c)]),zone:z,catalogue:cards}):{active:false,enhance:0};
       const draggable=z==="hand"&&ownTurn&&!replay&&!pendingChoice&&dragPlayActions(actions,me.hand,i).length>0;
       const attackDraggable=z==="board"&&ownTurn&&!replay&&!pendingChoice&&dragAttackTargets(actions,me.board,other.board,i).length>0;
@@ -867,7 +878,7 @@ function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOp
       const summary=presentation.rows.map(x=>x.detail).join(" · ");
       const badges=presentation.badges.length?'<span class="card-effects" title="'+esc(summary)+'">'+presentation.badges.map(x=>'<span class="effect-icon effect-'+x.tone+({"守护":" effect-ward","毁灭":" effect-bane","虹吸":" effect-drain","屏障":" effect-barrier","灵气":" effect-aura","威慑":" effect-intimidate","潜行":" effect-stealth","无法攻击":" effect-attack-sealed","免疫能力破坏":" effect-destroy-proof"}[x.label]||"")+'" title="'+esc(x.detail)+'">'+esc(x.short)+'</span>').join("")+(presentation.overflow?'<span class="effect-icon effect-neutral">+'+presentation.overflow+'</span>':"")+'</span>':"";
       const redrawMarker=z==="hand"&&mull&&!replay&&game.isYourTurn&&!done?'<span class="redraw-marker '+(selection.has(i)?"redraw-on":"")+'">'+(selection.has(i)?"✓ 换掉":"保留")+'</span>':"";
-      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes);
+      return tile(idOf(c),"card:"+z+":"+i,status+handCost+(z==="hand"&&/魔力增幅时/.test(abilityText(cards[idOf(c)]))&&resourceNumber(c.boosts)!=null?'<span class="boost-counter" title="魔力增幅次数">增幅 '+esc(c.boosts)+'</span>':"")+(special.enhance?'<b class="enhance-cost" title="爆能强化 '+special.enhance+'">'+special.enhance+'</b>':"")+markers+redrawMarker+(pickTarget?'<span class="choice-target-label">选择目标</span>':"")+(formName(c.card)?'<span class="card-form">'+esc(formName(c.card))+'</span>':"")+badges,c.isSuperEvolved||c.isEvolved,classes,appearance);
     });
     if(z==="hand")return '<div class="row hand" style="--share:'+(88/Math.max(1,list.length))+'%">'+(mull&&!replay&&game.isYourTurn&&!done?'<div class="redraw-help">点击要换掉的卡牌，再次点击取消 · 已选 '+selection.size+' 张</div>':"")+tiles.join("")+'</div>';
     const slots=Array(5).fill("");
@@ -1334,8 +1345,17 @@ function officialClassHtml(value){
  const icon=classIcon(value);
  return icon?'<img class="official-class-icon" src="https://shadowverse-wb.com/assets/images/common/common/class/class_'+icon+'.svg" alt="'+esc(value)+'" title="'+esc(value)+'">':'<span class="unknown-class">职业未取得</span>';
 }
+function alternateAbilityHtml(id,c,player,ops=[],zone=null){
+ const card=cards[id],modes=alternateModes(card);
+ const available=alternatePlayPlan(card,ops,resourceNumber(player?.pp));
+ if(!modes.length&&!available.length)return "";
+ return '<div class="alternate-abilities">'+modes.map(m=>'<section class="alternate-ability"><strong>【'+esc(alternateModeLabel(m.kind))+' '+esc(m.cost)+'】</strong>'+(available.some(a=>a.kind===m.kind&&a.mode?.cost===m.cost)?'<small> · 当前可用</small>':"")+'<div>'+esc(abilityText(alternateFormCard(card,m)))+'</div></section>').join("")+
+ available.filter(a=>!a.mode).map(a=>'<p>'+esc(a.label)+' · 当前可用，资料待补全</p>').join("")+'</div>';
+}
 function abilityHtml(id,c,player,ops=[],enemy={},zone=null){
- const text=abilityText(cards[id],c?.isEvolved||c?.isSuperEvolved);
+ const form=c?.card?.form,kind=form==="amulet"?"crystallize":form==="spell"?"accelerate":null;
+ const mode=kind?resolveAlternateMode(cards[id],kind):null;
+ const text=mode?abilityText(alternateFormCard(cards[id],mode)):kind?"该形态的能力资料尚未取得。":abilityText(cards[id],c?.isEvolved||c?.isSuperEvolved);
  const plan=abilityConditions(text,player,ops,enemy,{card:c,kind:catalogueKind(id,cards[id]),zone,catalogue:cards});
  let out="",last=0;
  const pattern=/若[^，。；]+，则|[【〖]([^】〗]+)[】〗]/g;
@@ -1352,7 +1372,7 @@ function abilityHtml(id,c,player,ops=[],enemy={},zone=null){
  if(zone==="hand"&&/魔力增幅时/.test(text)&&resourceNumber(c?.boosts)!=null)details.push("魔力增幅 "+c.boosts);
  for(const [k,v] of Object.entries(plan.variables))if(zone==="hand")details.push(k+" = "+(v??"未知"));
  if(/信仰/.test(text))for(const f of faithValues(player))details.push("信仰 "+f.value);
- return (details.length?'<div class="ability-progress">'+details.map(t=>'<span>'+esc(t)+'</span>').join("")+'</div>':"")+progress+'<div class="ability-copy">'+(out||"暂无卡牌描述")+'</div>';
+ return (details.length?'<div class="ability-progress">'+details.map(t=>'<span>'+esc(t)+'</span>').join("")+'</div>':"")+progress+'<div class="ability-copy">'+(out||"暂无卡牌描述")+'</div>'+(kind?"":alternateAbilityHtml(id,c,player,ops,zone));
 }
 function relatedHtml(id){
  const ids=relatedCards(id,cards[id],cards);
@@ -2083,7 +2103,8 @@ function choicePanel(a,forceRaw=false){
   const choices=Array.isArray(a.choices)?a.choices:[];
   const sequence=forceRaw?null:sequentialChoicePlan(a,card,me,other,cards);
   const mode=forceRaw||sequence?null:modeChoicePlan(a,card);
-  const summary='<div class="choice-card-summary">'+historyArt(id,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve")+'<div><strong>'+esc(name)+'</strong><div class="ability-copy">'+esc(abilityText(card,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve"))+'</div></div></div>';
+  const altKind=alternateModeKind(a.moveKind),altMode=altKind?resolveAlternateMode(card,altKind,Number(me.pp)+(extraPpStatus(me,game.isYourTurn).available?1:0)):null;
+  const summary='<div class="choice-card-summary">'+historyArt(id,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve")+'<div><strong>'+esc(name)+'</strong><div class="ability-copy">'+esc(altKind?(altMode?"【"+alternateModeLabel(altKind)+" "+altMode.cost+"】"+abilityText(alternateFormCard(card,altMode)):"【"+alternateModeLabel(altKind)+"】该形态资料尚未取得。"):abilityText(card,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve"))+'</div></div></div>';
   const options=sequence?'<div id="choice-stages"></div>':mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
     choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"第 "+(i+1)+" 项")).join("")+'</div>':"";
   panel(verbs[a.moveKind]||"使用能力",summary+
@@ -2591,6 +2612,12 @@ async function click(id) {
       const evolve=["Evolve","SuperEvolve"].includes(a.moveKind);
       const confirm=evolve&&setting("evolve-confirm")||a.moveKind==="Act"&&setting("act-confirm")||a.moveKind.startsWith("Play")&&setting("fuse-confirm")&&valid("hand",Number(a.index)).some(x=>x.moveKind==="Fuse");
       if(n!=="confirmed"&&confirm)return confirmBattle(verbs[a.moveKind]||"确认操作",'<div class="choice-card-summary">'+historyArt(id,false)+'<div><strong>'+esc(cards[id]?.[0]||a.cardName||"卡牌")+'</strong><p>'+esc(a.moveKind.startsWith("Play")?"此卡仍有可用融合操作，确定直接使用吗？":"确定"+(verbs[a.moveKind]||"发动能力")+"吗？")+'</p></div></div>',a);
+      const altKind=alternateModeKind(a.moveKind);
+      if(altKind){
+        const mode=resolveAlternateMode(cards[id],altKind,Number(me.pp)+(extraPpStatus(me,game.isYourTurn).available?1:0));
+        if(mode&&!a.choices?.length&&!/选择|【模式】/.test(abilityText(alternateFormCard(cards[id],mode))))return send(a,[]);
+        return choicePanel(a);
+      }
       if(sequentialChoicePlan(a,cards[id],me,other,cards))return choicePanel(a);
       const plan=directChoicePlan(a,cards[id],me,other);
       if(plan&&!plan.explicit){
