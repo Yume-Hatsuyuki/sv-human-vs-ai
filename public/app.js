@@ -1,4 +1,4 @@
-import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
+import { decodeDeck, payload, arenaResignUrl, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, sequentialChoicePlan, choiceStagePayload, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, modeCombinationOrdinal, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, recoverMatch, isTerminalMatchHttp, officialStatPlan, officialStatMarkup, battlefieldStatusPlan, battlefieldStatusMarkup, opponentTurnHistory } from "./core.js";
 import {CardVoicePlayer,transitionVoiceEvents,voiceSpectateInfo} from "./voices.js";
 import {presentationPlan,locatePresentationAction,collisionVector,evolutionPresentationState,boardSlotIndex} from "./battle-presentation.js";
 const $ = (s) => document.querySelector(s),
@@ -2040,16 +2040,17 @@ function choicePanel(a){
   const id=a.cardId??(a.moveKind.startsWith("Play")?me.hand:me.board)?.[Number(a.index)]?.card?.cardId;
   const name=cards[id]?.[0]||a.cardName||"卡牌能力", card=cards[id];
   const choices=Array.isArray(a.choices)?a.choices:[];
-  const mode=modeChoicePlan(a,card);
+  const sequence=sequentialChoicePlan(a,card,me,other);
+  const mode=sequence?null:modeChoicePlan(a,card);
   const summary='<div class="choice-card-summary">'+historyArt(id,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve")+'<div><strong>'+esc(name)+'</strong><div class="ability-copy">'+esc(abilityText(card,a.moveKind==="Evolve"||a.moveKind==="SuperEvolve"))+'</div></div></div>';
-  const options=mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
+  const options=sequence?'<div id="choice-stages"></div>':mode?'<div class="mode-options">'+mode.options.map(o=>btn("mode-pick:"+o.ordinal,'<span class="mode-choice-title">能力 '+(o.ordinal+1)+'</span><span>'+esc(o.text)+'</span>',"mode-option")).join("")+'</div>':
     choices.length?'<div class="compat-choices">'+choices.map((x,i)=>btn("pick:"+i,"第 "+(i+1)+" 项")).join("")+'</div>':"";
   panel(verbs[a.moveKind]||"使用能力",summary+
-    '<p class="choice-help">'+(mode?(mode.combinations?"请选择 "+mode.count+" 项不同的能力，结算顺序以卡面为准。":mode.simple?"请选择要发动的能力。":"请选择第一项能力；若还有后续目标或多段选择，请使用高级选择。"):choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
+    '<p class="choice-help">'+(sequence?"按顺序选择目标；唯一目标由服务器自动确定。":mode?(mode.combinations?"请选择 "+mode.count+" 项不同的能力，结算顺序以卡面为准。":mode.simple?"请选择要发动的能力。":"请选择第一项能力；若还有后续目标或多段选择，请使用高级选择。"):choices.length?"暂时无法确认候选对应关系，请参考上方能力说明；以下编号为候选顺序。":"如无需指定目标，可直接确认。")+'</p>'+
     options+'<div id="choice-selected" class="choice-selected" aria-live="polite">尚未选择</div>'+
-    (mode?.combinations?'<input id="choices" type="hidden">':'<details '+(!mode&&choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>')+
+    (mode?.combinations||sequence?'<input id="choices" type="hidden">':'<details '+(!mode&&choices.length?"open":"")+'><summary>高级选择（多段能力）</summary><p>按结算顺序输入接口序号，从 0 开始，多项用逗号分隔。</p><input id="choices" placeholder="例如 0,1 或留空"></details>')+
     '<div class="choice-footer">'+btn("choice-clear","清空选择")+btn("submit:"+v,"确认操作","primary")+'</div>');
-  choiceContext={action:a,seq:game.seq,gameId:game.gameId,mode,selectedModes:[]};
+  choiceContext={action:a,seq:game.seq,gameId:game.gameId,mode,sequence,selectedModes:[],selectedStages:[]};
   displayChoiceSelection();
 }
 function activeChoiceContext(){
@@ -2058,6 +2059,26 @@ function activeChoiceContext(){
 function displayChoiceSelection(){
  const c=activeChoiceContext(),input=$("#choices"),label=$("#choice-selected");
  if(!c||!input||!label)return;
+ if(c.sequence){
+   const stages=c.sequence.stages,selected=c.selectedStages,payload=choiceStagePayload(stages,selected);
+   const root=$("#choice-stages");
+   if(root){
+    const active=stages.findIndex((s,i)=>s.targets.length>1&&!s.targets.some(t=>t.index===selected[i]));
+    root.innerHTML=stages.map((s,i)=>{
+     const auto=s.targets.length<=1;
+     const targets=s.targets.map(t=>{
+      const chosen=auto||selected[i]===t.index,disabled=auto||active>=0&&i>active;
+      const html=historyArt(t.cardId,false)+'<span>'+esc(cards[t.cardId]?.[0]||String(t.cardId))+'</span>';
+      return '<button type="button" data-id="stage-pick:'+i+':'+t.index+'" class="stage-target'+(chosen?' mode-selected':'')+'" aria-pressed="'+chosen+'"'+(disabled?' disabled':'')+'>'+html+'</button>';
+     }).join("");
+     return '<section class="choice-stage"><strong>'+ (i+1)+'. '+esc(s.label)+'</strong>'+(auto?'<small> · '+(s.targets.length?'自动选择':'无合法目标，自动跳过')+'</small>':'')+'<div class="stage-targets">'+targets+'</div></section>';
+    }).join("");
+   }
+   input.value=payload==null?"":payload.join(",");
+   label.textContent=payload==null?"请选择剩余目标":"目标已确认";
+   const submit=modal.querySelector('[data-id^="submit:"]');if(submit)submit.disabled=payload==null;
+   return;
+ }
  if(c.mode?.combinations){
    const selected=c.selectedModes,ordinal=modeCombinationOrdinal(c.mode,selected);
    input.value=ordinal==null?"":String(ordinal);
@@ -2462,7 +2483,7 @@ async function click(id) {
         if(!t)return;
         const a=pendingChoice.action;
         if(!game.isYourTurn||String(game.seq)!==String(pendingChoice.seq)||game.gameId!==pendingChoice.gameId)return;
-        return send(a,t.ordinal==null?[]:[t.ordinal]);
+        return send(a,t.ordinal==null||pendingChoice.plan.targets.length<=1?[]:[t.ordinal]);
       }
       if (v==="enemy"&&attackSource!=null) {
         const a=valid("board",attackSource).find(a=>a.moveKind==="Attack"&&+a.target===+n);
@@ -2514,15 +2535,25 @@ async function click(id) {
       const evolve=["Evolve","SuperEvolve"].includes(a.moveKind);
       const confirm=evolve&&setting("evolve-confirm")||a.moveKind==="Act"&&setting("act-confirm")||a.moveKind.startsWith("Play")&&setting("fuse-confirm")&&valid("hand",Number(a.index)).some(x=>x.moveKind==="Fuse");
       if(n!=="confirmed"&&confirm)return confirmBattle(verbs[a.moveKind]||"确认操作",'<div class="choice-card-summary">'+historyArt(id,false)+'<div><strong>'+esc(cards[id]?.[0]||a.cardName||"卡牌")+'</strong><p>'+esc(a.moveKind.startsWith("Play")?"此卡仍有可用融合操作，确定直接使用吗？":"确定"+(verbs[a.moveKind]||"发动能力")+"吗？")+'</p></div></div>',a);
+      if(sequentialChoicePlan(a,cards[id],me,other))return choicePanel(a);
       const plan=directChoicePlan(a,cards[id],me,other);
       if(plan&&!plan.explicit){
+        if(plan.targets.length===1)return send(a,[]);
         attackSource=null;pendingChoice={action:a,plan,seq:game.seq,gameId:game.gameId,name:cards[id]?.[0]||a.cardName||"卡牌能力"};
         focusCard={zone:a.moveKind.startsWith("Play")?"hand":"board",index:Number(a.index)};
         close();return render();
       }
       if(plan?.explicit&&!a.choices?.length)return send(a);
-      if((demo&&!fixture)||(["Evolve","SuperEvolve"].includes(a.moveKind)&&!a.choices?.length))return send(a);
+      if((demo&&!fixture)||(["Evolve","SuperEvolve"].includes(a.moveKind)&&!a.choices?.length&&!/选择|【模式】/.test(abilityText(cards[id],true))))return send(a);
       return choicePanel(a);
+    }
+    case "stage-pick": {
+      const c=activeChoiceContext(),i=Number(v),index=Number(n),s=c?.sequence?.stages[i];
+      if(!s||s.targets.length<=1||!s.targets.some(t=>t.index===index))return;
+      if(c.sequence.stages.slice(0,i).some((p,j)=>p.targets.length>1&&!p.targets.some(t=>t.index===c.selectedStages[j])))return;
+      c.selectedStages=c.selectedStages.slice(0,i);
+      c.selectedStages[i]=index;
+      displayChoiceSelection();return;
     }
     case "mode-pick": {
       const c=activeChoiceContext();if(!c||!c.mode?.options.some(o=>o.ordinal===Number(v)))return;
@@ -2538,7 +2569,7 @@ async function click(id) {
       displayChoiceSelection();return;
     }
     case "choice-clear":
-      {const c=activeChoiceContext();if(c){c.selectedModes=[];$("#choices").value="";displayChoiceSelection();}return;}
+      {const c=activeChoiceContext();if(c){c.selectedModes=[];c.selectedStages=[];$("#choices").value="";displayChoiceSelection();}return;}
     case "pick":
       if(!activeChoiceContext())return;
       $("#choices").closest("details").open=true;
@@ -2549,6 +2580,11 @@ async function click(id) {
       if (raw && !/^\d+([,， ]+\d+)*$/.test(raw)) throw Error("请输入整数序号");
       const context=activeChoiceContext(),a=actions[v], picks=raw?raw.split(/[,， ]+/).map(Number):[];
       if(!context||a!==context.action)return;
+      if(context.sequence){
+        const encoded=choiceStagePayload(context.sequence.stages,context.selectedStages);
+        if(encoded==null)throw Error("请完成全部目标选择");
+        return send(a,encoded);
+      }
       if(context.mode?.combinations){
         const ordinal=modeCombinationOrdinal(context.mode,context.selectedModes);
         if(ordinal==null)throw Error("请选择 "+context.mode.count+" 项不同的能力");

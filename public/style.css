@@ -1413,3 +1413,5 @@ dialog.deck-dialog[open] {
 }
 
 .mode-options .mode-option:disabled{opacity:.5;cursor:default;filter:none;box-shadow:none}.choice-footer button:disabled{opacity:.45;cursor:default;filter:none;box-shadow:none}
+
+.choice-stage{margin:12px 0;border:1px solid #597b8b66;border-radius:7px;padding:10px}.choice-stage>strong{color:#f7d79a}.stage-targets{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:7px;margin-top:8px}.stage-target{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;margin:0;font-size:12px;overflow-wrap:anywhere}.stage-target img{width:100%;max-width:86px;height:auto;aspect-ratio:530/687;object-fit:contain}.stage-target.mode-selected{border-color:#f7d79a;background:#51472c}.stage-target:disabled:not(.mode-selected){opacity:.4}.stage-target:disabled{cursor:default}

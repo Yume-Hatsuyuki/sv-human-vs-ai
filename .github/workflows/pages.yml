@@ -106,6 +106,7 @@ jobs:
         run: |
           if [ -f public/cards.json ]; then
             python3 scripts/build-skill-triggers.py
+            python scripts/audit-choices.py public/cards.json public/choice-audit.json
           fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

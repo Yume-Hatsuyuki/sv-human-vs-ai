@@ -665,3 +665,27 @@ test("11043310 real four-choose-two choices are a single combination ordinal",as
  assert.equal(modeChoicePlan(a,[...card.slice(0,9),{skillText:raw.replace("对对手的战场上的随机1个随从造成4点伤害。","选择对手的1个随从。")}]),null);
  assert.equal(modeCombinations(5,3).length,10);
 });
+
+test("sequential discard and destroy uses relative indices and skips auto stages",async()=>{
+ const {sequentialChoicePlan,choiceStagePayload}=await import("./public/core.js");
+ const card=["赤流",1,0,0,"选择自己的1张手牌，舍弃该手牌。选择对手的战场上的1个随从，破坏该随从。"];
+ const a={actionType:"move",moveKind:"Play",index:1,cardId:10642310,choices:[0,1]};
+ const hand=id=>({card:{cardId:id}}),f=id=>({type:"follower",keywords:0,card:{cardId:id}});
+ const me={hand:[hand(1),hand(10642310),hand(2)]},other={board:[{type:"amulet"},f(3),f(4),f(5)]};
+ let plan=sequentialChoicePlan(a,card,me,other);
+ assert.deepEqual(plan.stages[0].targets.map(t=>t.index),[0,2]);
+ assert.deepEqual(plan.stages[1].targets.map(t=>t.index),[1,2,3]);
+ assert.equal(choiceStagePayload(plan.stages,[2]),null);
+ assert.deepEqual(choiceStagePayload(plan.stages,[2,3]),[1,2]);
+ plan=sequentialChoicePlan({...a,choices:[0,1,2]},card,{hand:me.hand.slice(0,2)},other);
+ assert.deepEqual(choiceStagePayload(plan.stages,[undefined,3]),[2]);
+ plan=sequentialChoicePlan(a,card,me,{board:[f(3)]});
+ assert.deepEqual(choiceStagePayload(plan.stages,[2]),[1]);
+ plan=sequentialChoicePlan({...a,choices:[0]},card,{hand:me.hand.slice(0,2)},{board:[f(3)]});
+ assert.deepEqual(choiceStagePayload(plan.stages,[]),[]);
+ assert.equal(sequentialChoicePlan(a,card,me,{board:[{...f(3),keywords:128}]}),null);
+ assert.equal(sequentialChoicePlan({...a,choices:[0,1,2]},card,me,other),null);
+ assert.equal(sequentialChoicePlan(a,[...card.slice(0,4),card[4].replace("舍弃该手牌。","抽取1张卡牌。")],me,other),null);
+ const single=["普通舍弃",1,0,0,"选择自己的1张手牌，舍弃该手牌。抽取2张卡牌。"];
+ assert.deepEqual(choiceStagePayload(sequentialChoicePlan(a,single,me,other).stages,[2]),[1]);
+});

@@ -336,6 +336,73 @@ export function clockStart(state,previous,now,submittedAt=null){
 // board picker when an explicit, single-target ability matches the full
 // visible candidate set. Leave conditional/multi-stage/ambiguous effects to
 // the compatibility panel. Board order is the engine's public board array.
+// Normal target stages with <=1 eligible candidate consume no API ordinal.
+export function choiceStagePayload(stages,selected){
+ if(!Array.isArray(stages)||!Array.isArray(selected))return null;
+ const out=[];
+ for(let i=0;i<stages.length;i++){
+   const targets=stages[i].targets;
+   if(targets.length<=1)continue;
+   const ordinal=targets.findIndex(t=>t.index===selected[i]);
+   if(ordinal<0)return null;
+   out.push(ordinal);
+ }
+ return out;
+}
+// Only map deterministic visible target sets. The API reveals the first
+// candidate list, not the subsequent choice tree. No speculative draws or
+// conditional/random branches are executed here.
+export function sequentialChoicePlan(action,card,me,other){
+ if(action?.actionType!=="move"||!card||!["Play","Evolve","SuperEvolve","Act"].includes(action.moveKind))return null;
+ const kind=action.moveKind,lines=String((kind==="Evolve"||kind==="SuperEvolve"?card[7]||card[4]:card[4])||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const tagged=tag=>lines.filter(l=>l.startsWith("【"+tag+"】")).map(l=>l.slice(tag.length+2));
+ let effects;
+ if(kind==="Play"){
+  if(lines.some(l=>/【(?:爆能强化|激奏|结晶|模式)/.test(l)))return null;
+  effects=tagged("入场曲");
+  if(!effects.length&&lines[0]?.startsWith("选择"))effects=[lines[0]];
+ }else if(kind==="Act")effects=lines.filter(l=>/^(?:费用\d+)?【启动】/.test(l)).map(l=>l.replace(/^(?:费用\d+)?【启动】/,""));
+ else {
+  const normal=tagged("进化时"),sup=tagged("超进化时");
+  if(kind==="SuperEvolve"&&normal.length&&sup.length)return null;
+  effects=kind==="SuperEvolve"&&sup.length?sup:normal;
+ }
+ if(effects.length!==1)return null;
+ if(effects[0]==="发动与【入场曲】相同的能力。")effects=tagged("入场曲");
+ if(effects.length!==1)return null;
+ const effect=effects[0];
+ const hand=/^选择自己的1张手牌[，,]/.exec(effect);
+ if(!hand||!Array.isArray(me?.hand))return null;
+ const play=kind==="Play";
+ if(play&&(!Number.isInteger(Number(action.index))||!me.hand[Number(action.index)]))return null;
+ const handTargets=me.hand.map((c,index)=>({index,cardId:c.card?.cardId??c.cardId})).filter(t=>!play||t.index!==Number(action.index));
+ if(handTargets.some(t=>t.cardId==null))return null;
+ const stages=[{zone:"hand",label:"选择自己的手牌",targets:handTargets}];
+ const tail=effect.slice(hand[0].length);
+ // An exact two-stage discard/destroy spell (e.g. 赤流).
+ if(/^舍弃该手牌。选择对手的战场上的1个随从[，,]破坏该随从。$/.test(tail)){
+  if(!Array.isArray(other?.board))return null;
+  const enemy=other.board.map((c,index)=>({c,index})).filter(t=>t.c.type==="follower");
+  // Do not guess hidden targeting eligibility (Aura, Stealth etc).
+  if(enemy.some(({c})=>c.tempStealth||!Number.isFinite(Number(c.keywords??0))||((Number(c.keywords||0)&(128|512|65536))!==0)))return null;
+  stages[0].label="选择要舍弃的手牌";
+  stages.push({zone:"enemy",label:"选择要破坏的敌方随从",targets:enemy.map(({c,index})=>({index,cardId:c.card?.cardId??c.cardId}))});
+ }else {
+  // One plain hand choice: later automatic effects may run on the server,
+  // but another explicit choice, mode, conditional evolution or trigger is not mapped.
+  if(!/^(?:舍弃该手牌|使其返回牌组|使其费用-\d+)[。]/.test(tail)||/选择(?:自己的|对手的|战场上|\d+[个张])|【模式】|进化|融合|启动|亡者召还/.test(tail))return null;
+ }
+ if(stages.some(s=>s.targets.some(t=>t.cardId==null)))return null;
+ const first=stages.find(s=>s.targets.length>1),choices=action.choices;
+ const contiguous=Array.isArray(choices)&&choices.every((v,i)=>String(v)===String(i));
+ // Some responses describe an auto-resolved first stage; do not require an
+ // extra zero. Where a manual first stage is exposed, validate its size.
+ if(first===stages[0]&&(!contiguous||choices.length!==first.targets.length))return null;
+ if(first&&first!==stages[0]&&!(contiguous&&(choices.length===first.targets.length||choices.length===stages[0].targets.length)))return null;
+ if(!first&&choices!=null&&(!contiguous||choices.length>1))return null;
+ return {stages};
+}
+
 export function directChoicePlan(action, card, me, other) {
   if(action?.actionType!=="move"||!card)return null;
   const kind=action.moveKind;
@@ -391,7 +458,7 @@ export function directChoicePlan(action, card, me, other) {
   // We deliberately do not guess which candidates were excluded by engine
   // targeting rules. Map only when the entire matching board set agrees.
   const targets=board.map((c,index)=>({c,index})).filter(({c,index})=>
-    (match[4]==="卡牌"||c.type===(match[4]==="护符"?"amulet":"follower"))&&(!match[2]||(!c.isEvolved&&!c.isSuperEvolved))&&(!match[3]||(!kind.startsWith("Play")&&index!==Number(action.index))));
+    (match[4]==="卡牌"||c.type===(match[4]==="护符"?"amulet":"follower"))&&(!match[2]||(!c.isEvolved&&!c.isSuperEvolved))&&(!match[3]||(kind.startsWith("Play")||index!==Number(action.index))));
   if(targets.length!==choices.length)return null;
   // If targetability is not a simple visible set, do not infer its order.
   if(zone==="enemy"&&targets.some(({c})=>!Number.isFinite(Number(c.keywords??0))||((Number(c.keywords||0)&(128|512|65536))!==0)||c.tempStealth))return null;
