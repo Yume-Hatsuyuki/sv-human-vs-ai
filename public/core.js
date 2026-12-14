@@ -48,6 +48,8 @@ export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
   // Gold marks a currently legal amulet activation, not merely printed Act text.
   if (card.type === "amulet") return ops.some(a => a.moveKind === "Act") ? "ready-gold" : "";
   if (card.type !== "follower") return "";
+  // Explicit legal attacks are authoritative. Never infer readiness from
+  // empty-board Rush fallback while the card is sealed.
   if (ops.some(a => a.moveKind === "AttackLeader")) return "ready-blue";
   const keywords = c => [...readKeywords(c.keywords).ids,...readKeywords(c.kwMod).ids];
   const ownKeywords=keywords(card),storm=ownKeywords.includes(1);
@@ -68,7 +70,7 @@ export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
   const fresh=count!=null&&count!==""&&Number(count)===0;
   const unused=!on(card.used)&&!on(card.usedThisTurn)&&(off(card.used)||fresh)&&(count==null||fresh);
   const rush=ownKeywords.includes(2)||on(card.rushReady)||on(card.isEvolved)||on(card.isSuperEvolved);
-  if(noTargets&&on(card.playedThisTurn)&&rush&&!storm&&unused&&Number(card.attack)>0&&!on(card.cantAttack)&&!ownKeywords.includes(13)&&!on(card.abilitiesLost)&&!on(card.markedForDestroy))return "ready-yellow";
+  if(noTargets&&on(card.playedThisTurn)&&rush&&!storm&&unused&&Number(card.attack)>0&&!attackSealed(card)&&!on(card.abilitiesLost)&&!on(card.markedForDestroy))return "ready-yellow";
   return "";
 }
 export function originalCosts(mask) {
@@ -162,9 +164,9 @@ const keywordDefs = [
  ["无视守护","穿","swift","IgnoreWard|無視守護|守護無視"],
  ["2次攻击","双","swift","DoubleAttack|AttackTwice|攻击两次"],
  ["3次攻击","三","swift","TripleAttack|AttackThrice|攻击三次"],
- ["无法攻击","禁","danger","CannotAttack|CantAttack|無法攻擊"],
+ ["无法攻击","禁","danger","CannotAttack|CantAttack|無法攻擊|攻击不能|攻撃不能|攻撃できない|攻撃不可"],
  ["受到的伤害上限为3","限3","guard","DamageCap3|受到的傷害上限為3"],
- ["免疫能力破坏","免毁","guard","DestroyImmune|ImmuneToEffectDestruction|免疫能力破壞"],
+ ["免疫能力破坏","免毁","guard","DestroyImmune|ImmuneToEffectDestruction|免疫能力破壞|不会被能力破坏|能力で破壊されない|能力によって破壊されない"],
  ["对手能力只能指定自身为目标","嘲","guard","MustTarget|對手能力只能指定自身為目標"],
 ];
 const keywordNames = new Map(keywordDefs.flatMap(([label,short,tone,aliases],i)=>
@@ -198,6 +200,21 @@ function readKeywords(value) {
  }
  return {ids,unknown};
 }
+const statusOn=v=>v===true||v===1||v==="1"||v==="true";
+function attackSealed(card={}){
+ return statusOn(card.cantAttack)||readKeywords(card.keywords).ids.includes(13)||readKeywords(card.kwMod).ids.includes(13);
+}
+// Audited against all 982 entries in the deployed official catalogue.
+// Intrinsic protection only: Jasper grants protection to another instance.
+const nativeDestroyProof=new Set(["10374110","10374120","10654110"]);
+const earthSigils=new Set(["90031210","10031210"]);
+function intrinsicDestroyProof(card={},zone="board"){
+ if(!["board","enemy"].includes(zone)||card.card?.form&&card.card.form!=="base")return false;
+ const id=String(card.card?.cardId??card.cardId??"");
+ // Earth Sigil is a rules property, not an ability granted by the card.
+ return card.type==="amulet"&&earthSigils.has(id)||
+  card.type==="follower"&&!statusOn(card.abilitiesLost)&&nativeDestroyProof.has(id);
+}
 export function cardEffects(card={},zone="board"){
  const out=new Map();
  const add=(label,short,tone,detail=label)=>{if(!out.has(label))out.set(label,{label,short:label,tone,detail});};
@@ -211,7 +228,8 @@ export function cardEffects(card={},zone="board"){
  else if(card.isEvolved)add("已进化","进","evo");
  if(card.tempAttack2)add("2次攻击","双","swift","临时二次攻击");
  if(card.tempStealth)add("潜行","潜行","guard","临时获得潜行");
- if(card.cantAttack)add("无法攻击","禁","danger");
+ if(attackSealed(card))add("无法攻击","禁","danger");
+ if(intrinsicDestroyProof(card,zone))add("免疫能力破坏","免毁","guard","固有抗能力破坏");
  if(card.markedForDestroy)add("已标记破坏","毁","danger","已被标记为待破坏");
  if(card.abilitiesLost)add("能力丧失","失","danger");
  if(card.lastWordLost)add("谢幕曲丧失","失幕","danger");
@@ -646,7 +664,7 @@ export function statusPresentation(c={},catalogue=[],zone="board",hiddenLabels=[
    .map(e=>({...e,short:statusShort[e.label]||(e.label.length<=5?e.label:e.label.startsWith("谢幕曲：")?"追加谢幕":e.label.startsWith("临时攻击")?"临时攻击":e.label.startsWith("关键词：")?"未知词条":"附加能力")}));
  // Preserve combat keyword names even when multiple statuses coexist.
  const field=zone==="board"||zone==="enemy";
- const primary=new Set(["守护","毁灭","虹吸","突进","疾驰","屏障","灵气","威慑","潜行"]);
+ const primary=new Set(["守护","毁灭","虹吸","突进","疾驰","屏障","灵气","威慑","潜行","无法攻击","免疫能力破坏"]);
  const ordered=field?[...badges.filter(e=>primary.has(e.label)),...badges.filter(e=>!primary.has(e.label))]:badges;
  const limit=field?Math.max(3,ordered.filter(e=>primary.has(e.label)).length):3;
  return {stats,rows,badges:ordered.slice(0,limit),overflow:Math.max(0,ordered.length-limit)};
@@ -1064,7 +1082,9 @@ const battlefieldMaskKinds = [
   {label:"屏障",kind:"barrier",color:"#60cfff"},
   {label:"灵气",kind:"aura",color:"#a6ed7b"},
   {label:"威慑",kind:"intimidate",color:"#50d9e1"},
-  {label:"潜行",kind:"stealth",color:"#1b202a"}
+  {label:"潜行",kind:"stealth",color:"#1b202a"},
+  {label:"免疫能力破坏",kind:"destroy-proof",color:"#f3d281"},
+  {label:"无法攻击",kind:"attack-sealed",color:"#a5abb7"}
 ];
 // All geometry is static, with no injected IDs, URLs or catalogue markup.
 // Each SVG uses its own viewport so multiple copies can coexist safely.
@@ -1073,7 +1093,18 @@ const battlefieldSymbols={
  bane:'<path d="M28 88 72 19" stroke="#231330" stroke-width="12" stroke-linecap="round"/><path d="M28 88 72 19" stroke="#d7b1ff" stroke-width="6" stroke-linecap="round"/><path d="M72 19C56 7 24 6 8 31c21-12 39-8 48 10l12-11C84 22 92 14 93 7 84 11 78 15 72 19Z" fill="#b989f3" stroke="#f5dcff" stroke-width="3" stroke-linejoin="round"/>',
  drain:'<path d="M50 8C38 28 17 48 17 65a33 33 0 0 0 66 0C83 48 62 28 50 8Z" fill="#b6324f" stroke="#ffb0ba" stroke-width="4"/><path d="M36 45c-10 12-12 20-6 29" fill="none" stroke="#ffe4e8" stroke-width="5" stroke-linecap="round"/><path d="M47 84c16 0 27-10 28-23" fill="none" stroke="#6b1633" stroke-width="3"/>'
 };
+// Diagonal chains use alternating rotated oval links and a central lock.
+// Static SVG geometry; no IDs, external URLs or animation of card art.
+function sealedChain(angle){
+ const links=Array.from({length:11},(_,i)=>{
+  const x=5+i*9;
+  return '<ellipse cx="'+x+'" cy="50" rx="7" ry="3.8" fill="none" stroke="#252831" stroke-width="4.7"/><ellipse cx="'+x+'" cy="50" rx="7" ry="3.8" fill="none" stroke="'+(i%2?"#c0c7d1":"#838d9e")+'" stroke-width="2.3"/><path d="M'+(x-3)+' 47.2h6" stroke="#edf0f5" stroke-width=".8" opacity=".8"/>';
+ }).join("");
+ return '<g transform="rotate('+angle+' 50 50)">'+links+'</g>';
+}
 const battlefieldShapes={
+ "destroy-proof":'<g fill="none"><ellipse cx="50" cy="49" rx="46" ry="47" fill="#ffc84a" fill-opacity=".07" stroke="#b97c24" stroke-width="5"/><ellipse cx="50" cy="49" rx="44" ry="44" stroke="#ffe79a" stroke-width="2.8"/><ellipse cx="50" cy="49" rx="40" ry="40" stroke="#f6d27a" stroke-width="1.1" stroke-dasharray="10 3"/><path d="M9 38C20 3 76-4 91 31M10 68c14 30 61 36 80 0" stroke="#fff7c9" stroke-width="2"/><path d="m50 3 7 7-7 7-7-7Zm0 78 7 7-7 7-7-7Z" fill="#ffde8a" stroke="#fff4c5" stroke-width="1"/></g>',
+ "attack-sealed":'<g>'+sealedChain(40)+sealedChain(-40)+'<path d="M42 47v-5a8 8 0 0 1 16 0v5" stroke="#252831" stroke-width="6" fill="none"/><path d="M42 47v-5a8 8 0 0 1 16 0v5" stroke="#d3d6dc" stroke-width="3" fill="none"/><rect x="37" y="46" width="26" height="20" rx="3" fill="#363b47" stroke="#c7cbd3" stroke-width="2"/><circle cx="50" cy="54" r="2.4" fill="#14171f"/><path d="M50 55v5" stroke="#14171f" stroke-width="2.5"/></g>',
  aura:'<g fill="#8fe76b" fill-opacity=".10" stroke="#baf898" stroke-width="1.7" stroke-linejoin="round"><path d="M50 2 96 48 50 94 4 48Z"/><path d="M50 12 85 48 50 84 15 48Z"/><path d="M50 2 50 94M4 48h92" fill="none" opacity=".55"/><path d="m50 2 9 9-9 9-9-9Zm0 74 9 9-9 9-9-9ZM4 48l9-9 9 9-9 9Zm74 0 9-9 9 9-9 9Z" fill-opacity=".35"/></g>',
  intimidate:'<g fill="none" stroke="#48e2de" stroke-linejoin="round"><ellipse cx="50" cy="50" rx="44" ry="45" stroke-width="2.4" stroke-dasharray="15 4 3 4"/><ellipse cx="50" cy="50" rx="39" ry="40" stroke-width=".9" opacity=".8"/><path d="M50 3 55 11 50 8 45 11ZM3 50l8-5-3 5 3 5Zm94 0-8-5 3 5-3 5ZM50 97l-5-8 5 3 5-3Z" fill="#b9fff0" stroke-width=".8"/></g>',
  barrier:'<g fill="none"><ellipse cx="50" cy="49" rx="47" ry="47" fill="#35bdf9" fill-opacity=".08" stroke="#43bdff" stroke-opacity=".55" stroke-width="5"/><ellipse cx="50" cy="49" rx="44" ry="44" stroke="#a8efff" stroke-width="2"/><path d="M10 40C20 4 76-6 90 31M11 69c15 29 57 35 77 3" stroke="#e2fbff" stroke-width="1.6" stroke-linecap="round"/><path d="m50 4 6 5-6 6-6-6Z" fill="#c1f4ff" stroke="#59c9ff" stroke-width="1"/></g>'
@@ -1085,7 +1116,7 @@ export function battlefieldStatusPlan(c={},catalogue=[],zone="board"){
   if(!((c.isEvolved||c.isSuperEvolved)&&catalogue[6]||catalogue[5]))return empty;
   const effects=cardEffects(c,zone);
   // Aura is also an effective keyword on public amulets (e.g. Evidence).
-  const masks=battlefieldMaskKinds.filter(m=>(c.type==="follower"||m.kind==="aura")&&effects.some(e=>e.label===m.label));
+  const masks=battlefieldMaskKinds.filter(m=>(c.type==="follower"||["aura","destroy-proof"].includes(m.kind))&&effects.some(e=>e.label===m.label));
   const on=v=>v===true||v===1||v==="1"||v==="true";
   const normalForm=!c.card?.form||c.card.form==="base";
   // Only a standalone keyword heading describes the card's own Last Words.
@@ -1106,7 +1137,7 @@ export function battlefieldStatusMarkup(plan={}){
   const main=["bane","drain","ward"].find(has);
   const tint=main?'<span class="battlefield-tint battlefield-tint-'+main+'"></span>':"";
   const fog=has("stealth")?'<span class="battlefield-stealth"></span>':"";
-  const shapes=["aura","intimidate","barrier"].filter(has).map(kind=>'<svg class="battlefield-shape battlefield-shape-'+kind+'" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">'+battlefieldShapes[kind]+'</svg>').join("");
+  const shapes=["aura","intimidate","barrier","destroy-proof","attack-sealed"].filter(has).filter(kind=>kind!=="barrier"||!has("destroy-proof")).map(kind=>'<svg class="battlefield-shape battlefield-shape-'+kind+'" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">'+battlefieldShapes[kind]+'</svg>').join("");
   const symbols=["ward","bane","drain"].filter(has);
   const icons=symbols.length?'<span class="battlefield-symbols" data-count="'+symbols.length+'">'+symbols.map(kind=>'<svg class="battlefield-symbol battlefield-symbol-'+kind+'" viewBox="0 0 100 100" focusable="false">'+battlefieldSymbols[kind]+'</svg>').join("")+'</span>':"";
   const art=known.length?'<span class="battlefield-status-art" aria-hidden="true">'+tint+fog+shapes+icons+'</span>':"";

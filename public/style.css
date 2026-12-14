@@ -1359,3 +1359,10 @@ html.battle-motion-explicit #battle-fx-layer{display:block}
 .effect-icon.effect-intimidate{background:#20535a;border-color:#6fe6d9;color:#d8fff7}
 .effect-icon.effect-stealth{background:#242631;border-color:#a8a6bf;color:#e7e4f5}
 .reference-board .row.board .tile .card-effects,.reference-board .row.enemy .tile .card-effects{max-height:46%;bottom:23%;gap:1px}
+
+/* Attack prohibition is an internal metallic X, not a readiness outline.
+   Gold immunity supersedes the blue dome, while Ward remains independent. */
+.battlefield-shape-destroy-proof{opacity:.94;filter:drop-shadow(0 0 3px #ffd36d)}
+.battlefield-shape-attack-sealed{inset:1%;width:98%;height:98%;opacity:.94;filter:drop-shadow(0 1px 2px #11151f)}
+.effect-icon.effect-attack-sealed{background:#333845;border-color:#c2c7d0;color:#f0f1f5}
+.effect-icon.effect-destroy-proof{background:#665022;border-color:#f0ce7d;color:#fff0bf}

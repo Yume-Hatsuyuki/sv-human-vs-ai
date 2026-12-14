@@ -99,3 +99,39 @@ test("observed Japanese public replay drain and combined statuses render SVG",()
  for(const kind of ["ward","bane","drain"])assert.match(html,new RegExp("battlefield-symbol-"+kind));
  assert.equal((html.match(/battlefield-tint-(ward|bane|drain)/g)||[]).length,1);
 });
+
+test("explicit attack prohibition draws crossed chains on both sides, never on exhausted or targetless cards",()=>{
+ for(const zone of ["board","enemy"]){
+  for(const flags of [{cantAttack:true},{keywords:8192},{kwMod:"CannotAttack"},{keywords:"守護 攻撃不能"}]){
+   const p=battlefieldStatusPlan({...unit,...flags},cat,zone),html=battlefieldStatusMarkup(p);
+   assert.match(html,/battlefield-shape-attack-sealed/);
+   assert.match(html,/rotate\(40 50 50\)/);
+   assert.match(html,/rotate\(-40 50 50\)/);
+   assert.ok(statusPresentation({...unit,...flags},cat,zone).badges.some(b=>b.label==="无法攻击"));
+  }
+ }
+ for(const flags of [{cantAttack:false},{cantAttack:"false"},{cantAttack:"0"},{attacksThisTurn:1,used:true},{playedThisTurn:true,attack:0}]){
+  assert.doesNotMatch(battlefieldStatusMarkup(battlefieldStatusPlan({...unit,...flags},cat)),/attack-sealed/);
+ }
+ assert.equal(battlefieldStatusMarkup(battlefieldStatusPlan({...unit,cantAttack:true},cat,"hand")),"");
+});
+test("audited intrinsic gold protection, granted immunity, and distinct ordinary Ward",()=>{
+ for(const id of [10374110,10374120,10654110]){
+  const c={...unit,card:{cardId:id,form:"base"}};
+  assert.match(battlefieldStatusMarkup(battlefieldStatusPlan(c,cat)),/battlefield-shape-destroy-proof/);
+  assert.doesNotMatch(battlefieldStatusMarkup(battlefieldStatusPlan({...c,abilitiesLost:true},cat)),/destroy-proof/);
+ }
+ for(const id of [90031210,10031210]){
+  const c={type:"amulet",card:{cardId:id,form:"base"}};
+  assert.match(battlefieldStatusMarkup(battlefieldStatusPlan(c,cat)),/battlefield-shape-destroy-proof/);
+ }
+ assert.doesNotMatch(battlefieldStatusMarkup(battlefieldStatusPlan({...unit,card:{cardId:10273110}},cat)),/destroy-proof/);
+ const combined={...unit,keywords:1|32,kwMod:32768,cantAttack:true};
+ const html=battlefieldStatusMarkup(battlefieldStatusPlan(combined,cat));
+ assert.match(html,/battlefield-shape-destroy-proof/);
+ assert.match(html,/battlefield-symbol-ward/);
+ assert.match(html,/battlefield-shape-attack-sealed/);
+ assert.doesNotMatch(html,/battlefield-shape-barrier/);
+ assert.ok(statusPresentation(combined,cat).badges.some(b=>b.label==="屏障"));
+ assert.ok(statusPresentation(combined,cat).badges.some(b=>b.label==="免疫能力破坏"));
+});

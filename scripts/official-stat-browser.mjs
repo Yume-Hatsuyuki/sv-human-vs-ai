@@ -60,7 +60,7 @@ try{
  await page.locator('[data-id="demo"]').click();
  await page.locator('[data-id="fixture-panel"]').click();
  const card=(id,atk,hp,extra={})=>({card:{cardId:id},type:"follower",attack:atk,maxDefense:hp,damage:0,...extra});
- const state={battle:{first:{board:[card(10201110,1,1)]},second:{board:[card(10201110,1,1,{keywords:1|8|16|32|128|256|512}),card(10201110,1,1,{damage:1,keywords:33}),card(10201110,3,3,{isEvolved:true,keywords:256})],hand:[{card:{cardId:10621110}},{card:{cardId:10621110},costModifier:-1,atkMod:2,defMod:1},{card:{cardId:10621110},costModifier:10}]}}};
+ const state={battle:{first:{board:[card(10201110,1,1)]},second:{board:[card(10201110,1,1,{keywords:1|8|16|32|128|256|512}),card(10201110,1,1,{damage:1,keywords:33}),card(10201110,3,3,{isEvolved:true,keywords:256|32768,cantAttack:true})],hand:[{card:{cardId:10621110}},{card:{cardId:10621110},costModifier:-1,atkMod:2,defMod:1},{card:{cardId:10621110},costModifier:10}]}}};
  await page.locator("#fixture-json").fill(JSON.stringify(state));
  await page.locator('[data-id="fixture-load"]').click();
  const own=page.locator('[data-id="card:board:0"]'), damaged=page.locator('[data-id="card:board:1"]'), evolved=page.locator('[data-id="card:board:2"]');
@@ -75,6 +75,9 @@ try{
  assert.equal(await damaged.locator(".battlefield-shape-barrier").count(),1);
  assert.equal(await damaged.locator(".battlefield-symbol-ward").count(),1);
  assert.equal(await evolved.locator(".battlefield-shape-intimidate").count(),1);
+ assert.equal(await evolved.locator(".battlefield-shape-destroy-proof").count(),1);
+ assert.equal(await evolved.locator(".battlefield-shape-attack-sealed").count(),1);
+ assert.equal(await evolved.locator(".effect-attack-sealed").textContent(),"无法攻击");
  assert.equal(await hand0.locator(".battlefield-status-art").count(),0);
  const fxBounds=await own.evaluate(el=>{
   const a=el.getBoundingClientRect(),fx=el.querySelector(".battlefield-status-art"),b=fx.getBoundingClientRect();

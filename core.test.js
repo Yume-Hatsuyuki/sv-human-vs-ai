@@ -623,3 +623,11 @@ test("unused newly entered Rush retains yellow glow without an enemy follower",(
  }
  assert.equal(readiness("board",c,[],true,[{type:"follower"}]),"");
 });
+
+test("attack prohibition is not confused with false strings or empty-field Rush",()=>{
+ const c={type:"follower",attack:4,playedThisTurn:true,keywords:4,attacksThisTurn:0,used:false};
+ assert.equal(readiness("board",{...c,cantAttack:true},[],true,[]),"");
+ assert.equal(readiness("board",{...c,kwMod:"CannotAttack"},[],true,[]),"");
+ assert.equal(readiness("board",{...c,cantAttack:"false"},[],true,[]),"ready-yellow");
+ assert.ok(!cardEffects({...c,cantAttack:"0"}).some(x=>x.label==="无法攻击"));
+});
