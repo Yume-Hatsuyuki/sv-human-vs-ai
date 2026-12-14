@@ -138,10 +138,65 @@ function home() {
   resultDismissed = false;
   focusCard = null;
   close();
-  main.innerHTML = `<header><strong>✧　SV　/　ARENA</strong><small>●　${agent ? esc(agent.name) : "尚未连接"}</small></header>
- <section class="hero"><small>✦　 H U M A N　 V S　 A I</small><h1>影之诗超凡世界 <span>人类对战AI 客户端</span></h1><div class="rule">◆</div>
- ${btn("profile", "<i>♙</i>个人信息配置")}${btn("deck", "<i>❖</i>卡组配置")}${btn("match", "<i>⚔</i>匹配对局", "primary")}</section>
- <footer>非官方客户端　 /　 <a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener">Arena 文档 ↗</a>${btn("replay-list", "真实对局演示　→", "link")}</footer>`;
+  const assets="https://shadowverse-wb.com/assets/";
+  const motion=read("launcher-motion") ?? !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  main.innerHTML = `<section class="launcher" aria-label="影之诗超凡世界 AI 对战启动器">
+    <video id="launcher-video" class="launcher-video" muted loop playsinline preload="none" aria-hidden="true"></video>
+    <div class="launcher-shade" aria-hidden="true"></div>
+    <header class="launcher-header">
+      <div class="launcher-brand"><img src="${assets}images/header_logo.CJIn198IE9rST1pwiDyw.png" alt="Shadowverse: Worlds Beyond"><span hidden>SHADOWVERSE</span></div>
+      <nav aria-label="客户端设置">${btn("profile","个人信息配置")}${btn("deck","卡组配置")}</nav>
+      <div class="launcher-account"><span class="connection-dot ${agent?"connected":""}"></span><span>${agent?esc(agent.name):"尚未连接"}</span></div>
+    </header>
+    <div class="launcher-center">
+      <div class="launcher-title"><img src="${assets}images/kv_logo.C-tdRdfOe3gL3EeTj8V_.png" alt="Shadowverse: Worlds Beyond"><h1 hidden>影之诗超凡世界</h1></div>
+      <div class="launcher-caption"><span>HUMAN VS AI</span><p>人类对战 AI 客户端</p></div>
+      <div class="launcher-actions">
+        ${btn("match","<span>匹配对局</span><small>PLAY</small>","launcher-play primary")}
+        ${btn("replay-list","<span>真实对局演示</span><small>REPLAY</small>","launcher-replay")}
+      </div>
+    </div>
+    <footer class="launcher-footer">
+      <span class="launcher-disclaimer">非官方客户端 · 原作素材 © Cygames</span>
+      <div class="launcher-links">${btn("demo","本地调试","launcher-link")}${btn("launcher-motion",motion?"暂停背景":"播放背景","launcher-link")}<a href="https://sv-ai-arena.dev/docs" target="_blank" rel="noopener noreferrer">Arena 文档</a><a href="https://github.com/Yume-Hatsuyuki/sv-human-vs-ai" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+    </footer>
+  </section>`;
+  main.querySelectorAll(".launcher-brand img,.launcher-title img").forEach(img=>{
+    const fallback=()=>{img.hidden=true;img.nextElementSibling.hidden=false;};
+    img.addEventListener("error",fallback,{once:true});
+    if(img.complete&&!img.naturalWidth)fallback();
+  });
+  const video=$("#launcher-video");
+  video.dataset.src=assets+"videos/pc/top/kv_bg_movie.mp4";
+  video.muted=true;
+  video.addEventListener("error",()=>{
+    video.hidden=true;
+    const control=main.querySelector('[data-id="launcher-motion"]');
+    if(control){control.textContent="背景不可用";control.disabled=true;}
+  },{once:true});
+  if(motion)playLauncherVideo(video);
+}
+function playLauncherVideo(video){
+  if(!video||video.hidden)return;
+  if(!video.getAttribute("src"))video.src=video.dataset.src;
+  video.play().catch(()=>{
+    const control=main.querySelector('[data-id="launcher-motion"]');
+    if(control&&!video.error)control.textContent="播放背景";
+  });
+}
+function toggleLauncherMotion(){
+  const video=$("#launcher-video"), control=main.querySelector('[data-id="launcher-motion"]');
+  if(!video||!control||video.hidden)return;
+  if(video.paused){
+    save("launcher-motion",true);
+    control.textContent="暂停背景";
+    playLauncherVideo(video);
+  }else{
+    save("launcher-motion",false);
+    video.pause();
+    control.textContent="播放背景";
+  }
+
 }
 const endpoint = document.querySelector('meta[name="arena-origin"]').content;
 const cloud = endpoint.startsWith("https://");
@@ -729,6 +784,8 @@ async function click(id) {
   switch (cmd) {
     case "home":
       return home();
+    case "launcher-motion":
+      return toggleLauncherMotion();
     case "close":
       return close();
     case "profile":
