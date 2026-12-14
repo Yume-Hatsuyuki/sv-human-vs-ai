@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -25,7 +25,7 @@ let key = read("key") || "",
   timer,
   clockTimer, turnClock=null, clockChecked=null, pendingChoice=null,
   msgTimer, evoToastTimer, evoToastQueue=[],
-  visualPrevious=null, visualArchive=[],
+  visualPrevious=null, visualArchive=[], lastLifeFeedback=[], lifePopupTimer=null,
   busy = false,
   selection = new Set(),
   actions = [],
@@ -462,8 +462,40 @@ function collectEvolutionNotices(status,ownTurn){
 }
 // Visual layer only. Never delay an API call, lock inputs or simulate game rules.
 function resetBattleVisuals(){
- visualPrevious=null;visualArchive=[];
+ visualPrevious=null;visualArchive=[];lastLifeFeedback=[];
+ clearLifePopup();
  document.getElementById("battle-fx-layer")?.remove();
+}
+function clearLifePopup(){
+ clearTimeout(lifePopupTimer);lifePopupTimer=null;
+ document.getElementById("life-feedback-popup")?.remove();
+}
+function lifeFeedbackHtml(events){
+ return events.map(e=>{
+   const side=e.zone==="board"?"我方":"对手",loss=e.delta<0;
+   return '<div class="life-feedback-row '+(loss?"life-loss":"life-gain")+(e.critical?" life-critical":"")+'">'+
+     '<div class="life-feedback-label">'+side+'主战者 · '+(loss?"生命减少":"生命恢复")+'</div>'+
+     '<strong class="life-feedback-delta">'+esc(fxSigned(e.delta))+'</strong>'+
+     '<div class="life-feedback-values"><span>'+esc(e.before)+'</span><span aria-hidden="true">→</span><b>'+esc(e.after)+'</b></div>'+
+     (e.critical&&!e.lethal?'<small class="life-danger-text">生命告急</small>':"")+'</div>';
+ }).join("");
+}
+function showLifePopup(events){
+ if(!events.length)return;
+ clearLifePopup();
+ const field=fxRect(main.querySelector(".reference-field"));
+ const el=document.createElement("section");
+ el.id="life-feedback-popup";el.className="life-feedback-popup"+(events.some(e=>e.zone==="board"&&e.delta<0)?" life-own-hit":"")+(motionEnabled()?" life-popup-motion":"");
+ el.setAttribute("role","status");el.setAttribute("aria-live","polite");
+ if(field)Object.assign(el.style,{left:(field.left+field.width/2)+"px",top:(field.top+field.height*.5)+"px"});
+ el.innerHTML='<div class="life-feedback-heading">主战者生命变化 <small>本次同步</small></div><div class="life-feedback-rows">'+lifeFeedbackHtml(events)+'</div>';
+ const closeBtn=document.createElement("button");closeBtn.type="button";closeBtn.className="life-popup-close";closeBtn.textContent="×";closeBtn.setAttribute("aria-label","关闭生命变化提示");
+ closeBtn.addEventListener("click",clearLifePopup);el.append(closeBtn);
+ document.body.append(el);
+ lifePopupTimer=setTimeout(clearLifePopup,events.some(e=>e.critical)?4000:3200);
+}
+function settlementLifeHtml(){
+ return lastLifeFeedback.length?'<section class="settlement-life"><small>最近一次同步的生命变化</small><div class="life-feedback-rows">'+lifeFeedbackHtml(lastLifeFeedback)+'</div></section>':"";
 }
 function motionEnabled(){
  return read("battle-motion")!==false&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -535,7 +567,7 @@ function describeVisual(e){
  const side=e.zone==="enemy"?"对手":e.zone==="hand"?"我方手牌":"我方",name=cards[e.id]?.[0]||e.id||"";
  switch(e.kind){
  case "turn":return e.zone==="board"?"我方回合开始":"对手回合开始";
- case "life":return side+" 主战者生命 "+fxSigned(e.delta);
+ case "life":return side+" 主战者生命 "+fxSigned(e.delta)+(e.before!=null&&e.after!=null?"（"+e.before+" → "+e.after+"）":"");
  case "pp":return side+" PP "+fxSigned(e.delta);
  case "handCount":return side+" 手牌 "+fxSigned(e.delta);
  case "enter":return side+" · "+name+" 入场";
@@ -646,8 +678,10 @@ function render(confirmed=null) {
     ownTurn = game.isYourTurn && !done && !mull;
   const nextVisual=battleVisualSnapshot(game);
   const sameVisual=visualPrevious&&nextVisual&&visualPrevious.gameId===nextVisual.gameId&&visualPrevious.seat===nextVisual.seat;
-  if(!sameVisual){visualArchive=[];document.getElementById("battle-fx-layer")?.remove();}
+  if(!sameVisual){visualArchive=[];lastLifeFeedback=[];clearLifePopup();document.getElementById("battle-fx-layer")?.remove();}
   const changes=battleVisualDiff(visualPrevious,nextVisual);
+  const lifeEvents=lifeFeedback(changes);
+  if(lifeEvents.length)lastLifeFeedback=lifeEvents;
   const fxConfirmed=sameVisual?confirmed:null;
   const rects=motionEnabled()?captureBattleVisuals(changes,fxConfirmed):new Map();
   visualPrevious=nextVisual;
@@ -704,7 +738,7 @@ function render(confirmed=null) {
     return '<div class="pp-box"><small>'+(own?"我方":"对手")+' PP</small><div class="pp-value">'+esc(now)+'<small> / '+esc(max)+'</small></div><div class="pp-beads">'+Array.from({length:10},(_,i)=>'<span class="'+(i<now?'lit':i<max?'empty':'locked')+'"></span>').join("")+'</div></div>';
   }
   const notices=collectEvolutionNotices(evo,ownTurn&&!replay);
-  const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+(!demo&&!replay?'<p id="settlement-status" aria-live="polite">'+esc(settlement?.gameId===game.gameId?settlement.label:"正在同步评分与战绩…")+'</p>':"")+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
+  const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+settlementLifeHtml()+(!demo&&!replay?'<p id="settlement-status" aria-live="polite">'+esc(settlement?.gameId===game.gameId?settlement.label:"正在同步评分与战绩…")+'</p>':"")+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
   main.innerHTML='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
     '<div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div><div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
@@ -722,6 +756,9 @@ function render(confirmed=null) {
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
   if(changes.length||fxConfirmed)playBattleVisuals(changes,rects,fxConfirmed);
+  // Critical information remains available even when animations are disabled.
+  if(done)clearLifePopup();
+  else if(lifeEvents.length)showLifePopup(lifeEvents);
 
 }
 function showInspector(zone,index,pin=false) {

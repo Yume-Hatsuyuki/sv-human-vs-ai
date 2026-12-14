@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan } from "./public/core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback } from "./public/core.js";
 test("deck URL and manual list", () => {
   const codes = [
     "ef6U",
@@ -298,4 +298,13 @@ test("hand flights group duplicate gains without exposing hidden cards or duplic
  assert.deepEqual(plan,[{zone:"own",id:"1",count:2,index:null},{zone:"enemy",id:"2",count:1,index:null},{zone:"enemy",id:null,count:2,index:null}]);
  assert.deepEqual(handFlightPlan([{kind:"handCount",zone:"enemy",delta:-2},{kind:"handFull",zone:"board"}]),[]);
  assert.deepEqual(handFlightPlan([{kind:"publicHandNew",zone:"enemy",id:"2",count:1},{kind:"handCount",zone:"enemy",delta:0}]),[{zone:"enemy",id:"2",count:1,index:null}]);
+});
+
+test("life feedback reports exact before and after HP without inventing attack attribution",()=>{
+ const make=(own,enemy,status="playing")=>battleVisualSnapshot({gameId:"g",yourSeat:1,isYourTurn:true,phase:"playing",status,battle:{first:{life:enemy,board:[]},second:{life:own,board:[]}}});
+ const d=lifeFeedback(battleVisualDiff(make(13,20),make(4,22)));
+ assert.deepEqual(d,[{zone:"board",before:13,after:4,delta:-9,critical:true,lethal:false},{zone:"enemy",before:20,after:22,delta:2,critical:false,lethal:false}]);
+ assert.equal(lifeFeedback(battleVisualDiff(make(4,22),make(0,22,"finished")))[0].lethal,true);
+ assert.deepEqual(lifeFeedback(battleVisualDiff(make(4,22),make(4,22))),[]);
+ assert.deepEqual(lifeFeedback([{kind:"life",zone:"board",delta:-2}]),[]);
 });

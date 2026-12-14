@@ -1053,3 +1053,29 @@ body {
 .draw-flight img {object-fit:contain;background:#152432}
 .draw-flight .draw-label {position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;max-width:36vw;overflow:hidden;text-overflow:ellipsis;margin-top:3px;padding:3px 8px;border-radius:4px;background:#132b3ced;border:1px solid #9dd6e9;color:#f3faff;font:700 clamp(10px,1vw,16px)/1.3 system-ui;text-shadow:0 1px 2px #000}
 .draw-enemy .draw-label {background:#512d38ed;border-color:#e3a59d}
+
+
+/* Life changes are high-priority readable notifications, not fleeting particles.
+   They never intercept card clicks; only the explicit close button is interactive. */
+.life-feedback-popup {position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:18;pointer-events:none;width:max-content;max-width:min(90vw,520px);box-sizing:border-box;padding:12px 22px 15px;background:#142536f5;border:2px solid #86acc6;border-radius:10px;box-shadow:0 7px 35px #0009;text-align:center;color:#f1f5ff}
+.life-feedback-popup.life-own-hit {border-color:#ff9b90;background:#38202af7;box-shadow:0 0 32px #c6484c77,0 7px 35px #0009}
+.life-feedback-heading {font-weight:700;font-size:clamp(14px,1.25vw,20px);padding:0 20px 8px;border-bottom:1px solid #ffffff30}
+.life-feedback-heading small {display:block;font-size:11px;color:#d5cbd4;font-weight:400;margin-top:2px}
+.life-feedback-rows {display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.life-feedback-row {display:flex;flex-direction:column;align-items:center;min-width:110px;padding:8px 10px 0;color:#f9eee9;line-height:1.1}
+.life-feedback-label {font-size:clamp(12px,1.1vw,17px);font-weight:600;white-space:nowrap}
+.life-feedback-delta {font:900 clamp(42px,5.5vw,88px)/1.05 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#ff8279;text-shadow:0 2px 5px #0009}
+.life-gain .life-feedback-delta {color:#89f2a5}
+.life-feedback-values {display:flex;align-items:center;gap:12px;font-size:clamp(15px,1.5vw,24px);font-variant-numeric:tabular-nums;color:#d7cad0}
+.life-feedback-values b {color:#fff7f4}
+.life-danger-text {margin-top:5px;color:#ffb7a1;font-weight:800;font-size:14px}
+.life-popup-close {position:absolute;right:5px;top:5px;pointer-events:auto;background:transparent;color:#f2d7ce;border:0;border-radius:4px;font-size:20px;line-height:1;padding:2px 6px;margin:0}
+.life-popup-motion {animation:life-popup-in .18s ease-out both}
+@keyframes life-popup-in {from{opacity:0;transform:translate(-50%,-50%) scale(.92)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.settlement-life {margin:8px auto 12px;padding:6px 10px 10px;border:1px solid #aa858b;border-radius:7px;background:#261b27;color:#f6e5e7}
+.settlement-life>small {font-size:12px;color:#e5c7c6}
+.settlement-life .life-feedback-row {min-width:90px;padding:5px 8px 0}
+.settlement-life .life-feedback-delta {font-size:clamp(27px,3vw,48px)}
+.settlement-life .life-feedback-values {font-size:clamp(12px,1.2vw,18px)}
+@media(prefers-reduced-motion:reduce){.life-popup-motion{animation:none}}
+@media(max-width:600px){.life-feedback-popup{padding:8px 12px;max-width:90vw}.life-feedback-row{min-width:80px;padding:5px}.life-feedback-rows{gap:3px}.life-feedback-delta{font-size:40px}}

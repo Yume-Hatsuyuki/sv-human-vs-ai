@@ -454,7 +454,7 @@ export function battleVisualDiff(before,after){
    const a=before[zone],b=after[zone];
    for(const field of ["life","pp","handCount"]){
      if(a[field]!=null&&b[field]!=null&&a[field]!==b[field])
-       changes.push({kind:field,zone,delta:b[field]-a[field]});
+       changes.push({kind:field,zone,delta:b[field]-a[field],before:a[field],after:b[field]});
    }
    const old=fxGroups(a.board),fresh=fxGroups(b.board);
    for(const key of new Set([...old.keys(),...fresh.keys()])){
@@ -518,4 +518,14 @@ export function handFlightPlan(changes){
    if(net>known)flights.push({zone:side,id:null,count:net-known,index:null});
  }
  return flights;
+}
+
+
+// The server state is authoritative. A packet can contain multiple actions,
+// so describe net HP changes rather than inventing a specific damage source.
+export function lifeFeedback(changes){
+ return changes.filter(e=>e.kind==="life"&&["board","enemy"].includes(e.zone)&&Number.isFinite(e.before)&&Number.isFinite(e.after)&&e.before!==e.after)
+   .map(e=>({zone:e.zone,before:e.before,after:e.after,delta:e.after-e.before,
+     critical:e.zone==="board"&&e.after<=5&&e.after<e.before,lethal:e.after<=0&&e.after<e.before}))
+   .sort((a,b)=>Number(b.zone==="board")-Number(a.zone==="board"));
 }
