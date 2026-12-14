@@ -204,8 +204,12 @@ function deck(message = "") {
   panel(
     "卡组配置",
     `<a href="https://shadowverse-wb.com/chs/deck/build/" target="_blank" rel="noopener">前往组牌工具 ↗</a>
- <label>导入二维码图片或完整截图<input type="file" accept="image/*" id="qr"></label>
- <textarea id="hash" placeholder="粘贴分享链接、Hash 或 40 个卡牌 ID"></textarea>${btn("decode", "解析并保存到本机")}
+ <section class="deck-import" aria-label="导入卡组">
+ <div class="deck-import-toolbar">${btn("deck-clipboard","从剪贴板导入","primary")}<label class="deck-file">选择二维码图片<input type="file" accept="image/*" id="qr"></label></div>
+ <textarea id="hash" rows="3" placeholder="Ctrl+V 粘贴二维码截图、分享链接、Hash 或 40 个卡牌 ID"></textarea>
+ <small>支持直接粘贴图片或文本。二维码在本机识别，不上传图片。</small>
+ ${btn("decode", "解析并保存到本机")}
+ </section>
  <h3>云端卡组</h3>${message ? `<p role="status">${esc(message)}</p>` : ""}
  ${decks.map((d, i) => `<div class="saved-deck"><div>${btn("load:" + i, esc(d.name))}<small>${esc(usage(d))}</small></div>${btn("remove:" + d.id, "删除", "danger")}</div>`).join("") || "暂无卡组"} ${btn("profile", "身份与绑定")}
  <h3>本机预览 · ${draft.length} / 40</h3>
@@ -222,27 +226,84 @@ function load(ids) {
   save("deck", draft);
   deck();
 }
-document.addEventListener("change", async (e) => {
-  if (e.target.id !== "qr" || !e.target.files.length) return;
-  try {
-    const img = await createImageBitmap(e.target.files[0]),
-      c = document.createElement("canvas"),
-      ctx = c.getContext("2d"),
-      s = Math.min(1, 2600 / Math.max(img.width, img.height));
-    c.width = img.width * s;
-    c.height = img.height * s;
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    img.close();
-    const result = jsQR(
-      ctx.getImageData(0, 0, c.width, c.height).data,
-      c.width,
-      c.height,
-    );
-    if (!result) throw Error("没有识别到二维码，请使用清晰截图");
-    load(decodeDeck(result.data));
-  } catch (err) {
-    error(err);
+// All three import routes share the same local QR decoder and deck validation.
+async function decodeDeckImage(blob) {
+  if(!blob||!blob.size)throw Error("图片为空");
+  if(blob.size>30*1024*1024)throw Error("图片过大，请裁切二维码区域后重试");
+  const img=await createImageBitmap(blob);
+  try{
+    const c=document.createElement("canvas"),ctx=c.getContext("2d",{willReadFrequently:true});
+    // Try a smaller image first, then a larger version for distant QR codes.
+    for(const limit of [2600,4096]){
+      const s=Math.min(1,limit/Math.max(img.width,img.height));
+      c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));
+      ctx.drawImage(img,0,0,c.width,c.height);
+      const result=jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+      if(result)return decodeDeck(result.data);
+      if(s===1)break;
+    }
+    throw Error("没有识别到二维码，请使用清晰截图");
+  }finally{img.close();}
+}
+async function finishDeckImport(task,anchor){
+  const ids=await task;
+  // Do not reopen the deck panel if the user has navigated away during decoding.
+  if(anchor?.isConnected&&modal.open){load(ids);}
+}
+async function importDeckClipboard(){
+  const anchor=$("#hash");
+  if(!anchor)return;
+  if(!navigator.clipboard)throw Error("浏览器不支持直接读取剪贴板，请在导入框中按 Ctrl+V");
+  let items;
+  if(typeof navigator.clipboard.read==="function"){
+    try{items=await navigator.clipboard.read();}
+    catch{throw Error("无法读取剪贴板，请允许浏览器权限，或在导入框中按 Ctrl+V");}
+    for(const item of items){
+      const type=item.types.find(t=>t.startsWith("image/"));
+      if(type)return finishDeckImport(decodeDeckImage(await item.getType(type)),anchor);
+    }
+    for(const item of items){
+      if(item.types.includes("text/plain")){
+        const value=await (await item.getType("text/plain")).text();
+        if(anchor.isConnected)anchor.value=value;
+        return finishDeckImport(Promise.resolve().then(()=>decodeDeck(value)),anchor);
+      }
+    }
+    throw Error("剪贴板没有可导入的文本或图片");
   }
+  if(typeof navigator.clipboard.readText==="function"){
+    let value;
+    try{value=await navigator.clipboard.readText();}
+    catch{throw Error("无法读取剪贴板，请在导入框中按 Ctrl+V");}
+    if(anchor.isConnected)anchor.value=value;
+    return finishDeckImport(Promise.resolve().then(()=>decodeDeck(value)),anchor);
+  }
+  throw Error("请在导入框中按 Ctrl+V");
+}
+document.addEventListener("change",async e=>{
+  if(e.target.id!=="qr"||!e.target.files?.length)return;
+  try{await finishDeckImport(decodeDeckImage(e.target.files[0]),$("#hash"));}
+  catch(err){error(err);}
+});
+document.addEventListener("paste",async e=>{
+  const anchor=$("#hash");
+  if(!modal.open||!anchor||busy)return;
+  // Leave ordinary inputs such as deck names untouched.
+  if(e.target!==anchor&&e.target.closest?.("input,textarea,[contenteditable=true]"))return;
+  const data=e.clipboardData;
+  if(!data)return;
+  const image=Array.from(data.items||[]).find(x=>x.kind==="file"&&x.type.startsWith("image/"))?.getAsFile()
+    ||Array.from(data.files||[]).find(x=>x.type.startsWith("image/"));
+  const value=data.getData("text/plain");
+  if(!image&&!value)return;
+  e.preventDefault();
+  busy=true;
+  document.body.classList.add("busy");
+  try{
+    if(image)await finishDeckImport(decodeDeckImage(image),anchor);
+    else{anchor.value=value;await finishDeckImport(Promise.resolve().then(()=>decodeDeck(value)),anchor);}
+  }catch(err){error(err);}
+  finally{busy=false;document.body.classList.remove("busy");}
 });
 
 const verbs = {
@@ -712,6 +773,8 @@ async function click(id) {
       return profile();
     case "deck":
       return deck();
+    case "deck-clipboard":
+      return importDeckClipboard();
     case "replay-list":
       stopReplay(); return listReplays();
     case "replay-open":
