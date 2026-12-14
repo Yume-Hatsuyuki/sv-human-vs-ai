@@ -44,7 +44,10 @@ export function cardActions(actions, zone, index) {
 export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
   if (!ownTurn) return "";
   if (zone === "hand") return ops.length ? "ready-blue" : "";
-  if (zone !== "board" || card.type !== "follower") return "";
+  if (zone !== "board") return "";
+  // Gold marks a currently legal amulet activation, not merely printed Act text.
+  if (card.type === "amulet") return ops.some(a => a.moveKind === "Act") ? "ready-gold" : "";
+  if (card.type !== "follower") return "";
   if (ops.some(a => a.moveKind === "AttackLeader")) return "ready-blue";
   if (ops.some(a => a.moveKind === "Attack")) return "ready-yellow";
   return "";

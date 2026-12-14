@@ -568,3 +568,16 @@ test("attack glow follows legal target and not evolution state",()=>{
    assert.equal(readiness("board",card,[],true),"");
  }
 });
+
+test("only currently actionable friendly amulets receive gold readiness",()=>{
+  const amulet={type:"amulet",stackCount:1};
+  const actions=[{actionType:"move",moveKind:"Act",index:1}];
+  assert.equal(readiness("board",amulet,cardActions(actions,"board",1),true),"ready-gold");
+  assert.equal(readiness("board",amulet,cardActions(actions,"board",0),true),"");
+  assert.equal(readiness("board",amulet,actions,false),"");
+  assert.equal(readiness("enemy",amulet,actions,true),"");
+  assert.equal(readiness("board",amulet,[{moveKind:"Evolve"}],true),"");
+  assert.equal(readiness("board",amulet,[],true),"");
+  assert.equal(readiness("board",{type:"follower"},[{moveKind:"AttackLeader"}],true),"ready-blue");
+  assert.equal(readiness("board",{type:"follower"},[{moveKind:"Attack"}],true),"ready-yellow");
+});
