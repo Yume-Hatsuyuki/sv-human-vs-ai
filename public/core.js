@@ -923,3 +923,35 @@ export function resolveDeckClass(...sources){
  }
  return "";
 }
+
+ 
+// Only accept paths supported by both relays. A poll response can omit its
+// unchanged path; do not invent a new token or repeat join-game automatically.
+export function matchResponse(data, previousPath = "") {
+  const validPath = value => {
+    if (typeof value !== "string") return "";
+    const path = value.replace(/^\/?(api\/)?/, "");
+    return /^matchmaking\/[\w-]+$/.test(path) ? path : "";
+  };
+  const previous = validPath(previousPath);
+  if (data != null && (typeof data !== "object" || Array.isArray(data)))
+    return {kind:"invalid",reason:"response-shape"};
+  if (data?.gameId != null && data.gameId !== "") {
+    if (typeof data.gameId !== "string" || !/^[\da-f-]+$/.test(data.gameId))
+      return {kind:"invalid",reason:"game-id"};
+    return {kind:"matched",gameId:data.gameId};
+  }
+  // Defensive handling of explicit terminal states; unknown states do not
+  // create a fresh matchmaking request or discard the existing path.
+  if (typeof data?.status === "string" &&
+      ["expired","cancelled","canceled","failed"].includes(data.status.toLowerCase()))
+    return {kind:"ended"};
+  if (data?.pollPath != null && data.pollPath !== "") {
+    const path = validPath(data.pollPath);
+    return path ? {kind:"waiting",path} : {kind:"invalid",reason:"poll-path"};
+  }
+  return previous ? {kind:"waiting",path:previous} : {kind:"invalid",reason:"missing-path"};
+}
+export function isTerminalMatchHttp(status) {
+  return [401,403,404,410].includes(status);
+}

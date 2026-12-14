@@ -1,4 +1,4 @@
-import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus } from "./core.js";
+import { decodeDeck, payload, cardActions, readiness, originalCosts, extraPpStatus, loadFixture, fixtureActionMatches, replayState, cardEffects, entryCountFromMask, formName, playerFacts, accountStatsChanged, clockKey, clockRemaining, clockLogStart, clockStart, directChoicePlan, resolveOwnerName, gameAgentId, publicOwnerName, historyNameIndex, visualLog, evolutionStatus, evolutionNotices, battleVisualSnapshot, battleVisualDiff, handCapacity, publicHandGroups, handFlightPlan, lifeFeedback, equivalentHandActions, opponentActionCues, statusPresentation, commandParts, matchupProfile, shouldShowMatchIntro, abilityText, abilityConditions, relatedCards, classIcon, catalogueKind, faithValues, resourceNumber, dragPlayActions, dragPlayRoute, dragStateMatches, modeChoicePlan, dragAttackTargets, dragAttackAction, battleSettings, evolveDragTargets, endTurnWarnings, turnNoticePlan, resolveDeckClass, pollSnapshotStatus, matchResponse, isTerminalMatchHttp } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -159,9 +159,18 @@ async function api(
     );
   }
   if (res.status === 204) return;
-  const data = await res.json();
-  if (!res.ok)
-    throw Error(data.message || data.error || "连接失败 " + res.status);
+  let data;
+  try { data = await res.json(); }
+  catch {
+    const err = Error("Arena 响应格式异常（HTTP " + res.status + "）");
+    err.httpStatus = res.status;
+    throw err;
+  }
+  if (!res.ok) {
+    const err = Error(data?.message || data?.error || "连接失败 " + res.status);
+    err.httpStatus = res.status;
+    throw err;
+  }
   return data;
 }
 function keyEye(visible){
@@ -999,11 +1008,13 @@ function poll(path, delay = 2300) {
   clearTimeout(timer);
   const stamp = epoch;
   timer = setTimeout(async () => {
-    if (busy) return poll(path);
+    if (stamp !== epoch) return;
+    if (busy) return poll(path, delay);
+    const matching = waiting;
     try {
-      const data = await api(path, waiting ? {} : undefined, undefined, true);
+      const data = await api(path, matching ? {} : undefined, undefined, true);
       if (stamp !== epoch) return;
-      if (waiting) joined(data);
+      if (matching) joined(data, path);
       else {
         // No visual rebuild, image DOM churn or metadata fetch for identical states.
         const status=pollSnapshotStatus(game,data);
@@ -1012,6 +1023,11 @@ function poll(path, delay = 2300) {
       }
     } catch (e) {
       if (stamp === epoch) {
+        if (matching && isTerminalMatchHttp(e.httpStatus)) {
+          home(false);
+          error("匹配已停止（HTTP " + e.httpStatus + "），请确认当前身份后重新进入匹配或恢复对局。");
+          return;
+        }
         error(e);
         poll(path, 5000);
       }
@@ -1047,11 +1063,28 @@ function showMatchIntro(state,manual=false){
  document.body.append(el);paintMatchIntro();
  introTimer=setTimeout(clearMatchIntro,manual?7000:4200);
 }
-function joined(data) {
-  waiting = !data.gameId;
+function joined(data, previousPath = "") {
+  const result = matchResponse(data, previousPath);
+  if (result.kind === "ended") {
+    home(false);
+    error("匹配队列已结束，请重新进入匹配或恢复对局。");
+    return;
+  }
+  if (result.kind === "invalid") {
+    // Log response shape only: never log an API key, path, or raw response.
+    console.warn("Arena match response rejected", {
+      reason: result.reason,
+      duringPoll: Boolean(previousPath),
+      hasGameId: data?.gameId != null,
+      hasPollPath: data?.pollPath != null
+    });
+    throw Error(previousPath
+      ? "匹配响应格式异常，正在重试原队列。"
+      : "Arena 未返回有效匹配路径，请重新进入匹配以恢复对局。");
+  }
+  waiting = result.kind === "waiting";
   if (waiting) {
-    const path = (data.pollPath || "").replace(/^\/?(api\/)?/, "");
-    if (!/^matchmaking\/[\w-]+$/.test(path)) throw Error("无法识别匹配凭据");
+    const path = result.path;
     main.innerHTML =
       '<section class="hero"><h2>正在寻找对手…</h2><p>停止轮询后，服务器仍可能短暂匹配。</p>' +
       btn("home", "停止轮询") +
@@ -1065,7 +1098,7 @@ function joined(data) {
       '<section class="hero">正在载入对局… ' +
       btn("home", "返回大厅") +
       "</section>";
-    poll("games/" + data.gameId + "/state", 0);
+    poll("games/" + result.gameId + "/state", 0);
   }
 }
 function stopTurnClock(){
