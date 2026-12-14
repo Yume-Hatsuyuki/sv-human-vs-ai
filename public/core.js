@@ -60,3 +60,15 @@ export function readiness(zone, card, ops, ownTurn, enemyBoard = []) {
 export function originalCosts(mask) {
   return Array.from({length: 24}, (_, i) => i).filter(i => (Number(mask || 0) >>> i) & 1);
 }
+
+ 
+// The server consumes extra PP automatically: this is a visual indicator, not an action.
+export function extraPpStatus(player, ownTurn) {
+  const turn=Number(player.turnCount)||0, early=turn<=5;
+  if (!player.isSecond) return {available:false,label:"先手"};
+  if (player.extraPpUsedThisTurn || player.extraPpSpentThisTurn)
+    return {available:false,label:"本回合已使用"};
+  const used=early?player.extraPpEarlyUsed:player.extraPpLateUsed;
+  if (used) return {available:false,label:early?"后期可再次使用":"已使用"};
+  return {available:!!ownTurn,label:ownTurn?"可用 · 自动消耗":"等待己方回合"};
+}
