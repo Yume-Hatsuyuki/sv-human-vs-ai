@@ -116,6 +116,9 @@ try{
  assert.equal(await page.evaluate(()=>document.querySelector(".reference-board").__sameRoot),true,"no whole-board DOM replacement");
  await page.screenshot({path:"qa-artifacts/after-collision.png"});
  await page.locator('[data-id="end"]').click();
+ await page.locator('[data-id="history"]').click();
+ await page.locator('dialog[data-history-view="list"]').waitFor();
+ await page.locator("#history-content .history-event").first().waitFor();
  await page.waitForFunction(()=>document.querySelector(".reference-field")?.dataset.presentationSeq==="13"&&document.querySelector(".reference-field")?.dataset.presentationPhase==="settlement");
  assert.equal(await page.locator(".row.enemy .tile").count(),1);
  assert.equal(await page.locator(".own-leader .life").textContent(),"20");
@@ -132,6 +135,11 @@ try{
  assert.equal(await page.locator(".own-leader .life").textContent(),"17");
  assert.equal(await page.locator('.public-hand-list [data-id="hand-info:10753110"]').count(),0);
  assert.equal(await page.locator(".opponent-cards > span").count(),3);
+ assert.equal(await page.locator('dialog[data-history-view="list"]').count(),1,"opponent updates preserve opened history");
+ await page.locator("#history-content").getByText("第二随从",{exact:false}).first().waitFor();
+ await page.locator('dialog [data-id="history-tab:overflow"]').click();
+ assert.equal(await page.locator('dialog[data-history-view="list"]').count(),1);
+ await page.locator('dialog [data-id="close"]').click();
  const trace=await page.evaluate(()=>window.sceneTrace);
  assert.ok(trace.some(x=>x.seq==="13"&&x.enemy===1&&x.life==="20"),JSON.stringify(trace));
  assert.ok(trace.some(x=>x.seq==="14"&&x.life==="17"),JSON.stringify(trace));
