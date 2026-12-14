@@ -709,8 +709,8 @@ function playBattleVisuals(changes,rects,confirmed){
  for(const e of changes.filter(e=>!["pp","copies","handNew","publicHandNew","handCount"].includes(e.kind)).sort((a,b)=>(["handNew","publicHandNew","handFull","overflowRisk"].includes(b.kind)?1:0)-(["handNew","publicHandNew","handFull","overflowRisk"].includes(a.kind)?1:0)).slice(0,20)){
    const node=fxNode(e.zone,e.index),r=fxRect(node);
    if(e.kind==="turn"){
-     const bar=main.querySelector(".reference-field .turn");
-     fxText(fxRect(bar),e.zone==="board"?"我方回合":"对手回合",e.zone==="board"?"turn-own":"turn-enemy");
+     // Turn announcements are handled by the independent, configurable banner.
+     continue;
    }else if(e.kind==="life"){
      const leader=fxLeader(e.zone);fxPulse(leader,e.delta<0?"hit":"heal",hitDelay);fxImpact(fxRect(leader),e.delta<0?"hit":"heal",hitDelay);
      fxText(fxRect(leader),fxSigned(e.delta),e.delta<0?"hit":"heal",hitDelay);
@@ -827,8 +827,11 @@ function render(confirmed=null) {
     stats(me,replay?(me.agentName||(replaySeat?replay.secondAgentName:replay.firstAgentName)):agent&&!demo?agent.name:"我方",true)+row(me.hand||[],"hand")+
     resultHtml+'</section>';
   if(done||replay)clearEvolutionToast();
-  else if(notices.length&&setting("unlock-notice"))showEvolutionToast(notices);
-  if(done)clearTurnNotice();else if(!mull)showTurnNotice();
+  if(done)clearTurnNotice();
+  else if(!mull){
+    const turn=showTurnNotice();
+    if(notices.length&&setting("unlock-notice")&&!turn?.unlockShown)showEvolutionToast(notices);
+  }
   if(focusCard)showInspector(focusCard.zone,focusCard.index,!pendingChoice);
   paintTurnClock();
   if(fxConfirmed){const cue=confirmedCue(fxConfirmed);if(cue&&!done)queueActionCues([cue]);}
@@ -1443,10 +1446,13 @@ function showTurnNotice(){
  const p=turnNoticePlan(game,turnNoticeKey);
  if(!p)return;
  turnNoticeKey=p.key;clearTurnNotice();
+ const unlock=/^(?:超)?进化解禁$/.test(p.subtitle);
+ const subtitle=unlock&&!setting("unlock-notice")?"第 "+p.turn+" 回合":p.subtitle;
  const el=document.createElement("div");
  el.id="turn-notice";el.className="turn-notice "+(p.own?"turn-own":"turn-enemy")+(motionEnabled()?" turn-notice-animated":"");
- el.setAttribute("role","status");el.innerHTML='<strong>'+(p.own?"您的回合":"对手回合")+'</strong><i></i><span>'+esc(p.subtitle)+'</span>';
+ el.setAttribute("role","status");el.innerHTML='<strong>'+(p.own?"您的回合":"对手回合")+'</strong><i></i><span>'+esc(subtitle)+'</span>';
  document.body.append(el);turnNoticeTimer=setTimeout(clearTurnNotice,1700);
+ return {unlockShown:unlock&&setting("unlock-notice")};
 }
 let choiceContext=null;
 function choicePanel(a){
