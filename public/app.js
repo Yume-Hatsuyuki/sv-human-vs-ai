@@ -1320,8 +1320,8 @@ function render(confirmed=null,settled=false) {
   const notices=collectEvolutionNotices(evo,ownTurn&&!replay);
   const resultHtml=done&&!resultDismissed?'<div class="result-overlay"><div class="result-card '+(result==="胜利"?"victory":"defeat")+'" role="dialog" aria-label="对局结算"><div class="result-ornament">✦　◇　✦</div><small>'+(result==="胜利"?"VICTORY":result==="败北"?"DEFEAT":"RESULT")+'</small><h2>'+result+'</h2><p>第 '+esc(me.turnCount)+' 回合 · '+esc(me.life)+' : '+esc(Math.max(0,other.life))+'</p>'+settlementLifeHtml()+(!demo&&!replay?'<p id="settlement-status" aria-live="polite">'+esc(settlement?.gameId===game.gameId?settlement.label:"正在同步评分与战绩…")+'</p>':"")+btn("dismiss-result","查看战场")+btn(replay?"replay-list":demo?"demo":"home",replay?"其他对局":demo?"再次演练":"返回大厅","primary")+'</div></div>':"";
   const battleMarkup='<section class="table reference-board '+(mull&&game.isYourTurn&&!done?'reference-mulligan':'')+'">'+
-    '<aside class="battle-left-rail"><div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div>'+
-    '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading">卡牌详情</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
+    '<aside class="battle-left-rail"><div class="top-left">'+btn("menu","☰ 菜单","menu")+btn("state-info","局面数据","fixture-open")+(overflowArchive.length?btn("history-tab:overflow","疑似爆牌","mobile-overflow-link"):"")+(demo&&!replay?btn("fixture-panel","JSON 调试","fixture-open"):"")+(fixture?'<div class="fixture-nav">'+btn("fixture-prev","上一帧")+btn("fixture-next","下一帧")+'</div>':"")+'</div>'+
+    '<div class="reference-side"><section class="inspector" aria-label="卡牌详情"><div class="inspector-heading"><span>卡牌详情</span>'+btn("inspect-expand","展开","inspect-expand")+'</div><div id="card-inspector" class="inspector-body"><p class="muted">悬停卡牌查看能力<br>点击卡牌选择操作</p></div></section>'+btn("history","▤ 对战记录","history-button")+
     '<section class="effect-panel"><div class="inspector-heading">附加效果 / 当前状态</div><div id="effect-info">'+esc(prompt)+'</div></section>'+overflowNoticeHtml()+'</div>'+counters(me,true)+'</aside>'+
     '<div class="reference-top">'+publicHandHtml(other)+stats(other,opponent||"对手",false)+'</div>'+counters(other,false)+
     '<div class="reference-field"><div class="battle-info-lane" role="complementary" aria-label="战场临时信息"><section class="battle-info-history"><small id="opponent-turn-heading">对手上一轮行动</small><div id="opponent-turn-log"></div></section><section class="battle-info-current"><small>临时行动</small><div id="battle-cue-dock"></div></section></div><div class="field-half enemy-field-half"><small class="field-label">对手战场</small>'+row(other.board,"enemy")+'</div><div class="turn">'+(replay?"真实重播 "+(replayIndex+1)+"/"+replay.replayFrames.length+" · ":fixture?"JSON "+(fixtureIndex+1)+"/"+fixture.length+" · ":demo?"演练 · ":"")+turnText+'　'+esc(prompt)+'</div><div class="field-half own-field-half"><small class="field-label">己方战场</small>'+row(me.board,"board")+'</div></div>'+
@@ -2495,6 +2495,13 @@ async function click(id) {
       close();
       selection.clear();
       return joined(data);
+    }
+    case "inspect-expand": {
+      if(!game||!focusCard||pendingChoice||presentationActive)return;
+      const {zone,index}=focusCard,[me,other]=sides();
+      const c=(zone==="enemy"?other.board:me[zone])?.[index];
+      if(c)return detail(idOf(c),c,valid(zone,index));
+      return;
     }
     case "unpin":
       focusCard=null; return render();

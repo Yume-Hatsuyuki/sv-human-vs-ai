@@ -25,7 +25,7 @@ const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true});
 try{
  await mkdir("qa-artifacts",{recursive:true});
- for(const [width,height] of [[1920,1080],[1600,900],[1280,720],[2560,1080],[390,844]]){
+ for(const [width,height] of [[1920,1080],[1600,900],[1280,720],[2560,1080],[390,844],[320,568],[360,640],[412,915]]){
   const page=await browser.newPage({viewport:{width,height},serviceWorkers:"block"});
   await page.route("**/*",r=>{
    const url=r.request().url();
@@ -76,14 +76,46 @@ try{
    const inside=(a,p)=>a.x>=p.x-1&&a.y>=p.y-1&&a.right<=p.right+1&&a.bottom<=p.bottom+1;
    assert.equal(b.position,"static");
    assert.ok(inside(b.lane,b.field),"lane inside battlefield "+JSON.stringify(b));
-   assert.ok(b.lane.x>=b.inspector.right-1,"lane does not overlap inspector");
-   assert.ok(b.lane.right<=b.enemy.x+1&&b.lane.right<=b.own.x+1,"lane does not overlap slots");
+   if(width<=900&&height>width){
+    assert.ok(b.lane.bottom<=b.enemy.y+1,"portrait lane above both rows");
+    assert.ok(b.inspector.y>=b.field.bottom-1,"portrait inspector below field");
+    assert.ok(b.enemy.w>=width*.9&&b.own.w>=width*.9,"portrait slots use screen width");
+   }else{
+    assert.ok(b.lane.x>=b.inspector.right-1,"lane does not overlap inspector");
+    assert.ok(b.lane.right<=b.enemy.x+1&&b.lane.right<=b.own.x+1,"lane does not overlap slots");
+   }
    assert.ok(inside(b.enemy,b.field)&&inside(b.own,b.field),"both slot rows inside battlefield");
    assert.ok(Math.abs(b.enemy.x-b.own.x)<1&&Math.abs(b.enemy.right-b.own.right)<1,"slot rows aligned");
    assert.ok(b.enemy.bottom<=b.own.y+1,"rows do not overlap");
    assert.ok(inside(b.history,b.lane)&&inside(b.dock,b.lane),"information contained");
   };
   verify(await measure());
+  if(width<=900&&height>width){
+   await page.locator('[data-id="fixture-panel"]').click();
+   const state=JSON.parse(await page.locator("#fixture-json").inputValue());
+   state.gameId="portrait-fixture";state.seq=1;state.legalActions=[{actionType:"end_turn"}];
+   const me=state.battle.second;
+   me.hand=[...me.hand,...me.hand].slice(0,9);me.handCount=9;
+   for(const p of [state.battle.first,state.battle.second])p.board=Array.from({length:5},(_,i)=>p.board[i%p.board.length]);
+   await page.locator("#fixture-json").fill(JSON.stringify(state));
+   await page.locator('[data-id="fixture-load"]').click();
+   await page.locator(".row.hand .tile").nth(8).waitFor();
+   const geometry=await page.evaluate(()=>{
+    const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};
+    return {hand:box(document.querySelector(".row.hand")),cards:[...document.querySelectorAll(".row.hand .tile")].map(box),regions:[".reference-top",".enemy-control",".reference-field",".own-leader",".own-control",".turn-control",".row.hand",".inspector",".effect-panel"].map(s=>box(document.querySelector(s)))};
+   });
+   const inside=(a,p)=>a.x>=p.x-1&&a.y>=p.y-1&&a.right<=p.right+1&&a.bottom<=p.bottom+1;
+   const viewport={x:0,y:0,right:width,bottom:height};
+   assert.equal(geometry.cards.length,9);
+   assert.ok(geometry.cards.every(r=>inside(r,geometry.hand)&&r.w>=38&&Math.abs(r.w/r.h-530/687)<.05),"all nine cards visible and proportional "+JSON.stringify(geometry));
+   assert.ok(geometry.regions.every(r=>inside(r,viewport)),"portrait regions inside viewport");
+   assert.ok(geometry.cards[5].y>geometry.cards[0].bottom-1,"nine cards wrap into two rows");
+   await page.screenshot({path:"qa-artifacts/portrait-full-"+width+"x"+height+".png"});
+   await page.locator('[data-id="card:hand:0"]').click();
+   await page.locator('[data-id="inspect-expand"]').click();
+   await page.locator("dialog[open] .detail").waitFor();
+   await page.locator('dialog [data-id="close"]').first().click();
+  }
   await page.locator('[data-id="menu"]').click();
   await page.locator('dialog [data-id="home"]').click();
   await page.locator('[data-id="replay-list"]').click();
