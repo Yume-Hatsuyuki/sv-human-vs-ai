@@ -10,3 +10,5 @@ Experimental opt-in integration. Source: WBArts public Japanese index, preserved
 - Browser autoplay restrictions and provider availability can prevent sound. Settings has a manual preview and volume control. Network or resource failures are nonfatal.
 
 Tests use simulated audio and exact index counts; they do not verify actual remote playback or grant permission.
+
+WBArts audio URLs redirect to the observed object origin `https://wbarts-catalog.cn-nb1.rains3.com` (302 Location reported for card 11021110). The page CSP allows that exact origin in `media-src` alongside WBArts. The browser follows redirects directly; no proxy, hardcoded object paths, or extra fetch is needed. Anonymous CORS and successful media delivery are still required; real playback is not guaranteed by the CSP test.

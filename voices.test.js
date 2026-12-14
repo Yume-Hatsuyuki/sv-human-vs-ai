@@ -65,3 +65,13 @@ test("blocked autoplay stops queue without retries",async()=>{
  for(let i=0;i<20&&vp.running;i++)await new Promise(r=>setImmediate(r));
  assert.equal(plays,1);assert.match(status.at(-1),/浏览器阻止/);
 });
+
+test("media CSP permits WBArts audio redirects to the observed object storage origin",async()=>{
+ const html=await readFile(new URL("./public/index.html",import.meta.url),"utf8");
+ const media=html.match(/media-src ([^;]+);/)?.[1].split(/\s+/)||[];
+ assert.ok(media.includes("https://sva.hypd.asia"));
+ assert.ok(media.includes("https://wbarts-catalog.cn-nb1.rains3.com"));
+ assert.ok(!media.includes("*")&&!media.includes("https:"));
+ const connect=html.match(/connect-src ([^;]+);/)?.[1]||"";
+ assert.ok(!connect.includes("rains3.com"));
+});
