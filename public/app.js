@@ -1460,7 +1460,10 @@ function dropZoneAt(x,y){
  return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
 }
 function startHandDrag(e){
- if(e.button!==0||e.isPrimary===false||!canDragHand())return;
+ if(e.button!==0||e.isPrimary===false)return;
+ // A new genuine pointer gesture must not inherit the prior drag click guard.
+ suppressHandClickUntil=0;
+ if(!canDragHand())return;
  const source=e.target.closest?.(".hand .hand-draggable");
  if(!source||!main.contains(source))return;
  const i=Number(source.dataset.id?.split(":")[2]),[me]=sides();
