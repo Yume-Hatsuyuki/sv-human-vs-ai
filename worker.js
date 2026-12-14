@@ -1,6 +1,10 @@
 // No stored credentials. Only forward the Arena operations used by the client.
 const origin = "https://yume-hatsuyuki.github.io";
 const routes = new Map([
+  [
+    "DELETE",
+    /^\/api\/deck\/user-key\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i,
+  ],
   ["GET", /^\/api\/(agent\/user-key|deck\/user-key|games\/[\da-f-]+\/state)$/],
   [
     "POST",
@@ -10,7 +14,7 @@ const routes = new Map([
 ]);
 const cors = {
   "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Methods": "GET, POST, PUT",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
   "Access-Control-Allow-Headers": "Content-Type, X-Api-Key, X-Agent-Index",
   "Cache-Control": "no-store",
   Vary: "Origin",
@@ -37,9 +41,9 @@ export default {
     if (!key?.startsWith("sva_user_"))
       return fail(401, "请使用 Arena 用户密钥");
     const upstream = { "Content-Type": "application/json", "X-Api-Key": key };
-    if (index) upstream["X-Agent-Index"] = index;
+    if (index && method !== "DELETE") upstream["X-Agent-Index"] = index;
     let body;
-    if (method !== "GET") {
+    if (method === "POST" || method === "PUT") {
       if (!headers.get("Content-Type")?.startsWith("application/json"))
         return fail(415, "需要 JSON");
       if (+headers.get("Content-Length") > 16384) return fail(413, "请求过大");
@@ -69,6 +73,8 @@ export default {
       });
       if (res.status >= 300 && res.status < 400)
         return fail(502, "已拒绝 Arena 重定向");
+      if (res.status === 204)
+        return new Response(null, { status: 204, headers: cors });
       const data = await res.json();
       return new Response(
         JSON.stringify(data, (k, v) => (k === "apiKey" ? undefined : v)),

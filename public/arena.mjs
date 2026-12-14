@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 const local = "http://127.0.0.1:37961";
 const allowed = new Set([local, "https://yume-hatsuyuki.github.io"]);
 const paths = {
+  DELETE:
+    /^\/deck\/user-key\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i,
   GET: /^\/(agent\/user-key|deck\/user-key|games\/[\da-f-]+\/state)$/,
   POST: /^\/(agent\/user-key|deck\/user-key|join-game|matchmaking\/[\w-]+|games\/[\da-f-]+\/action)$/,
   PUT: /^\/agent\/user-key\/\d+$/,
@@ -36,7 +38,7 @@ createServer(async (req, res) => {
     }
     res.setHeader("Cache-Control", "no-store");
     if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE");
     res.setHeader(
       "Access-Control-Allow-Headers",
       "X-Api-Key,X-Agent-Index,Content-Type",
@@ -54,15 +56,16 @@ createServer(async (req, res) => {
       "X-Api-Key": req.headers["x-api-key"],
       "Content-Type": "application/json",
     };
-    if (req.headers["x-agent-index"])
+    if (req.method !== "DELETE" && req.headers["x-agent-index"])
       headers["X-Agent-Index"] = req.headers["x-agent-index"];
     const response = await fetch("https://api.sv-ai-arena.dev" + req.url, {
       headers,
       method: req.method,
-      body: body || undefined,
+      body: req.method === "DELETE" ? undefined : body || undefined,
       redirect: "error",
       signal: AbortSignal.timeout(15000),
     });
+    if (response.status === 204) return finish(204);
     const data = await response.json();
     res.setHeader("Content-Type", "application/json");
     finish(

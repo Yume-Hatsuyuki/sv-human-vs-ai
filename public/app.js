@@ -165,6 +165,7 @@ async function api(
         : "无法连接。请运行 arena.mjs 并允许浏览器访问本地网络。",
     );
   }
+  if (res.status === 204) return;
   const data = await res.json();
   if (!res.ok)
     throw Error(data.message || data.error || "连接失败 " + res.status);
@@ -204,7 +205,18 @@ function tile(id, action, extra = "", evo = false, cls = "") {
     "tile " + cls,
   );
 }
-function deck() {
+function usage(d) {
+  const signature = (ids) => ids.map(String).sort().join(",");
+  const users = agents.filter(
+    (a) =>
+      a.deckCardIds?.length === 40 &&
+      signature(a.deckCardIds) === signature(d.cardIds),
+  );
+  return users.length
+    ? "使用相同卡组的身份：" + users.map((a) => a.name).join("、")
+    : "未发现使用相同卡组的身份";
+}
+function deck(message = "") {
   const ids = [...new Set(draft)].sort(
     (a, b) => (cards[a]?.[1] || 0) - (cards[b]?.[1] || 0),
   );
@@ -213,7 +225,8 @@ function deck() {
     `<a href="https://shadowverse-wb.com/chs/deck/build/" target="_blank" rel="noopener">前往组牌工具 ↗</a>
  <label>导入二维码图片或完整截图<input type="file" accept="image/*" id="qr"></label>
  <textarea id="hash" placeholder="粘贴分享链接、Hash 或 40 个卡牌 ID"></textarea>${btn("decode", "解析并保存到本机")}
- <h3>云端卡组</h3>${decks.map((d, i) => btn("load:" + i, esc(d.name))).join(" ") || "暂无卡组"} ${btn("profile", "身份与绑定")}
+ <h3>云端卡组</h3>${message ? `<p role="status">${esc(message)}</p>` : ""}
+ ${decks.map((d, i) => `<div class="saved-deck"><div>${btn("load:" + i, esc(d.name))}<small>${esc(usage(d))}</small></div>${btn("remove:" + d.id, "删除", "danger")}</div>`).join("") || "暂无卡组"} ${btn("profile", "身份与绑定")}
  <h3>本机预览 · ${draft.length} / 40</h3>
  ${
    draft.length
@@ -598,6 +611,25 @@ async function click(id) {
       save("index", agent.agentIndex);
       home();
       return profile();
+    }
+    case "remove":
+    case "confirm-remove": {
+      const d = decks.find((item) => item.id === v);
+      if (!d) throw Error("卡组列表已变化，请重新同步");
+      if (cmd === "remove")
+        return panel(
+          "删除云端卡组？",
+          `<p>即将从 Arena 删除「${esc(d.name)}」。</p>
+        <p>${esc(usage(d))}</p><p>删除后无法撤销。建议先为使用此卡组的身份换绑。此操作不会清除本机预览或重置身份战绩。</p>
+        ${btn("deck", "取消")} ${btn("confirm-remove:" + d.id, "确认删除", "danger")}`,
+        );
+      await api(
+        "deck/user-key/" + encodeURIComponent(d.id),
+        undefined,
+        "DELETE",
+      );
+      decks = decks.filter((item) => item.id !== d.id);
+      return deck("已删除云端卡组「" + d.name + "」");
     }
     case "load":
       return load(decks[v].cardIds);

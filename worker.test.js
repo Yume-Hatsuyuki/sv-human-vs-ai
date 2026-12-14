@@ -59,3 +59,32 @@ test("reject redirects without forwarding credentials to a new endpoint", async 
   assert.equal(result.headers.get("location"), null);
   assert.equal(stub.mock.calls.length, 1);
 });
+test("delete a single deck with user key only, retaining the empty 204 response", async (t) => {
+  const deck = "/api/deck/user-key/01234567-89ab-cdef-0123-456789abcdef";
+  const stub = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 204 }),
+  );
+  const preflight = await call("OPTIONS", deck, {
+    "Access-Control-Request-Method": "DELETE",
+  });
+  assert.match(preflight.headers.get("Access-Control-Allow-Methods"), /DELETE/);
+  const headers = { "X-Api-Key": "sva_user_demo", "X-Agent-Index": "1" };
+  for (const url of [
+    "/api/deck/user-key",
+    deck + "/extra",
+    deck + "?all=true",
+    deck.slice(0, -1),
+  ])
+    assert.equal((await call("DELETE", url, headers)).status, 404);
+  const result = await call("DELETE", deck, headers);
+  assert.equal(result.status, 204);
+  assert.equal(await result.text(), "");
+  assert.equal(stub.mock.calls.length, 1);
+  const [url, options] = stub.mock.calls[0].arguments;
+  assert.equal(url, "https://api.sv-ai-arena.dev" + deck);
+  assert.equal(options.method, "DELETE");
+  assert.equal(options.headers["X-Agent-Index"], undefined);
+  assert.equal(options.body, undefined);
+});

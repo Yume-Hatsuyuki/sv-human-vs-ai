@@ -45,6 +45,7 @@ jobs:
           command: deploy
       - run: npm run build
         env:
+          CLOUDFLARE_WORKER_URL: ${{ vars.CLOUDFLARE_WORKER_URL }}
           REQUIRE_RELAY: ${{ steps.config.outputs.enabled }}
           RELAY_URL: ${{ steps.relay.outputs.deployment-url }}
       - run: python3 catalog.py
