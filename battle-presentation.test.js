@@ -103,3 +103,12 @@ test("explicit empty public hand clears previous information, omitted does not",
  assert.deepEqual(step.after.battle.second.publicHand,[]);
  assert.equal(step.after.battle.second.publicHandPending,false);
 });
+
+test("same sequence and identical text can be distinct actions; only stable event IDs deduplicate",()=>{
+ const log={seq:2,seat:1,moveKind:"Attack",cardId:2,targetCardId:1,description:"龙娘攻击"};
+ assert.equal(presentationPlan(a,b,null,{logs:[log,{...log}]},cards)[0].actions.length,2);
+ assert.equal(presentationPlan(a,b,null,{logs:[{...log,eventId:"x"},{...log,eventId:"x"}]},cards)[0].actions.length,1);
+ const local={seq:2,seat:0,moveKind:"Attack",cardId:1,targetCardId:2,description:"骑士攻击"};
+ const action={actionType:"move",moveKind:"Attack",index:0,target:0};
+ assert.equal(presentationPlan(a,b,action,{logs:[local,{...local}]},cards)[0].actions.length,2);
+});

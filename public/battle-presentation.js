@@ -66,12 +66,17 @@ export function presentationPlan(before,after,confirmed,info,cards={}){
  const from=num(before?.seq),to=num(after?.seq);
  if(!before?.battle||!after?.battle||before.gameId!==after.gameId||!validSeat(before.yourSeat)||Number(before.yourSeat)!==Number(after.yourSeat)||from==null||to==null||to<=from)return [];
  const index=historyNameIndex(cards),known=confirmedStep(before,confirmed),groups=new Map(),seen=new Set();
+ let acknowledged=false;
  const get=seq=>{if(!groups.has(seq))groups.set(seq,{seq,actions:[],frame:null});return groups.get(seq);};
  for(const l of Array.isArray(info?.logs)?info.logs:[]){
   const seq=num(l.seq);if(seq==null||seq<=from||seq>to)continue;
   const a=logStep(l,cards,index);if(!a)continue;
-  if(known&&seq===from+1&&a.seat===known.seat&&a.kind===known.kind&&(!a.id||!known.id||same(a.id,known.id)))continue;
-  const key=JSON.stringify([seq,l.seat,l.description,a.id,a.kind]);if(seen.has(key))continue;seen.add(key);
+  // Identical descriptions at one sequence can represent multiple copies
+  // or repeated attacks. Only suppress one matching acknowledged move, or
+  // a repeated stable log ID when one is actually provided.
+  if(known&&!acknowledged&&seq===from+1&&a.seat===known.seat&&a.kind===known.kind&&(!a.id||!known.id||same(a.id,known.id))){acknowledged=true;continue;}
+  const logId=l.logId??l.eventId;
+  if(logId!=null){const key=JSON.stringify([seq,l.seat,logId]);if(seen.has(key))continue;seen.add(key);}
   get(seq).actions.push(a);
  }
  if(known)get(from+1).actions.unshift(known);

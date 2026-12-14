@@ -591,11 +591,17 @@ function fxAnimate(el,frames,options,remove=false){
  try{
    if(typeof el.animate!=="function"){if(remove)el.remove();return;}
    const anim=el.animate(frames,options);
-   if(remove){
+   const staged=presentationActive;
+   if(staged){
+     // Floating damage, impacts, pulses and draw flights belong to the
+     // current action. Await the actual WAAPI completion before advancing.
+     trackSceneAnimation(anim,remove?()=>el.remove():null);
+   }else if(remove){
      const dispose=()=>el.remove();
      anim.onfinish=dispose;anim.oncancel=dispose;
      setTimeout(dispose,(typeof options==="number"?options:(options.duration||0)+(options.delay||0))+300);
    }
+   return anim;
  }catch{if(remove)el.remove();}
 }
 function fxGhost(info,frames,options){
@@ -846,7 +852,25 @@ function battleRow(list,z,{me,other,ownTurn=false,mull=false,done=false,attackOp
 // queue starts. Only the presentation DOM is delayed, never the network,
 // server sequence, action legality or clock.
 let presentationActive=false,presentationGeneration=0,presentationQueue=[];
-const presentationAnimations=new Set();
+const presentationAnimations=new Set(),presentationEffects=new Set();
+let presentationCurrent=null;
+function updatePresentationQueue(){
+ const button=document.getElementById("presentation-skip");
+ if(button)button.textContent="跳过演出"+(presentationQueue.length?" · 待播 "+presentationQueue.length+" 批":"");
+}
+function trackSceneAnimation(animation,dispose=null){
+ presentationAnimations.add(animation);
+ const completion=animation.finished.catch(()=>{}).finally(()=>{
+  presentationAnimations.delete(animation);presentationEffects.delete(completion);
+  if(dispose)dispose();
+ });
+ presentationEffects.add(completion);
+ return completion;
+}
+async function waitSceneEffects(stamp){
+ while(sceneAlive(stamp)&&presentationEffects.size)
+  await Promise.all([...presentationEffects]);
+}
 let presentationScene=null,presentationGhosts=new Set();
 let presentationTrace=[];
 function tracePresentation(event,details={}){
@@ -891,9 +915,9 @@ function sceneStatus(phase,seq){
 }
 function cancelPresentation(sync=false){
  const was=presentationActive;
- presentationGeneration++;presentationActive=false;presentationQueue=[];presentationScene=null;
+ presentationGeneration++;presentationActive=false;presentationQueue=[];presentationScene=null;presentationCurrent=null;
  for(const a of presentationAnimations)try{a.cancel();}catch{}
- presentationAnimations.clear();
+ presentationAnimations.clear();presentationEffects.clear();
  for(const g of presentationGhosts)g.remove();
  presentationGhosts.clear();
  main.querySelectorAll(".presentation-source-hidden").forEach(x=>x.classList.remove("presentation-source-hidden"));
@@ -904,13 +928,12 @@ function cancelPresentation(sync=false){
 }
 function sceneAnimate(node,frames,duration,stamp,easing="ease-in-out"){
  if(!node||!sceneAlive(stamp))return Promise.resolve();
- const speed=presentationQueue.length>5?.8:1;
- if(typeof node.animate!=="function")return sceneDelay(duration*speed);
+ // Fixed duration regardless of network throughput or queue depth.
+ if(typeof node.animate!=="function")return sceneDelay(duration);
  try{
-  const a=node.animate(frames,{duration:duration*speed,easing,fill:"forwards"});
-  presentationAnimations.add(a);
-  return Promise.race([a.finished.catch(()=>{}),sceneDelay(duration*speed+120)]).finally(()=>{if(a.playState==="running"||a.playState==="pending")a.cancel();presentationAnimations.delete(a);});
- }catch{return Promise.resolve();}
+  const a=node.animate(frames,{duration,easing,fill:"forwards"});
+  return trackSceneAnimation(a);
+ }catch{return sceneDelay(duration);}
 }
 function sceneGhost(node,rect,id,evolved=false){
  if(!rect)return null;
@@ -1112,11 +1135,14 @@ async function animateSceneAction(action,step,stamp,commit){
 function startPresentation(before,after,confirmed=null,info=null){
  const reason=!motionEnabled()?"动画已关闭或系统减少动态效果":document.hidden?"页面在后台":!before?.battle||!after?.battle||before.gameId!==after.gameId?"初始局面":String(before.phase).startsWith("mulligan")||String(after.phase).startsWith("mulligan")?"换牌阶段":!main.querySelector(".reference-field")?"战场未挂载":before.seq==null||after.seq==null||!Number.isFinite(Number(before.seq))||!Number.isFinite(Number(after.seq))||Number(after.seq)<=Number(before.seq)?"无递增行动序号":null;
  if(reason){tracePresentation("skip",{reason,from:before?.seq??null,to:after?.seq??null});return false;}
- // Fetch public frames/logs once per packet, shared with the existing
- // spectate reader. Bound the visual wait; late network never blocks play.
+ // Fetch public frames/logs at receipt time, not when the packet reaches
+ // the head of the queue. The network clock and visual clock are separate.
  const needInfo=info==null&&!demo&&!replay&&(voicePlayer.enabled||!confirmed||Number(after.seq)-Number(before.seq)>1);
  const request=needInfo?publicReplayApi("games/"+after.gameId+"/spectate").catch(()=>null):Promise.resolve(info||{logs:[]});
+ // Retain each accepted sequence interval; no coalescing of increasing
+ // sequence numbers. JSON responses are immutable for the presentation.
  presentationQueue.push({before,after,confirmed,request});
+ updatePresentationQueue();
  if(presentationActive)return true;
  presentationActive=true;presentationScene=before;
  const stamp=++presentationGeneration;
@@ -1124,15 +1150,18 @@ function startPresentation(before,after,confirmed=null,info=null){
  main.querySelector(".reference-board")?.classList.add("presentation-locked");
  const skip=document.createElement("button");skip.id="presentation-skip";skip.dataset.id="presentation-skip";skip.textContent="跳过演出";skip.className="presentation-skip";
  main.querySelector(".battle-info-current")?.prepend(skip);
+ updatePresentationQueue();
  sceneStatus("queued",after.seq);
  tracePresentation("queued",{from:before.seq,to:after.seq,confirmed:confirmed?.moveKind??null});
  void (async()=>{
   try{
    while(sceneAlive(stamp)&&presentationQueue.length){
-    const item=presentationQueue.shift();
-    // A remote relay can take longer than 380ms even when healthy.
-    // Keep the authoritative clock running, but give real action logs a chance.
-    const data=await Promise.race([item.request,sceneDelay(1500).then(()=>null)]);
+    const item=presentationQueue.shift();presentationCurrent=item;
+    updatePresentationQueue();
+    // Do not discard a slow but valid spectate response at 1500ms.
+    // publicReplayApi already enforces a 20s network timeout. Skip/navigation
+    // remain available, and later accepted packets keep buffering.
+    const data=await item.request;
     if(!sceneAlive(stamp))return;
     const steps=presentationPlan(item.before,item.after,item.confirmed,data,cards);
     tracePresentation("plan",{from:item.before.seq,to:item.after.seq,logs:Array.isArray(data?.logs)?data.logs.length:0,frames:steps.filter(s=>s.exact).length,actions:steps.reduce((n,s)=>n+s.actions.length,0),spectate:!!data});
@@ -1150,19 +1179,24 @@ function startPresentation(before,after,confirmed=null,info=null){
       // remain visible. Do not invent the attacker or intermediate damage.
       await commitScene(step,stamp);
       if(sceneAlive(stamp))playEntries(step.seq);
-      await sceneDelay(420);
+      await waitSceneEffects(stamp);
+      if(sceneAlive(stamp))await sceneDelay(180);
       continue;
      }
      for(let i=0;i<step.actions.length;i++){
       const action=step.actions[i];
       const vi=voices.findIndex(v=>v.id===String(action.id)&&v.seat===action.seat&&(action.kind==="summon"?v.entry==="summon"&&!v.inferred&&v.seq===step.seq:!v.entry&&(v.slot===action.kind||action.kind==="play"&&v.slot.startsWith("play"))));
       if(vi>=0)voicePlayer.enqueue(voices.splice(vi,1));
+      tracePresentation("action-start",{seq:step.seq,kind:action.kind,queued:presentationQueue.length});
       await animateSceneAction(action,step,stamp,i===step.actions.length-1&&step.exact);
+      await waitSceneEffects(stamp);
       if(!sceneAlive(stamp))return;
+      tracePresentation("action-end",{seq:step.seq,kind:action.kind,queued:presentationQueue.length});
      }
      if(step.exact)playEntries(step.seq);
     }
     if(voices.length)voicePlayer.enqueue(voices);
+    presentationCurrent=null;
    }
   }catch(e){tracePresentation("error",{message:String(e?.message||"unknown").slice(0,180)});console.warn("Battle presentation skipped",e?.message);}
   finally{
@@ -1568,11 +1602,12 @@ function accept(data, submittedAt=null, confirmed=null) {
   if(previous?.gameId!==data.gameId){cancelPresentation(false);resetCardVoices();}
   prepareTurnClock(data,submittedAt);
   const staged=startPresentation(previous,data,confirmed);
-  if(!staged){queueVoiceTransition(previous,data,confirmed);render(confirmed);}
+  const pendingVisual=staged||presentationActive;
+  if(!pendingVisual){queueVoiceTransition(previous,data,confirmed);render(confirmed);}
   else paintTurnClock();
   if(!demo&&!replay){
     if(data.status==="finished")clearMatchIntro();else showMatchIntro(data);
-    void lookupOpponent(data);if(!staged&&data.status!=="finished")fetchOpponentCues(previous,data,confirmed);
+    void lookupOpponent(data);if(!pendingVisual&&data.status!=="finished")fetchOpponentCues(previous,data,confirmed);
     if(!previous||previous.gameId!==data.gameId||!previous.isYourTurn||!data.isYourTurn||data.status==="finished"||!opponentLogCache)refreshOpponentTurn(data);
   }
   if(game.status==="finished")refreshAfterGame(game);

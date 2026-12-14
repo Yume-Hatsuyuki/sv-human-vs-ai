@@ -45,7 +45,7 @@ const server=createServer(async(req,res)=>{
   if(path==="/api/join-game")return json({gameId,opponentName:"对手"});
   if(path==="/api/games/"+gameId+"/state"){polls++;if(state.seq===12)state=final;return json(state);}
   if(path==="/api/games/"+gameId+"/spectate"){
-   if(state.seq===16)await new Promise(r=>setTimeout(r,750));
+   if(state.seq===16)await new Promise(r=>setTimeout(r,1800));
    return json({...info,logs:info.logs.filter(x=>x.seq<=state.seq),replayFrames:info.replayFrames.filter(x=>x.seq<=state.seq)});
   }
   if(path==="/api/games/"+gameId+"/action"){
@@ -95,7 +95,7 @@ try{
   window.sceneTrace=[];
   const el=document.querySelector(".reference-field");
   new MutationObserver(()=>{
-   window.sceneTrace.push({phase:el.dataset.presentationPhase,seq:el.dataset.presentationSeq,enemy:el.querySelectorAll(".row.enemy .tile").length,life:document.querySelector(".own-leader .life")?.textContent,evolved:!!el.querySelector(".row.enemy .tile.evo-frame")});
+   window.sceneTrace.push({at:performance.now(),phase:el.dataset.presentationPhase,seq:el.dataset.presentationSeq,enemy:el.querySelectorAll(".row.enemy .tile").length,life:document.querySelector(".own-leader .life")?.textContent,evolved:!!el.querySelector(".row.enemy .tile.evo-frame")});
   }).observe(el,{attributes:true,attributeFilter:["data-presentation-phase","data-presentation-seq"]});
  });
  await ownTile.click();
@@ -135,6 +135,9 @@ try{
  const attackAt=trace.findIndex(x=>x.seq==="14"&&x.phase==="attack");
  assert.ok(attackAt>=0&&trace[attackAt].evolved&&trace[attackAt].life==="20",JSON.stringify(trace));
  assert.ok(trace.slice(0,attackAt).some(x=>x.seq==="14"&&x.phase==="evolve"),JSON.stringify(trace));
+ const collision=trace.find(x=>x.seq==="14"&&x.phase==="settlement");
+ const nextPlay=trace.find(x=>x.seq==="15"&&x.phase==="play");
+ assert.ok(collision&&nextPlay&&nextPlay.at-collision.at>=1250,"damage number must finish before the next action: "+JSON.stringify(trace));
  assert.equal(actionRequests.length,2);assert.ok(polls>=2);
  assert.deepEqual(errors,[]);
  await page.screenshot({path:"qa-artifacts/after-opponent-turn.png"});
