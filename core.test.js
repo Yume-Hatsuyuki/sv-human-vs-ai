@@ -834,3 +834,15 @@ test("NetEase in-game QR screenshots import both full 40-card decks",()=>{
  assert.equal(decodeDeck(prefix+royal)[0],10021110);
  assert.throws(()=>decodeDeck(prefix+"1.3.eBpU"));
 });
+
+test("spellboost variable definitions preserve direct enemy targeting",()=>{
+ const card=["暴风破",1,0,0,"X起始为2。\n【魔力增幅时】使本卡牌的X+1。\n选择对手的战场上的1个随从，对其造成X点伤害。"];
+ const a={actionType:"move",moveKind:"Play",index:0,choices:[0,1,2,3]};
+ const other={board:[{type:"follower"},{type:"amulet"},{type:"follower"},{type:"follower"},{type:"follower"}]};
+ const plan=directChoicePlan(a,card,{},other);
+ assert.deepEqual(plan,{zone:"enemy",targets:[{index:0,ordinal:0},{index:2,ordinal:1},{index:3,ordinal:2},{index:4,ordinal:3}],explicit:false});
+ assert.deepEqual(payload(7,a,[plan.targets[2].ordinal]).choices,[2]);
+ assert.equal(directChoicePlan({...a,choices:[0,1]},card,{},other),null);
+ assert.equal(directChoicePlan(a,[...card.slice(0,4),"抽取1张卡牌。\n"+card[4]],{},other),null);
+ assert.equal(directChoicePlan(a,[...card.slice(0,4),card[4]+"\n选择自己的1张手牌，舍弃该手牌。"],{},other),null);
+});

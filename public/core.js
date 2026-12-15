@@ -479,8 +479,16 @@ export function directChoicePlan(action, card, me, other) {
   let effect;
   if(kind==="Play"||kind==="PlayEnhanced"){
     effect=get("入场曲");
-    // Spells begin with the actual effect; never assume another trigger is play.
-    if(effect==null&&lines[0]?.startsWith("选择"))effect=lines[0];
+    // Spellboost and initial X declarations are not immediate play effects.
+    // Only skip narrowly recognized declarations, never draws/summons.
+    if(effect==null){
+      let start=0;
+      if(Number(card[2])===0&&Number(card[3])===0){
+        while(start<lines.length&&(/^[A-Z]起始为\d+。$/.test(lines[start])||
+          /^【魔力增幅时】使本卡牌的(?:[A-Z]\+\d+|费用-\d+)。$/.test(lines[start])))start++;
+      }
+      if(lines[start]?.startsWith("选择")&&(start===0||start===lines.length-1))effect=lines[start];
+    }
     if(/【激奏|【结晶|【模式/.test(text))return null;
     if(kind==="PlayEnhanced"){
       // Enhanced play is safe to map only if the added effect cannot ask
