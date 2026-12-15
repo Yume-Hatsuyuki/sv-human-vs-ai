@@ -2,8 +2,15 @@ const alphabet =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 export function decodeDeck(text) {
   let hash = text.trim();
-  if (/^https?:/.test(hash))
-    hash = new URL(hash).searchParams.get("hash") || "";
+  if (/^https?:/i.test(hash)) {
+    const url = new URL(hash);
+    // NetEase's in-game QR wraps a deck URL as "?codehttps://..."
+    // without a parameter delimiter. Read the embedded hash locally.
+    const nested = url.hostname === "sv.163.com"
+      ? url.search.match(/^\?code(?:=)?(https?:\/\/ma68sv2\.game\.163\.com\/[^\s]+)$/i)
+      : null;
+    hash = url.searchParams.get("hash") || (nested ? new URL(nested[1]).searchParams.get("hash") : "") || "";
+  }
   const pieces = hash.split(".");
   const ids =
     pieces.length === 42

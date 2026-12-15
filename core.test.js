@@ -820,3 +820,17 @@ test("modal lifetimes distinguish passive panels, action indexes and game confir
  for(const cmd of ["menu","battle-settings","presentation-diagnostics","history","close","state-info","hand-info","resign"])assert.ok(passiveBattleCommand(cmd));
  for(const cmd of ["card","act","end","submit","confirm-battle","drag-play","drag-attack"])assert.equal(passiveBattleCommand(cmd),false);
 });
+
+test("NetEase in-game QR screenshots import both full 40-card decks",()=>{
+ const prefix="https://sv.163.com/?codehttps://ma68sv2.game.163.com/index.phpchs/deck/detail/?hash=";
+ const wizard="1.3.eBpU.eBpU.eBpU.cfTu.cfTu.fKNE.fink.fink.fink.fDXk.fDXk.fDXk.fikc.fikc.fikc.fKpM.fKpM.fKpM.fj1M.fj1M.fj1M.fi-E.fi-E.fi-E.g5CE.g5CE.g5CE.fjDs.fjDs.fjDs.fjG-.fjG-.fjG-.erJk.fjTU.fjTU.fjTU.e4Uk.e4Uk.e4Uk";
+ const royal="1.2.cEZs.cEZs.cEZs.cEpU.cEpU.cEpU.evi-.evi-.evi-.evTW.evTW.evTW.ewCE.ewCE.ewCE.fIAc.fIAc.fIAc.evj8.evj8.evj8.evyc.evyc.evyc.fIck.fIck.fIck.erJk.ewCO.ewCO.ewCO.cEaA.cEaA.fIcu.fIcu.fIcu.e9NE.e9NE.e9NE.fh1O";
+ for(const hash of [wizard,royal]){
+  const ids=decodeDeck(prefix+hash);
+  assert.equal(ids.length,40);
+  assert.deepEqual(ids,decodeDeck(hash));
+ }
+ assert.equal(decodeDeck(prefix+wizard)[0],10534110);
+ assert.equal(decodeDeck(prefix+royal)[0],10021110);
+ assert.throws(()=>decodeDeck(prefix+"1.3.eBpU"));
+});
